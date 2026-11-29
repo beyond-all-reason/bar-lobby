@@ -41,6 +41,9 @@ jobs:
             - name: Validate committed config
               run: npm run validate-config
 
+            - name: No Steamworks SDK files committed
+              run: npm run check-steamworks-files
+
             # schemas/content is generated from src/shared/content/schema for content authors to copy, so a
             # definition changed without regenerating would leave their copies checking the old rules.
             - name: Content schemas are up to date

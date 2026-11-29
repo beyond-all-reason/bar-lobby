@@ -19,8 +19,8 @@ export default defineConfig({
                 "parse-replay-worker": path.resolve(__dirname, "src/main/replays/parse-replay-worker.ts"),
                 "map-image-worker": path.resolve(__dirname, "src/main/content/maps/map-image-worker.ts"),
             },
-            // 7zip-bin finds its binary from its own folder, so bundling it would point at the build output instead.
-            external: ["fs/promises", "7zip-bin"],
+            // These find their native binaries from their own folders, so bundling them would point at the build output instead.
+            external: ["fs/promises", "7zip-bin", "steamworks-ffi-node", "koffi"],
         },
         lib: {
             entry: path.resolve(__dirname, "src/main/main.ts"),

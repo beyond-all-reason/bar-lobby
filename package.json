@@ -11,6 +11,7 @@
         "url": "git+https://github.com/beyond-all-reason/bar-lobby.git"
     },
     "main": ".vite/build/main.cjs",
+    "steamworksSdkVersion": "1.64",
     "scripts": {
         "start": "cross-env NODE_OPTIONS=--enable-source-maps electron-forge start",
         "package": "electron-forge package",
@@ -34,10 +35,11 @@
         "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json --composite false",
         "typecheck": "concurrently \"npm run typecheck:node\" \"npm run typecheck:web\"",
         "validate-config": "node --import=tsx tools/validate-config.ts",
+        "check-steamworks-files": "node --import=tsx tools/check-no-steamworks-files.ts",
         "validate-content": "node --import=tsx tools/validate-content.ts",
         "generate-content-schemas": "node --import=tsx tools/generate-content-schemas.ts",
         "generate-content-schemas:check": "node --import=tsx tools/generate-content-schemas.ts --check",
-        "checks": "concurrently \"npm run typecheck:web\" \"npm run typecheck:node\" \"npm run lint\" \"npm run format:check\" \"npm run validate-config\" \"npm run generate-content-schemas:check\"",
+        "checks": "concurrently \"npm run typecheck:web\" \"npm run typecheck:node\" \"npm run lint\" \"npm run format:check\" \"npm run validate-config\" \"npm run generate-content-schemas:check\" \"npm run check-steamworks-files\"",
         "generate-default-config": "node --import=tsx tools/generate-default-config.ts && prettier ./config.json --write",
         "generate-i18n-assets": "node --import=tsx tools/generate-dev-locale.ts &&  node --import=tsx tools/generate-i18n-asset-files.ts && npm run format",
         "generate-i18n-assets:check": "npm run generate-i18n-assets && git diff --exit-code -- src/renderer/assets/languages",
@@ -76,6 +78,7 @@
         "primeicons": "^6.0.1",
         "primevue": "3.23.0",
         "sdfz-demo-parser": "^5.15.0",
+        "steamworks-ffi-node": "0.11.3",
         "tachyon-protocol": "^1.25.0",
         "vue-i18n": "^11.1.11",
         "vue-router": "^4.5.1",

@@ -48,7 +48,9 @@ describe("Main Process Lifecycle", () => {
         navigationService: { registerIpcHandlers: vi.fn() },
         pathsService: { registerIpcHandlers: vi.fn() },
         engineSettingsService: { registerIpcHandlers: vi.fn() },
+        steamService: { init: vi.fn(), shutdown: vi.fn(), registerIpcHandlers: vi.fn() },
     };
+    const mockRelaunchedThroughSteam = vi.fn().mockReturnValue(false);
     const mockSetAssetsPath = vi.fn();
     const mockWarn = vi.fn();
 
@@ -203,6 +205,9 @@ describe("Main Process Lifecycle", () => {
         vi.doMock("@main/services/navigation.service", () => ({ navigationService: mockServices.navigationService }));
         vi.doMock("@main/services/paths.service", () => ({ pathsService: mockServices.pathsService }));
         vi.doMock("@main/services/engine-settings.service", () => ({ engineSettingsService: mockServices.engineSettingsService }));
+        vi.doMock("@main/services/steam.service", () => ({ steamService: mockServices.steamService }));
+        mockRelaunchedThroughSteam.mockReturnValue(false);
+        vi.doMock("@main/steam/steam-restart", () => ({ relaunchedThroughSteam: mockRelaunchedThroughSteam }));
 
         vi.stubGlobal("process", mockProcess);
     });
@@ -220,6 +225,25 @@ describe("Main Process Lifecycle", () => {
 
         expect(mockApp.requestSingleInstanceLock).toHaveBeenCalled();
         expect(mockApp.exit).toHaveBeenCalledWith(0);
+    });
+
+    // Steam starts another copy, which must find the lock free.
+    it("should exit without taking the lock when relaunching through Steam", async () => {
+        mockRelaunchedThroughSteam.mockReturnValue(true);
+
+        await import("@main/main");
+
+        expect(mockApp.exit).toHaveBeenCalledWith(0);
+        expect(mockApp.requestSingleInstanceLock).not.toHaveBeenCalled();
+    });
+
+    it("should shut Steam down when the app quits", async () => {
+        await import("@main/main");
+
+        const willQuit = mockApp.on.mock.calls.find(([event]: [string]) => event === "will-quit")?.[1];
+        expect(willQuit).toBeDefined();
+        willQuit();
+        expect(mockServices.steamService.shutdown).toHaveBeenCalled();
     });
 
     it("should start the app successfully and initialize basic configurations", async () => {
@@ -289,6 +313,7 @@ describe("Main Process Lifecycle", () => {
         expect(mockServices.authService.init).toHaveBeenCalled();
         expect(mockServices.replaysService.init).toHaveBeenCalled();
         expect(mockServices.autoUpdaterService.init).toHaveBeenCalled();
+        expect(mockServices.steamService.init).toHaveBeenCalled();
     });
 
     // A saved assets path on a drive that is not there makes content init throw, and the screen that lets
@@ -346,6 +371,7 @@ describe("Main Process Lifecycle", () => {
         expect(mockServices.autoUpdaterService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.navigationService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.engineSettingsService.registerIpcHandlers).toHaveBeenCalled();
+        expect(mockServices.steamService.registerIpcHandlers).toHaveBeenCalled();
     });
 
     it("should warn and continue when the user chooses to continue on an unsupported platform", async () => {

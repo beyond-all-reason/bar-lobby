@@ -30,6 +30,7 @@ import type { TachyonEvent, TachyonResponse } from "tachyon-protocol";
 import { ipcRenderer as electronIpcRenderer, ipcMain as electronIpcMain } from "electron";
 import { Config } from "@main/services/config.service";
 import type { IpcResult } from "@shared/ipc-result";
+import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
 
 export type { IpcResult };
 
@@ -160,6 +161,8 @@ export type IPCCommands = {
     "shell:openSettingsFile": () => IpcResult;
     "shell:openStartScript": () => IpcResult;
     "shell:showReplayInFolder": (fileName: string) => IpcResult;
+    "steam:getStatus": () => SteamStatus;
+    "steam:checkWebApiTicket": () => IpcResult<SteamTicketCheck>;
     "tachyon:connect": () => void;
     "tachyon:disconnect": () => void;
     "tachyon:dropConnection": () => void;
