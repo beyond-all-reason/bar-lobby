@@ -89,6 +89,27 @@ describe("steamService", () => {
         expect(mocks.steam.init).toHaveBeenCalledWith({ appId: 1000 });
     });
 
+    it("passes the App ID on to child processes", async () => {
+        vi.stubEnv("SteamAppId", "");
+        const { steamService } = await importWith("steam", 1000);
+        steamService.init();
+
+        expect(process.env.SteamAppId).toBe("1000");
+    });
+
+    it("runs without Steam, and shuts it down, when reading the user fails after initialising", async () => {
+        mocks.steam.friends.getPersonaName.mockImplementationOnce(() => {
+            throw new Error("no friends interface");
+        });
+        const { steamService, STEAM_CALLBACK_INTERVAL_MS } = await importWith("steam");
+        steamService.init();
+        vi.advanceTimersByTime(STEAM_CALLBACK_INTERVAL_MS * 3);
+
+        expect(steamService.getStatus()).toMatchObject({ available: false, reason: "init_failed" });
+        expect(mocks.steam.shutdown).toHaveBeenCalledOnce();
+        expect(mocks.steam.runCallbacks).not.toHaveBeenCalled();
+    });
+
     it("runs without Steam when Steam does not initialise", async () => {
         mocks.steam.init.mockReturnValue(false);
         const { steamService } = await importWith("steam");
@@ -128,7 +149,7 @@ describe("steamService", () => {
 
         expect(mocks.steam.shutdown).toHaveBeenCalledOnce();
         expect(mocks.steam.runCallbacks).not.toHaveBeenCalled();
-        expect(steamService.getStatus().available).toBe(false);
+        expect(steamService.getStatus()).toMatchObject({ available: false, reason: "shutdown" });
     });
 
     it("sends the library's logging to our log", async () => {

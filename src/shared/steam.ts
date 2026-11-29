@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 // Codes, so the renderer words them itself.
-export type SteamUnavailableReason = "not_steam_edition" | "library_missing" | "no_app_id" | "init_failed";
+export type SteamUnavailableReason = "not_steam_edition" | "library_missing" | "no_app_id" | "init_failed" | "shutdown";
 
 export type SteamStatus = {
     sdkVersion: string | undefined;

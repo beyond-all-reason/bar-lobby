@@ -68,18 +68,26 @@ function init() {
     routeLibraryLogging(load.module);
     log.info(`Initialising Steam for App ID ${appId} with SDK ${STEAMWORKS_SDK_VERSION ?? "(unknown)"} library ${load.libraryPath}`);
 
+    // Child processes, the engine included, inherit it. The wrapper sets it too, but only as an undocumented side effect.
+    process.env.SteamAppId = String(appId);
+
     const { steam } = load;
+    let steamId: string;
+    let personaName: string;
     try {
         if (!steam.init({ appId })) {
             return unavailable("init_failed", "Steam did not initialise (is the Steam client running and logged in?); running without Steam");
         }
+        steamId = steam.getStatus().steamId;
+        personaName = steam.friends.getPersonaName();
     } catch (err) {
+        steam.shutdown();
         return unavailable("init_failed", "Steam failed to initialise; running without Steam", err);
     }
 
     const callbacks = setInterval(() => steam.runCallbacks(), STEAM_CALLBACK_INTERVAL_MS);
     callbacks.unref();
-    state = { available: true, steam, appId, steamId: steam.getStatus().steamId, personaName: steam.friends.getPersonaName(), callbacks };
+    state = { available: true, steam, appId, steamId, personaName, callbacks };
     log.info("Steam initialised");
 }
 
@@ -90,7 +98,7 @@ function shutdown() {
 
     clearInterval(state.callbacks);
     state.steam.shutdown();
-    state = { available: false, reason: "init_failed" };
+    state = { available: false, reason: "shutdown" };
 }
 
 function getStatus(): SteamStatus {
