@@ -60,15 +60,13 @@ async function refreshStatus() {
 
 async function checkTicket() {
     ticket.value = undefined;
-    ticket.value = await steamApi
-        .checkWebApiTicket()
-        .catch(
-            (err): IpcResult<SteamTicketCheck> => ({
-                status: "failed",
-                reason: "ipc_failed",
-                details: err instanceof Error ? err.message : String(err),
-            })
-        );
+    ticket.value = await steamApi.checkWebApiTicket().catch(
+        (err): IpcResult<SteamTicketCheck> => ({
+            status: "failed",
+            reason: "ipc_failed",
+            details: err instanceof Error ? err.message : String(err),
+        })
+    );
 }
 
 onMounted(refreshStatus);
