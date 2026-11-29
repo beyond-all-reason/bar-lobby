@@ -31,6 +31,8 @@ export function loadSteamworks(): SteamLoad {
     }
 
     const module = requireSteamworks();
+    // TODO: getInstance() also loads the wrapper's overlay add-on (prebuilds/<platform>-<arch>/steam-overlay.node),
+    // which we never use, and every platform's prebuild ships in our packages. Revisit with the SDK review.
     const steam = module.SteamworksSDK.getInstance();
     steam.setSdkPath(dir);
 
