@@ -35,6 +35,7 @@ import { navigationService } from "@main/services/navigation.service";
 import { pathsService } from "./services/paths.service";
 import { singleplayerService } from "@main/services/singleplayer.service";
 import { engineSettingsService } from "@main/services/engine-settings.service";
+import { steamService } from "@main/services/steam.service";
 import { configService } from "./services/config.service";
 import { EDITION_FEATURES } from "@main/config/edition";
 import { reconcileCustomServers } from "@shared/lobby-server";
@@ -96,6 +97,7 @@ function registerBarFileProtocol() {
 
 app.setName(APP_NAME);
 app.on("window-all-closed", () => app.quit());
+app.on("will-quit", () => steamService.shutdown());
 
 // Security
 app.enableSandbox();
@@ -189,6 +191,7 @@ app.whenReady().then(async () => {
     }
     // After content, which lists the installed engines. Not awaited: launches and the settings view wait for it.
     void engineConfig.init();
+    steamService.init();
     await Promise.all([authService.init(), replaysService.init(), autoUpdaterService.init()]);
 
     const mainWindow = createWindow();
@@ -213,4 +216,5 @@ app.whenReady().then(async () => {
     pathsService.registerIpcHandlers(webContents);
     singleplayerService.registerIpcHandlers(webContents);
     engineSettingsService.registerIpcHandlers(webContents);
+    steamService.registerIpcHandlers();
 });

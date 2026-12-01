@@ -2,6 +2,11 @@ import { Configuration } from "electron-builder";
 import { chmod, readdir } from "fs/promises";
 import path from "path";
 
+// Only the Steam edition loads these, but they ship in every build so an edition is a repackaging, not a
+// different set of files. Koffi keeps its native binary in a sibling @koromix package, which must be
+// unpacked with it.
+const steamworksModules = ["node_modules/steamworks-ffi-node", "node_modules/koffi", "node_modules/@koromix"];
+
 /**
  * @see https://www.electron.build/configuration
  */
@@ -13,9 +18,9 @@ const config: Configuration = {
 
     asar: true,
     disableDefaultIgnoredFiles: true,
-    files: ["./.vite/**", "!node_modules", "./node_modules/7zip-bin/**"],
+    files: ["./.vite/**", "!node_modules", "./node_modules/7zip-bin/**", ...steamworksModules.map((dir) => `./${dir}/**`)],
     directories: { buildResources: "buildResources" },
-    asarUnpack: ["resources/**", "node_modules/7zip-bin/**"],
+    asarUnpack: ["resources/**", "node_modules/7zip-bin/**", ...steamworksModules.map((dir) => `${dir}/**`)],
     // electron-builder unpacks the 7za binary from the asar but doesn't preserve its executable bit on Linux, so restore it here.
     afterPack: async ({ electronPlatformName, appOutDir }) => {
         if (electronPlatformName !== "linux") {

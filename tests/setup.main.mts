@@ -21,7 +21,7 @@ vi.mock("electron", () => ({
 vi.mock("@main/config/edition", async () => {
     const { editionFeatures } = await vi.importActual<typeof import("@shared/edition")>("@shared/edition");
 
-    return { EDITION: "standalone", EDITION_FEATURES: editionFeatures("standalone") };
+    return { EDITION: "standalone", EDITION_FEATURES: editionFeatures("standalone"), STEAM_APP_ID_FROM_METADATA: undefined, STEAMWORKS_SDK_VERSION: "1.64" };
 });
 
 vi.mock("@main/utils/logger", () => ({

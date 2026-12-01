@@ -21,6 +21,7 @@ import type {
     CustomLobbiesApi,
     ConfigApi,
     ShellApi,
+    SteamApi,
     TachyonApi,
     PathsApi,
 } from "@preload/preload";
@@ -43,6 +44,7 @@ declare global {
         misc: MiscApi;
         singleplayer: SingleplayerApi;
         engineSettings: EngineSettingsApi;
+        steam: SteamApi;
         tachyon: TachyonApi;
         log: LogApi;
         autoUpdater: AutoUpdaterApi;

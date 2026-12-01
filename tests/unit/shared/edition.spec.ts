@@ -3,7 +3,17 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from "vitest";
-import { canAcquireInEdition, EditionRefusalError, editionFeatures, isEditionRefusal, parseEditionMetadata, refusalFor, resolveEdition } from "@shared/edition";
+import {
+    canAcquireInEdition,
+    EditionRefusalError,
+    editionFeatures,
+    isEditionRefusal,
+    parseEditionMetadata,
+    parseSteamAppId,
+    parseSteamworksSdkVersion,
+    refusalFor,
+    resolveEdition,
+} from "@shared/edition";
 
 describe("parseEditionMetadata", () => {
     it("reads the steam edition from the packaged metadata", () => {
@@ -24,6 +34,33 @@ describe("parseEditionMetadata", () => {
         expect(parseEditionMetadata(undefined)).toBe("standalone");
         expect(parseEditionMetadata("{ not json")).toBe("standalone");
         expect(parseEditionMetadata("null")).toBe("standalone");
+    });
+});
+
+describe("parseSteamAppId", () => {
+    it("reads a positive integer", () => {
+        expect(parseSteamAppId(JSON.stringify({ steamAppId: 480 }))).toBe(480);
+    });
+
+    it("ignores a missing, zero, fractional or string value, and unreadable metadata", () => {
+        expect(parseSteamAppId(JSON.stringify({}))).toBeUndefined();
+        expect(parseSteamAppId(JSON.stringify({ steamAppId: 0 }))).toBeUndefined();
+        expect(parseSteamAppId(JSON.stringify({ steamAppId: 4.5 }))).toBeUndefined();
+        expect(parseSteamAppId(JSON.stringify({ steamAppId: "480" }))).toBeUndefined();
+        expect(parseSteamAppId("{ not json")).toBeUndefined();
+        expect(parseSteamAppId(undefined)).toBeUndefined();
+    });
+});
+
+describe("parseSteamworksSdkVersion", () => {
+    it("reads the version string", () => {
+        expect(parseSteamworksSdkVersion(JSON.stringify({ steamworksSdkVersion: "1.64" }))).toBe("1.64");
+    });
+
+    it("ignores a missing, empty or non-string value", () => {
+        expect(parseSteamworksSdkVersion(JSON.stringify({}))).toBeUndefined();
+        expect(parseSteamworksSdkVersion(JSON.stringify({ steamworksSdkVersion: "" }))).toBeUndefined();
+        expect(parseSteamworksSdkVersion(JSON.stringify({ steamworksSdkVersion: 1.64 }))).toBeUndefined();
     });
 });
 
@@ -66,6 +103,7 @@ describe("editionFeatures", () => {
             assetsBesideExecutable: false,
             officialContent: false,
             customContent: true,
+            steamApi: false,
         });
     });
 
@@ -79,6 +117,7 @@ describe("editionFeatures", () => {
             assetsBesideExecutable: true,
             officialContent: true,
             customContent: true,
+            steamApi: true,
         });
     });
 });

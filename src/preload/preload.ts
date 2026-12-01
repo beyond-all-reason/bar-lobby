@@ -26,6 +26,7 @@ import { StoredIdentity } from "@main/model/user";
 import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } from "@shared/content/save";
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
 import type { EngineSettingsView } from "@shared/engine-settings/view";
+import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
 import type { ChosenVersions, ContentSource, SingleplayerContent, SingleplayerKind } from "@shared/content/singleplayer";
 
 function subscribe<K extends keyof IPCEvents>(channel: K, callback: (...args: Parameters<IPCEvents[K]>) => void): () => void {
@@ -239,6 +240,14 @@ const engineSettingsApi = {
 };
 export type EngineSettingsApi = typeof engineSettingsApi;
 contextBridge.exposeInMainWorld("engineSettings", engineSettingsApi);
+
+const steamApi = {
+    getStatus: (): Promise<SteamStatus> => ipcRenderer.invoke("steam:getStatus"),
+    // Dev mode only. Reports the ticket's length and first characters, never the ticket.
+    checkWebApiTicket: (): Promise<IpcResult<SteamTicketCheck>> => ipcRenderer.invoke("steam:checkWebApiTicket"),
+};
+export type SteamApi = typeof steamApi;
+contextBridge.exposeInMainWorld("steam", steamApi);
 
 const miscApi = {
     getNewsRssFeed: (numberOfNews: number) => ipcRenderer.invoke("misc:getNewsRssFeed", numberOfNews),

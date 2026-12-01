@@ -50,6 +50,16 @@ bun.lockb
 *.pfx
 *.ps1
 
+# Valve's Steamworks SDK may not be published. Keep in step with tools/check-no-steamworks-files.ts.
+/steamworks/
+steamworks_sdk/
+steam_api.dll
+steam_api64.dll
+steam_api*.lib
+libsteam_api.so
+libsteam_api.dylib
+steam_appid.txt
+
 # Playwright
 /test-results/
 /playwright-report/
