@@ -184,6 +184,20 @@ Other overrides, for development only (ignored by a packaged build):
 - `BAR_EDITION=steam` runs the client as the Steam edition
 - `BAR_CONTENT_PATH=<folder>` reads official singleplayer content from a folder (Steam edition only)
 - `BAR_CUSTOM_CONTENT_PATH=<folder>` reads custom singleplayer content from a folder
+- `BAR_BRANDING_PATH=<folder>` reads the branding pack from a folder instead of `<assets>/branding`
+
+### Branding pack
+
+An install can replace parts of the client's look with files in `<assets>/branding`. Whatever assembles the install's content puts them there, as the Steam bundling does. Every file is optional, and anything missing keeps the bundled default, so a client without the folder looks as it always has. The pack applies on any edition.
+
+| File                                 | Replaces                                                       |
+| ------------------------------------ | -------------------------------------------------------------- |
+| `logo-full.svg` / `.webp` / `.png`   | The full logo on the title screen, home page and profile pages |
+| `logo-mark.svg` / `.webp` / `.png`   | The navbar logo                                                |
+| `window-icon.png`                    | The window icon (the executable's own icon is set at build)    |
+| `backgrounds/*.jpg/.jpeg/.png/.webp` | The set the app background is picked from, if there is any     |
+
+Where a slot has several extensions present, the first listed wins. Other files are ignored. Campaign, scenario and tutorial art and text are not branding: they come with the content itself.
 
 At time of writing, the [production server (server4)](https://server4.beyondallreason.info/) isn't setup for the new client. You need
 to enable dev mode in the settings, and then, in the dev settings, choose [server5](https://server5.beyondallreason.info/) which is closer to the production

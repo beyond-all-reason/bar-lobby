@@ -14,11 +14,23 @@ import { typedWebContents, ipcMain } from "@main/typed-ipc";
 import { gameAPI } from "@main/game/game";
 import contentService from "@main/services/content.service";
 import { suppressBrowserBehaviours } from "@main/browser-behaviours";
+import { getBrandingWindowIcon } from "@main/config/branding";
 
 const log = logger("main-window");
 
 // How long after the page loads to wait for ready-to-show before showing the window regardless.
 const SHOW_FALLBACK_MS = 3000;
+
+function windowIcon() {
+    const file = getBrandingWindowIcon();
+    if (file) {
+        const branded = nativeImage.createFromPath(file);
+        if (!branded.isEmpty()) return branded;
+        log.warn(`Could not load the branding window icon ${file}, using the bundled one`);
+    }
+
+    return nativeImage.createFromDataURL(icon);
+}
 
 export function createWindow() {
     const settings = settingsService.getSettings();
@@ -30,7 +42,7 @@ export function createWindow() {
 
     const mainWindow = new BrowserWindow({
         title: "Beyond All Reason",
-        icon: nativeImage.createFromDataURL(icon),
+        icon: windowIcon(),
         resizable: true,
         center: true,
         frame: false,

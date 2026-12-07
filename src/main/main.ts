@@ -39,6 +39,7 @@ import { steamService } from "@main/services/steam.service";
 import { configService } from "./services/config.service";
 import { EDITION_FEATURES } from "@main/config/edition";
 import { reconcileCustomServers } from "@shared/lobby-server";
+import { getBrandingPath } from "@main/config/branding";
 
 // Enable happy eyeballs for IPv6/IPv4 dual stack.
 netFromNode.setDefaultAutoSelectFamily(true);
@@ -82,7 +83,7 @@ function registerBarFileProtocol() {
             const filePath = decodedUrl.slice("bar://".length);
             // Security Check: Ensure the file is within the content folder
             const resolvedFilePath = path.resolve(filePath);
-            const whitelistedPaths = [SCENARIO_IMAGE_PATH, ...getContentRoots().map((root) => root.path)];
+            const whitelistedPaths = [SCENARIO_IMAGE_PATH, getBrandingPath(), ...getContentRoots().map((root) => root.path)];
             if (!whitelistedPaths.some((p) => resolvedFilePath.startsWith(p + path.sep))) {
                 log.error(`Attempt to access file outside whitelisted paths: ${resolvedFilePath}`);
                 return new Response();

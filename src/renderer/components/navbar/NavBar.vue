@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
         <div class="logo">
             <Button @click="onLogoClick">
                 <div class="logo-container">
-                    <img src="/src/renderer/assets/images/logo.svg" :class="{ dim: tachyonStore.springConnectionDetails }" />
+                    <img :src="brandingLogic.logoMark()" :class="{ dim: tachyonStore.springConnectionDetails }" />
                     <ActiveBattleVideo class="battle-video" v-if="tachyonStore.springConnectionDetails" />
                 </div>
             </Button>
@@ -134,6 +134,7 @@ import { chatStore } from "@renderer/store/chat.store";
 import { tachyonStore } from "@renderer/store/tachyon.store";
 import { connectionStore } from "@renderer/store/connection.store";
 import ActiveBattleVideo from "@renderer/components/misc/ActiveBattleVideo.vue";
+import { brandingLogic } from "@renderer/logic/branding";
 
 defineProps<{
     hidden?: boolean;
