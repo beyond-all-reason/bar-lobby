@@ -196,8 +196,9 @@ An install can replace parts of the client's look with files in `<assets>/brandi
 | `logo-mark.svg` / `.webp` / `.png`   | The navbar logo                                                |
 | `window-icon.png`                    | The window icon (the executable's own icon is set at build)    |
 | `backgrounds/*.jpg/.jpeg/.png/.webp` | The set the app background is picked from, if there is any     |
+| `intro/*.mp4/.webm`                  | The startup intro: every clip, played one after another        |
 
-Where a slot has several extensions present, the first listed wins. Other files are ignored. Campaign, scenario and tutorial art and text are not branding: they come with the content itself.
+Where a slot has several extensions present, the first listed wins. A folder's files are taken in name order, with numbers compared as numbers, so `1-publisher.mp4`, `2-studio.mp4`, `10-game.mp4` play in that order. A click skips the whole intro, as does the "skip intro" setting. Other files are ignored. Campaign, scenario and tutorial art and text are not branding: they come with the content itself.
 
 At time of writing, the [production server (server4)](https://server4.beyondallreason.info/) isn't setup for the new client. You need
 to enable dev mode in the settings, and then, in the dev settings, choose [server5](https://server5.beyondallreason.info/) which is closer to the production

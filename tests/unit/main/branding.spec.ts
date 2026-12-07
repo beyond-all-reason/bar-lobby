@@ -46,20 +46,22 @@ describe("branding", () => {
     it("has nothing to replace without a branding folder", async () => {
         const { getBranding, getBrandingWindowIcon } = await load();
 
-        expect(getBranding()).toEqual({ logoFull: undefined, logoMark: undefined, backgrounds: [] });
+        expect(getBranding()).toEqual({ logoFull: undefined, logoMark: undefined, backgrounds: [], intro: [] });
         expect(getBrandingWindowIcon()).toBeUndefined();
     });
 
     it("serves the folder's files as bar:// URLs and gives main the window icon's path", async () => {
         const dir = brandingDir(paths.assets);
-        dirs.set(dir, ["logo-full.png", "window-icon.png", "backgrounds"]);
+        dirs.set(dir, ["logo-full.png", "window-icon.png", "backgrounds", "intro"]);
         dirs.set(path.join(dir, "backgrounds"), ["sky.jpg"]);
+        dirs.set(path.join(dir, "intro"), ["2-studio.mp4", "1-publisher.mp4"]);
         const { getBranding, getBrandingWindowIcon } = await load();
 
         expect(getBranding()).toEqual({
             logoFull: toBarUrl(path.join(dir, "logo-full.png")),
             logoMark: undefined,
             backgrounds: [toBarUrl(path.join(dir, "backgrounds/sky.jpg"))],
+            intro: [toBarUrl(path.join(dir, "intro/1-publisher.mp4")), toBarUrl(path.join(dir, "intro/2-studio.mp4"))],
         });
         expect(getBrandingWindowIcon()).toBe(path.join(dir, "window-icon.png"));
     });
@@ -68,7 +70,8 @@ describe("branding", () => {
         const { getBranding } = await load();
         getBranding();
         getBranding();
-        expect(readdirSync).toHaveBeenCalledTimes(2);
+        // The pack and each of its folders.
+        expect(readdirSync).toHaveBeenCalledTimes(3);
 
         paths.assets = path.resolve("/elsewhere");
         dirs.set(brandingDir(paths.assets), ["logo-mark.svg"]);

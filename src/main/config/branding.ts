@@ -7,7 +7,7 @@ import fs from "fs";
 import path from "path";
 import { getAssetsPath } from "@main/config/app";
 import { toBarUrl } from "@shared/bar-url";
-import { BRANDING_BACKGROUNDS_DIR, BRANDING_DIR, Branding, BrandingFiles, resolveBrandingFiles } from "@shared/branding";
+import { BRANDING_DIR, BRANDING_FOLDERS, BRANDING_SLOTS, Branding, BrandingFiles, BrandingFolder, BrandingSlot, resolveBrandingFiles } from "@shared/branding";
 import { logger } from "@main/utils/logger";
 
 const log = logger("branding.ts");
@@ -27,16 +27,17 @@ function listNames(dir: string) {
     }
 }
 
+const slots = Object.keys(BRANDING_SLOTS) as BrandingSlot[];
+const folders = Object.keys(BRANDING_FOLDERS) as BrandingFolder[];
+
 let read: { brandingPath: string; files: BrandingFiles } | undefined;
 
 function getBrandingFiles(): { brandingPath: string; files: BrandingFiles } {
     const brandingPath = getBrandingPath();
     if (read?.brandingPath !== brandingPath) {
-        const { files, ignored } = resolveBrandingFiles(listNames(brandingPath), listNames(path.join(brandingPath, BRANDING_BACKGROUNDS_DIR)));
-        const found = [
-            ...(Object.keys(files) as (keyof BrandingFiles)[]).filter((slot) => slot !== "backgrounds" && files[slot]),
-            ...(files.backgrounds.length ? [`${files.backgrounds.length} backgrounds`] : []),
-        ];
+        const folderNames = Object.fromEntries(folders.map((folder) => [folder, listNames(path.join(brandingPath, BRANDING_FOLDERS[folder].dir))])) as Record<BrandingFolder, string[]>;
+        const { files, ignored } = resolveBrandingFiles(listNames(brandingPath), folderNames);
+        const found = [...slots.filter((slot) => files[slot]), ...folders.filter((folder) => files[folder].length).map((folder) => `${files[folder].length} ${folder}`)];
         if (found.length) log.info(`Branding from ${brandingPath}: ${found.join(", ")}`);
         if (ignored.length) log.debug(`Ignored in ${brandingPath}: ${ignored.join(", ")}`);
         read = { brandingPath, files };
@@ -47,9 +48,14 @@ function getBrandingFiles(): { brandingPath: string; files: BrandingFiles } {
 
 export function getBranding(): Branding {
     const { brandingPath, files } = getBrandingFiles();
-    const url = (file: string | undefined) => (file ? toBarUrl(path.join(brandingPath, file)) : undefined);
+    const url = (file: string) => toBarUrl(path.join(brandingPath, file));
 
-    return { logoFull: url(files.logoFull), logoMark: url(files.logoMark), backgrounds: files.backgrounds.map((file) => toBarUrl(path.join(brandingPath, file))) };
+    return {
+        logoFull: files.logoFull && url(files.logoFull),
+        logoMark: files.logoMark && url(files.logoMark),
+        backgrounds: files.backgrounds.map(url),
+        intro: files.intro.map(url),
+    };
 }
 
 export function getBrandingWindowIcon(): string | undefined {

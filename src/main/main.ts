@@ -72,6 +72,8 @@ protocol.registerSchemesAsPrivileged([
         scheme: "bar",
         privileges: {
             bypassCSP: true,
+            // Lets <video> and <audio> stream and seek in the branding pack's intros.
+            stream: true,
         },
     },
 ]);
