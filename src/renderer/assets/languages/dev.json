@@ -917,7 +917,8 @@
                     "engine": "Egnnie",
                     "view": "View",
                     "lobbyServerSettings": "Lbboy Seevrr Setngits",
-                    "createParty": "Cetare Party"
+                    "createParty": "Cetare Party",
+                    "nextBackground": "Next Bkgcuonrad"
                 },
                 "scenarioTile": {
                     "title": "Seanirco Title"

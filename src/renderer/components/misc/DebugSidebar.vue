@@ -31,6 +31,9 @@ SPDX-License-Identifier: MIT
         <Button @click="openSyncLobbyContentTool"> {{ t("lobby.components.misc.debugSidebar.syncLobbyContent") }} </Button>
         <Button @click="causeError"> {{ t("lobby.components.misc.debugSidebar.causeError") }} </Button>
         <Button @click="createParty"> {{ t("lobby.components.misc.debugSidebar.createParty") }} </Button>
+        <Button @click="nextBackground">
+            {{ t("lobby.components.misc.debugSidebar.nextBackground") }} ({{ backgroundIndex + 1 }}/{{ backgrounds.length }})
+        </Button>
 
         <Select
             :modelValue="gameStore.selectedGameVersion"
@@ -73,6 +76,8 @@ import { useTypedI18n } from "@renderer/i18n";
 import { partyLogic } from "@renderer/logic/party";
 import { alertRequestFailure } from "@renderer/utils/alert-request-failure";
 import { shellApi } from "@renderer/api/shell";
+import { brandingLogic } from "@renderer/logic/branding";
+import { currentBackground } from "@renderer/logic/background";
 const { t } = useTypedI18n();
 
 const active = ref(false);
@@ -119,6 +124,16 @@ function openStartScript() {
 
 function openSyncLobbyContentTool() {
     syncLobbyContentToolOpen.value = true;
+}
+
+const backgrounds = brandingLogic.backgroundPool();
+const backgroundIndex = ref(backgrounds.findIndex((url) => url === currentBackground.value));
+
+function nextBackground() {
+    if (!backgrounds.length) return;
+    backgroundIndex.value = (backgroundIndex.value + 1) % backgrounds.length;
+    currentBackground.value = backgrounds[backgroundIndex.value];
+    console.log("Background", backgroundIndex.value + 1, currentBackground.value);
 }
 
 async function createParty() {

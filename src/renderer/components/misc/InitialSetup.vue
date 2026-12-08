@@ -83,6 +83,7 @@ import Progress from "@renderer/components/common/Progress.vue";
 import { audioApi } from "@renderer/audio/audio";
 import { fontFiles } from "@renderer/assets/assetFiles";
 import { brandingLogic } from "@renderer/logic/branding";
+import { currentBackground } from "@renderer/logic/background";
 import { fetchMissingMapImages, initMapsStore, syncMapsMetadata } from "@renderer/store/maps.store";
 import { initReplaysStore } from "@renderer/store/replays.store";
 import { db, initDb } from "@renderer/store/db";
@@ -288,8 +289,7 @@ function completeStage() {
     overallProgress.value = stageEnd;
 }
 
-const randomBackgroundImage = randomFromArray([...brandingLogic.backgroundPool()]);
-document.documentElement.style.setProperty("--background", `url(${randomBackgroundImage})`);
+currentBackground.value = randomFromArray([...brandingLogic.backgroundPool()]);
 
 // Keys, not strings: these are defined before the user picks a language.
 const preloadSteps: [TranslationKey, () => Promise<unknown>][] = [
