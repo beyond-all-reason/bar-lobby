@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
     <div>
         <Panel class="profile-container profile-header-panel" v-if="user">
             <div class="profile-header">
-                <img ref="logo" class="avatar" src="/src/renderer/assets/images/BARLogoFull.png" />
+                <img ref="logo" class="avatar" :src="brandingLogic.logoFull()" />
                 <div class="profile-user-info">
                     <h2 class="flex-row gap-lg">
                         <Flag :countryCode="user.countryCode" style="width: 50px" />
@@ -67,6 +67,7 @@ import chevronRight from "@iconify-icons/mdi/chevron-right";
 import { computed } from "vue";
 import { useBattleResults } from "@renderer/composables/useBattleResults";
 import { buildBattleResultsView, summarizeBattle } from "@renderer/components/battle/results/battleResults.utils";
+import { brandingLogic } from "@renderer/logic/branding";
 const { t, locale } = useTypedI18n();
 const { openReportUser } = useReportUser();
 const battleResults = useBattleResults();

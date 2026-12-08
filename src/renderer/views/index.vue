@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
 
 <template>
     <div class="container">
-        <img ref="logo" class="logo" src="/src/renderer/assets/images/BARLogoFull.png" />
+        <img ref="logo" class="logo" :src="brandingLogic.logoFull()" />
         <Transition mode="out-in" name="fade">
             <div v-if="connecting">
                 <div class="relative">
@@ -37,6 +37,7 @@ import Loader from "@renderer/components/common/Loader.vue";
 import { useRouter } from "vue-router";
 import { connectionLogic } from "@renderer/logic/connection";
 import { connectionStore } from "@renderer/store/connection.store";
+import { brandingLogic } from "@renderer/logic/branding";
 
 const { t } = useTypedI18n();
 

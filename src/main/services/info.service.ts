@@ -10,11 +10,14 @@ import { EDITION, EDITION_FEATURES } from "@main/config/edition";
 import { Edition, EditionFeatures } from "@shared/edition";
 import { getInstallDefaults } from "@main/config/install-defaults";
 import { InstallDefaults } from "@shared/install-defaults";
+import { getBranding } from "@main/config/branding";
+import { Branding } from "@shared/branding";
 
 export type Info = {
     edition: Edition;
     features: EditionFeatures;
     installDefaults: InstallDefaults;
+    branding: Branding;
     statePath: string;
     assetsPath: string;
     lobby: {
@@ -41,6 +44,7 @@ function getInfo() {
         edition: EDITION,
         features: EDITION_FEATURES,
         installDefaults: getInstallDefaults(),
+        branding: getBranding(),
         statePath: STATE_PATH,
         assetsPath: getAssetsPath(),
         lobby: {

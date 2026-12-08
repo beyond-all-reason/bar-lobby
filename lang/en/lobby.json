@@ -917,7 +917,8 @@
                     "engine": "Engine",
                     "view": "View",
                     "lobbyServerSettings": "Lobby Server Settings",
-                    "createParty": "Create Party"
+                    "createParty": "Create Party",
+                    "nextBackground": "Next Background"
                 },
                 "scenarioTile": {
                     "title": "Scenario Title"
