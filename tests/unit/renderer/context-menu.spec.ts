@@ -12,10 +12,12 @@ import ContextMenu from "@renderer/components/common/ContextMenu.vue";
 
 const mounted: VueWrapper[] = [];
 
-function mountMenu() {
+function mountMenu(attrs: Record<string, unknown> = {}) {
     const wrapper = mount(ContextMenu, {
         props: { model: [{ label: "Item" }] },
-        global: { plugins: [PrimeVue] },
+        attrs,
+        // PrimeVue emits hide from the leave transition, which the default stub never runs
+        global: { plugins: [PrimeVue], stubs: { transition: false } },
         attachTo: document.body,
     });
     mounted.push(wrapper);
@@ -54,20 +56,43 @@ describe("ContextMenu", () => {
         const second = mountMenu();
 
         first.vm.show(rightClick());
+        await nextTick();
         second.vm.show(rightClick());
+        await nextTick();
         first.vm.show(rightClick());
         await nextTick();
+        const third = mountMenu();
+        third.vm.show(rightClick());
+        await nextTick();
 
-        expect(isVisible(first)).toBe(true);
+        expect(isVisible(first)).toBe(false);
         expect(isVisible(second)).toBe(false);
+        expect(isVisible(third)).toBe(true);
+    });
+
+    it("passes PrimeVue's props and events through", async () => {
+        const hidden: unknown[] = [];
+        const first = mountMenu({ appendTo: "self", onHide: () => hidden.push(undefined) });
+        const second = mountMenu();
+
+        expect(first.findComponent(PrimeContextMenu).props("appendTo")).toBe("self");
+
+        first.vm.show(rightClick());
+        await nextTick();
+        second.vm.show(rightClick());
+        await nextTick();
+
+        expect(hidden).toHaveLength(1);
     });
 
     // Only menus opened through the wrapper know about each other, so one using PrimeVue's directly stays open.
     it("is the only place that uses PrimeVue's ContextMenu directly", () => {
         const sources = import.meta.glob<string>("../../../src/renderer/**/*.{vue,ts}", { query: "?raw", import: "default", eager: true });
+        // Value imports in either quote style, including multi-line and dynamic ones; type-only imports create no menu
+        const valueImport = /^\s*import\s+(?!type\b)[^;]*?\bfrom\s*["']primevue\/contextmenu["']|\bimport\(\s*["']primevue\/contextmenu["']\s*\)/m;
 
         const direct = Object.entries(sources)
-            .filter(([, source]) => source.includes('from "primevue/contextmenu"'))
+            .filter(([, source]) => valueImport.test(source))
             .map(([path]) => path.replace(/^(\.\.\/)+/, ""));
 
         expect(direct).toEqual(["src/renderer/components/common/ContextMenu.vue"]);
