@@ -64,21 +64,17 @@ async function init() {
             }
         }
     });
-    const liveMaps = await db.maps.toArray();
-    const nonLiveMaps = await db.nonLiveMaps.toArray();
-
-    for (const map of liveMaps) {
-        if (map.isInstalled) mapsStore.availableMapNames.add(map.springName);
-    }
-
-    for (const map of nonLiveMaps) {
-        if (map.isInstalled) mapsStore.availableMapNames.add(map.springName);
-    }
-
     try {
         await refreshMapsStore();
     } catch (error) {
         console.warn("Failed to reconcile map install state from disk", error);
+        const [liveMaps, nonLiveMaps] = await Promise.all([db.maps.toArray(), db.nonLiveMaps.toArray()]);
+        for (const map of liveMaps) {
+            if (map.isInstalled) mapsStore.availableMapNames.add(map.springName);
+        }
+        for (const map of nonLiveMaps) {
+            if (map.isInstalled) mapsStore.availableMapNames.add(map.springName);
+        }
     }
 
     mapsStore.isInitialized = true;
@@ -87,11 +83,28 @@ async function init() {
 export async function refreshMapsStore() {
     const installedOnDisk = new Set(await window.maps.getInstalledMapNames());
     mapsStore.availableMapNames = installedOnDisk;
-    await db.maps.toCollection().modify((map) => {
-        map.isInstalled = installedOnDisk.has(map.springName);
-    });
-    await db.nonLiveMaps.toCollection().modify((map) => {
-        map.isInstalled = installedOnDisk.has(map.springName);
+    await db.transaction("rw", db.maps, db.nonLiveMaps, async () => {
+        const [liveMaps, nonLiveMaps] = await Promise.all([db.maps.toArray(), db.nonLiveMaps.toArray()]);
+
+        const changedLive = liveMaps
+            .filter((map) => Boolean(map.isInstalled) !== installedOnDisk.has(map.springName))
+            .map((map) => ({
+                ...map,
+                isInstalled: installedOnDisk.has(map.springName),
+            }));
+        if (changedLive.length > 0) {
+            await db.maps.bulkPut(changedLive);
+        }
+
+        const changedNonLive = nonLiveMaps
+            .filter((map) => Boolean(map.isInstalled) !== installedOnDisk.has(map.springName))
+            .map((map) => ({
+                ...map,
+                isInstalled: installedOnDisk.has(map.springName),
+            }));
+        if (changedNonLive.length > 0) {
+            await db.nonLiveMaps.bulkPut(changedNonLive);
+        }
     });
 }
 
@@ -106,7 +119,10 @@ export async function syncMapsMetadata() {
                         return db.maps.put(map) as Promise<unknown>;
                     } else {
                         //TODO this has a limitation. if a field change from defined to undefined it will not be updated.
-                        return db.maps.update(map.springName, { ...map, isDownloading: false }) as Promise<unknown>;
+                        return db.maps.update(map.springName, {
+                            ...map,
+                            isDownloading: false,
+                        }) as Promise<unknown>;
                     }
                 });
                 if (map.isInstalled) {
@@ -119,7 +135,10 @@ export async function syncMapsMetadata() {
                         if (!existingMap) {
                             return db.nonLiveMaps.put(map) as Promise<unknown>;
                         } else {
-                            return db.nonLiveMaps.update(map.springName, { ...map, isDownloading: false }) as Promise<unknown>;
+                            return db.nonLiveMaps.update(map.springName, {
+                                ...map,
+                                isDownloading: false,
+                            }) as Promise<unknown>;
                         }
                     });
                     if (map.isInstalled) {
@@ -151,7 +170,9 @@ async function fetchMapImages(map: MapData) {
         console.error("Failed to fetch map images", map.springName);
         return;
     }
-    await db.maps.update(map.springName, { imagesBlob: { preview: new Blob([arrayBuffer], { type: "image/webp" }) } });
+    await db.maps.update(map.springName, {
+        imagesBlob: { preview: new Blob([arrayBuffer], { type: "image/webp" }) },
+    });
     console.debug("Updated map images ", map.springName);
 }
 
@@ -186,7 +207,10 @@ export async function downloadMaps(springNames: string[]) {
     } catch (error) {
         console.error("Failed to download maps:", springNames, error);
         if (!isEditionRefusal(error)) {
-            notificationsApi.alert({ text: "Map download failed.", severity: "error" });
+            notificationsApi.alert({
+                text: "Map download failed.",
+                severity: "error",
+            });
         }
     }
 
