@@ -11,6 +11,7 @@ import * as path from "path";
 import { contentAPI } from "@main/content/content-api";
 import type { ContentRef } from "@main/content/content-ref";
 import { engineConfig, type EngineSession } from "@main/game/engine-config/engine-config";
+import { EngineLogBuffer } from "@main/utils/engine-log-buffer";
 import { startScriptConverter } from "@main/utils/start-script-converter";
 import { logger } from "@main/utils/logger";
 import { WRITE_DATA_PATH, REPLAYS_PATH, ENGINE_DEFAULTS_PATH, getEnginePath, getAssetsPath } from "@main/config/app";
@@ -183,29 +184,58 @@ export class GameAPI {
                 if (!this.gameProcess.stdout || !this.gameProcess.stderr) throw new Error("failed to access game process stream");
                 let isGameRunning = false;
                 let closeTimer: ReturnType<typeof setTimeout> | undefined;
-                this.gameProcess.stdout.on("data", (data) => {
-                    engineLogger.info(`${data}`);
+                const stdoutBuffer = new EngineLogBuffer();
+                const stderrBuffer = new EngineLogBuffer();
+                const checkStdoutMarkers = (text: string) => {
                     // Check if the game has started
                     // This is a heuristic based on the log output, as the engine does not provide a specific event for game launch
                     //TODO replace this with some ipc event from the engine when it is available
-                    if (!isGameRunning && data.toString().includes("[Game::Load]")) {
+                    if (!isGameRunning && text.includes("[Game::Load]")) {
                         isGameRunning = true;
                         this.onGameLaunched.dispatch();
                         resolve();
                     }
                     //TODO this is a workaround for the fact that the engine does not exit right away when the game is closed (can take a few seconds on Linux)
                     // See https://github.com/beyond-all-reason/RecoilEngine/issues/2450
-                    if (isGameRunning && data.toString().includes("[SpringApp::Kill][8]")) {
+                    if (isGameRunning && text.includes("[SpringApp::Kill][8]")) {
                         log.info("Game process requested to close");
                         this.closingProcess = { process: gameProcess, closed, session };
                         this.gameProcess = null;
                         isGameRunning = false;
                         this.onGameClosed.dispatch(null);
                     }
+                };
+                const flushStdout = () => {
+                    const remaining = stdoutBuffer.flush();
+                    if (remaining) {
+                        engineLogger.info(remaining);
+                        checkStdoutMarkers(remaining);
+                    }
+                };
+                const flushStderr = () => {
+                    const remaining = stderrBuffer.flush();
+                    if (remaining) {
+                        engineLogger.error(remaining);
+                    }
+                };
+                this.gameProcess.stdout.on("data", (data) => {
+                    const lines = stdoutBuffer.push(data);
+                    if (lines.length > 0) {
+                        engineLogger.info(lines.join("\n"));
+                        for (const line of lines) {
+                            checkStdoutMarkers(line);
+                        }
+                    }
+                    checkStdoutMarkers(stdoutBuffer.currentLine());
                 });
+                this.gameProcess.stdout.once("end", flushStdout);
                 this.gameProcess.stderr.on("data", (data) => {
-                    engineLogger.error(`${data}`);
+                    const lines = stderrBuffer.push(data);
+                    if (lines.length > 0) {
+                        engineLogger.error(lines.join("\n"));
+                    }
                 });
+                this.gameProcess.stderr.once("end", flushStderr);
                 this.gameProcess.addListener("error", (err) => {
                     log.error(err);
                     void session.end();
@@ -233,6 +263,8 @@ export class GameAPI {
                 });
                 // Not on exit: the engine may still be writing its settings until its streams close.
                 this.gameProcess.addListener("close", (exitCode) => {
+                    flushStdout();
+                    flushStderr();
                     log.debug(`Game process closed with exit code: ${exitCode}`);
                     clearTimeout(closeTimer);
                     if (this.closingProcess?.process === gameProcess) this.closingProcess = null;

@@ -9,9 +9,10 @@ import type { Replay } from "@main/replays/replay";
 import { EditionRefusalError } from "@shared/edition";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { ensure, spawn, session, beginSession } = vi.hoisted(() => {
+const { ensure, spawn, session, beginSession, engineLog } = vi.hoisted(() => {
     const session = { started: vi.fn(), end: vi.fn(async () => undefined) };
-    return { ensure: vi.fn(), spawn: vi.fn(), session, beginSession: vi.fn(async () => session) };
+    const engineLog = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    return { ensure: vi.fn(), spawn: vi.fn(), session, beginSession: vi.fn(async () => session), engineLog };
 });
 
 vi.mock("child_process", () => ({ spawn }));
@@ -19,7 +20,9 @@ vi.mock("fs", () => ({ promises: { writeFile: vi.fn(async () => undefined) } }))
 vi.mock("@main/content/content-api", () => ({ contentAPI: { ensure, markUsed: vi.fn(async () => undefined) } }));
 vi.mock("@main/game/engine-config/engine-config", () => ({ engineConfig: { beginSession } }));
 vi.mock("@main/utils/start-script-converter", () => ({ startScriptConverter: { generateScriptStr: vi.fn(async () => "[game] {}") } }));
-vi.mock("@main/utils/logger", () => ({ logger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
+vi.mock("@main/utils/logger", () => ({
+    logger: (name: string) => (name === "[RECOIL ENGINE]" ? engineLog : { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+}));
 vi.mock("@main/config/app", () => ({
     WRITE_DATA_PATH: "/state/data",
     REPLAYS_PATH: "/state/data/demos",
@@ -348,5 +351,29 @@ describe("GameAPI process state", () => {
 
         expect(runningWhenClosed).toEqual([false]);
         expect(game.isGameRunning()).toBe(false);
+    });
+
+    it("buffers split engine stdout/stderr chunks into complete lines and detects split launch markers", async () => {
+        engineLog.info.mockClear();
+        engineLog.error.mockClear();
+        const launched = launch();
+        await vi.waitFor(() => expect(game.isGameRunning()).toBe(true));
+
+        proc.stdout.emit("data", Buffer.from("[t=00:00:01] [Game::"));
+        expect(engineLog.info).not.toHaveBeenCalled();
+
+        proc.stdout.emit("data", Buffer.from("Load]\r\n[t=00:00:02] Error: (0) spring.exe "));
+        await launched;
+        expect(engineLog.info).toHaveBeenCalledTimes(1);
+        expect(engineLog.info).toHaveBeenLastCalledWith("[t=00:00:01] [Game::Load]");
+
+        proc.stdout.emit("data", Buffer.from("[0x00007ff64c3283a7]"));
+        proc.stderr.emit("data", Buffer.from("fatal crash tail"));
+        proc.emit("close", 1);
+
+        expect(engineLog.info).toHaveBeenCalledTimes(2);
+        expect(engineLog.info).toHaveBeenLastCalledWith("[t=00:00:02] Error: (0) spring.exe [0x00007ff64c3283a7]");
+        expect(engineLog.error).toHaveBeenCalledTimes(1);
+        expect(engineLog.error).toHaveBeenLastCalledWith("fatal crash tail");
     });
 });
