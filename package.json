@@ -46,7 +46,7 @@
         "start:multi": "node --import=tsx tools/launch-clients.ts"
     },
     "engines": {
-        "node": "^22.16.0"
+        "node": "^26.15.0"
     },
     "dependencies": {
         "@extractus/feed-extractor": "^7.1.6",
@@ -121,6 +121,7 @@
         "wait-on": "^8.0.4"
     },
     "overrides": {
-        "@electron/rebuild": "^4.2.0"
+        "@electron/rebuild": "^4.2.0",
+        "yauzl": "^3.3.1"
     }
 }
