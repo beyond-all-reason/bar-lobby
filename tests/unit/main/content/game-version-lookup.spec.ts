@@ -15,6 +15,7 @@ const { readFile, calcChecksum, defaultEngine } = vi.hoisted(() => ({
 
 vi.mock("fs", () => ({ promises: { readFile }, default: { promises: { readFile } } }));
 vi.mock("@main/config/app", () => ({
+    STATE_PATH: undefined,
     getRapidIndexPath: () => "/rapid",
     getPackagePath: () => "/packages",
     getPoolPath: () => "/pool",
