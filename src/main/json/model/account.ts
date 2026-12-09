@@ -29,4 +29,9 @@ export const accountSchema = Type.Object({
             countryCode: Type.String({ default: "" }),
         })
     ),
+    // A Steam profile's account has been linked to a BAR account. Its identity is then kept here like a
+    // browser sign-in's, since it no longer changes with every Steam session.
+    linked: Type.Optional(Type.Boolean()),
+    // The one-time offer to link the browser sign-in has been answered, either way.
+    linkPromptShown: Type.Optional(Type.Boolean()),
 });

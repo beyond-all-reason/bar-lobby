@@ -49,6 +49,9 @@ const lossReasonKeys = {
     "steam-unavailable": "lobby.views.index.steamUnavailable",
     "steam-disabled": "lobby.views.index.steamDisabled",
     "steam-rejected": "lobby.views.index.steamRejected",
+    "steam-banned": "lobby.views.index.steamBanned",
+    "steam-not-owned": "lobby.views.index.steamNotOwned",
+    "steam-api-unavailable": "lobby.views.index.steamApiUnavailable",
 } as const satisfies Partial<Record<AuthLossReason, TranslationKey>>;
 
 const connecting = ref(false);

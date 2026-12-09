@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => {
         friends: { getPersonaName: vi.fn(() => "Commander") },
         user: { getAuthTicketForWebApi: vi.fn(), cancelAuthTicket: vi.fn() },
     };
-    const SteamLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), setDebug: vi.fn() };
+    const SteamLogger = { setLogger: vi.fn(), setDebug: vi.fn() };
 
     return {
         steam,
@@ -155,7 +155,8 @@ describe("steamService", () => {
     it("sends the library's logging to our log", async () => {
         const { steamService } = await importWith("steam");
         steamService.init();
-        mocks.SteamLogger.warn("[Steamworks] something %s", "odd");
+        const [sink] = mocks.SteamLogger.setLogger.mock.calls[0];
+        sink.warn("[Steamworks] something %s", "odd");
 
         expect(mocks.log.warn).toHaveBeenCalledWith("[Steamworks] something odd");
         expect(mocks.SteamLogger.setDebug).toHaveBeenCalledWith(true);

@@ -28,6 +28,8 @@ const signsInThroughSteam = () => EDITION_FEATURES.steamApi;
 let steamToken: { token: string; expiresAt: number } | undefined;
 let steamIdentity: StoredIdentity | undefined;
 
+const STEAM_FINAL_KINDS: TokenRequestError["kind"][] = ["steam_disabled", "steam_banned", "steam_not_owned"];
+
 const RENEW_AT_FRACTION_OF_LIFETIME = 0.5;
 const TRANSIENT_RETRY_MS = 60 * 1000;
 
@@ -63,6 +65,12 @@ function lossReasonOf(kind: TokenRequestError["kind"]): AuthLossReason {
             return "steam-disabled";
         case "steam_rejected":
             return "steam-rejected";
+        case "steam_banned":
+            return "steam-banned";
+        case "steam_not_owned":
+            return "steam-not-owned";
+        case "steam_api_unavailable":
+            return "steam-api-unavailable";
         default:
             return "error";
     }
@@ -138,8 +146,9 @@ async function renewSteamOnce(): Promise<void> {
         if (startedIn !== session) return;
         const kind = kindOf(error);
         log.error(`Token renewal through Steam failed (${kind}): ${describeError(error)}`);
-        // As for a refresh token: while the current token still works, keep the session and try again.
-        if (steamToken.expiresAt > Date.now()) {
+        // As for a refresh token: while the current token still works, keep the session and try again. Unless
+        // trying again can't help: the server has turned Steam sign-in off, or won't sign this account in.
+        if (!STEAM_FINAL_KINDS.includes(kind) && steamToken.expiresAt > Date.now()) {
             scheduleRenewal(TRANSIENT_RETRY_MS);
             return;
         }
@@ -222,8 +231,28 @@ async function acquireTokens(interactive: boolean): Promise<TokenResponse> {
     }
 }
 
-function beforeOnlineSteps(): BeforeOnlineStep[] {
-    return signsInThroughSteam() && settingsService.getSettings().devMode ? [{ kind: "noop" }] : [];
+type BeforeOnlineStepSource = () => Promise<BeforeOnlineStep | undefined>;
+const stepSources: BeforeOnlineStepSource[] = [];
+
+// Services that need a step register here, so this one needn't know about them.
+function addBeforeOnlineStep(source: BeforeOnlineStepSource) {
+    stepSources.push(source);
+}
+
+// A step that can't be worked out is left out: none of them is worth staying offline for.
+async function beforeOnlineSteps(): Promise<BeforeOnlineStep[]> {
+    if (!signsInThroughSteam()) return [];
+
+    const steps: BeforeOnlineStep[] = settingsService.getSettings().devMode ? [{ kind: "noop" }] : [];
+    for (const source of stepSources) {
+        try {
+            const step = await source();
+            if (step) steps.push(step);
+        } catch (error) {
+            log.warn(`Skipping a step before going online: ${describeError(error)}`);
+        }
+    }
+    return steps;
 }
 
 async function signIn(interactive: boolean): Promise<SignInResult> {
@@ -249,7 +278,7 @@ async function signIn(interactive: boolean): Promise<SignInResult> {
         setAuthenticated(true);
         log.info(signsInThroughSteam() ? "Signed in through Steam" : "Signed in");
 
-        return { steps: beforeOnlineSteps() };
+        return { steps: await beforeOnlineSteps() };
     } catch (error) {
         // A newer session may have started since, and it is not this sign in's to end.
         if (startedIn !== session) throw error;
@@ -262,6 +291,27 @@ async function signIn(interactive: boolean): Promise<SignInResult> {
 
         throw error;
     }
+}
+
+/**
+ * After a link the server revokes every token of both accounts, and the client can't know which account
+ * survived. The Steam session ends here without being a sign out, so the renderer signs in through Steam again.
+ */
+function discardSteamSessionAfterLink() {
+    session++;
+    stopRenewal();
+    steamToken = undefined;
+    steamIdentity = undefined;
+    setAuthenticated(false, "expired");
+}
+
+// The server refused the current token before its time, so get a new one now.
+async function renewSteamSessionNow(): Promise<void> {
+    await renew();
+}
+
+function hasSteamSession(): boolean {
+    return signsInThroughSteam() && !!steamToken;
 }
 
 // Signing out destroys the stored credentials outright. Keeping the refresh
@@ -312,7 +362,7 @@ function state(): AuthState {
 async function setIdentity(identity: StoredIdentity) {
     if (signsInThroughSteam()) {
         steamIdentity = identity;
-        return;
+        if (!accountService.isLinked()) return;
     }
     try {
         await accountService.saveIdentity(identity);
@@ -335,6 +385,13 @@ async function init() {
     }
 }
 
+// A linked Steam account keeps its identity on disk, so its name is there before the socket is.
+function identity(): StoredIdentity | undefined {
+    if (!signsInThroughSteam()) return accountService.getIdentity();
+
+    return steamIdentity ?? (accountService.isLinked() ? accountService.getIdentity() : undefined);
+}
+
 function registerIpcHandlers(webContents: BarIpcWebContents) {
     onChanged.add((next) => webContents.send("auth:changed", next));
 
@@ -343,7 +400,7 @@ function registerIpcHandlers(webContents: BarIpcWebContents) {
     // Steam is the Steam edition's credentials: whenever it is there, a sign in can be tried without a browser.
     ipcMain.handle("auth:hasCredentials", () => (signsInThroughSteam() ? steamService.getStatus().available : !!accountService.getRefreshToken()));
     ipcMain.handle("auth:state", () => state());
-    ipcMain.handle("auth:identity", () => (signsInThroughSteam() ? steamIdentity : accountService.getIdentity()));
+    ipcMain.handle("auth:identity", () => identity());
 }
 
 export const authService = {
@@ -352,4 +409,8 @@ export const authService = {
     getAccessToken,
     setIdentity,
     onChanged,
+    addBeforeOnlineStep,
+    hasSteamSession,
+    renewSteamSessionNow,
+    discardSteamSessionAfterLink,
 };

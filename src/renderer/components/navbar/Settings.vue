@@ -160,6 +160,14 @@ SPDX-License-Identifier: MIT
                         <small v-else-if="deleteSavesError" class="path-error">{{ t(deleteSavesError) }}</small>
                     </div>
 
+                    <template v-if="settingsStore.devMode && linkStatus.supported">
+                        <div class="section-header">{{ t("lobby.navbar.settings.sectionAccount") }}</div>
+
+                        <div>{{ t("lobby.navbar.settings.linkAccountLabel") }}</div>
+                        <small v-if="linkStatus.linked">{{ t("lobby.navbar.settings.accountLinked") }}</small>
+                        <Button v-else class="slim" @click="linkAccount">{{ t("lobby.navbar.settings.linkAccount") }}</Button>
+                    </template>
+
                     <div>{{ t("lobby.navbar.settings.resetSettingsLabel") }}</div>
                     <div class="flex-col gap-sm">
                         <Button class="red slim" @click="confirmResetSettings = true">{{
@@ -211,6 +219,8 @@ import TabView from "@renderer/components/common/TabView.vue";
 import EngineSettingsSection from "@renderer/components/settings/EngineSettingsSection.vue";
 import { mainWindowApi } from "@renderer/api/main-window";
 import { settingsLogic } from "@renderer/logic/settings";
+import { accountLinkLogic } from "@renderer/logic/account-link";
+import type { LinkStatus } from "@shared/auth";
 import { settingsStore } from "@renderer/store/settings.store";
 import {
     MIN_WINDOW_SIZE,
@@ -322,6 +332,22 @@ async function deleteSaves() {
     confirmDeleteSaves.value = false;
     deleteSavesError.value = await singleplayerLogic.deleteAllSaves();
     savesDeleted.value = deleteSavesError.value === undefined;
+}
+
+// Asked each time the menu opens, since it depends on the session and the server in use.
+const linkStatus = ref<LinkStatus>({ supported: false, linked: false });
+
+watch(
+    () => props.modelValue,
+    async (isOpen) => {
+        if (isOpen) linkStatus.value = await accountLinkLogic.getStatus();
+    },
+    { immediate: true }
+);
+
+function linkAccount() {
+    emit("update:modelValue", false);
+    void accountLinkLogic.start();
 }
 
 const confirmResetSettings = ref(false);

@@ -30,6 +30,7 @@ import replaysService from "@main/services/replays.service";
 import { miscService } from "@main/services/news.service";
 import autoUpdaterService from "@main/services/auto-updater.service";
 import { authService } from "@main/services/auth.service";
+import { accountLinkService } from "@main/services/account-link.service";
 import { tachyonService } from "@main/services/tachyon.service";
 import { typedWebContents } from "@main/typed-ipc";
 import { navigationService } from "@main/services/navigation.service";
@@ -202,6 +203,7 @@ app.whenReady().then(async () => {
     // After content, which lists the installed engines. Not awaited: launches and the settings view wait for it.
     void engineConfig.init();
     await Promise.all([authService.init(), replaysService.init(), autoUpdaterService.init()]);
+    accountLinkService.init();
 
     const mainWindow = createWindow();
     const webContents = typedWebContents(mainWindow.webContents);
@@ -212,6 +214,7 @@ app.whenReady().then(async () => {
     settingsService.registerIpcHandlers();
     customLobbiesService.registerIpcHandlers();
     authService.registerIpcHandlers(webContents);
+    accountLinkService.registerIpcHandlers();
     tachyonService.registerIpcHandlers(webContents);
     replaysService.registerIpcHandlers(webContents);
     contentService.registerIpcHandlers(webContents);

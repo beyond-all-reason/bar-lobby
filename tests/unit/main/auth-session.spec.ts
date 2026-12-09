@@ -26,7 +26,7 @@ const oauth2 = vi.hoisted(() => ({
 }));
 
 const account = vi.hoisted(() => {
-    const state = { token: "", refreshToken: "", expiresAt: 0, server: undefined as string | undefined, identity: undefined as unknown };
+    const state = { token: "", refreshToken: "", expiresAt: 0, server: undefined as string | undefined, identity: undefined as unknown, linked: false };
 
     return {
         state,
@@ -44,6 +44,7 @@ const account = vi.hoisted(() => {
             getRefreshToken: () => state.refreshToken,
             getExpiresAt: () => state.expiresAt,
             getServer: () => state.server,
+            isLinked: () => state.linked,
             wipe: vi.fn(async () => {
                 state.token = "";
                 state.refreshToken = "";
@@ -112,6 +113,8 @@ describe("auth session policy", () => {
         account.state.refreshToken = "";
         account.state.expiresAt = 0;
         account.state.server = undefined;
+        account.state.identity = undefined;
+        account.state.linked = false;
         lobby.server = "wss://server4.beyondallreason.info";
         steam.edition.steamApi = false;
         steam.available = true;
@@ -506,10 +509,27 @@ describe("auth session policy", () => {
             expect(getState()).toEqual({ authenticated: false, reason: "steam-unavailable" });
         });
 
+        it.each(["steam_banned", "steam_not_owned", "steam_disabled"])("ends the session at once when renewal fails with %s", async (kind) => {
+            steam.acquire.mockResolvedValueOnce(steamToken("1")).mockRejectedValue(new TokenRequestError(kind, "no"));
+            const { authService } = await loadService();
+            await signIn(true);
+
+            await vi.advanceTimersByTimeAsync(RENEWAL_DUE_MS);
+
+            expect(getState().authenticated).toBe(false);
+            expect(steam.acquire).toHaveBeenCalledTimes(2);
+            await vi.advanceTimersByTimeAsync(TRANSIENT_RETRY_MS);
+            expect(steam.acquire).toHaveBeenCalledTimes(2);
+            await expect(authService.getAccessToken()).resolves.toBe("");
+        });
+
         it.each([
             ["steam_unavailable", "steam-unavailable"],
             ["steam_disabled", "steam-disabled"],
             ["steam_rejected", "steam-rejected"],
+            ["steam_banned", "steam-banned"],
+            ["steam_not_owned", "steam-not-owned"],
+            ["steam_api_unavailable", "steam-api-unavailable"],
             ["network", "error"],
         ])("stays offline when Steam sign in fails with %s, without opening a browser", async (kind, reason) => {
             steam.acquire.mockRejectedValueOnce(new TokenRequestError(kind, "failed"));
@@ -546,6 +566,49 @@ describe("auth session policy", () => {
             expect(account.service.wipe).not.toHaveBeenCalled();
             await expect(authService.getAccessToken()).resolves.toBe("");
             expect(steam.acquire).toHaveBeenCalledTimes(1);
+        });
+
+        it("adds the steps other services register, and skips one that fails", async () => {
+            steam.acquire.mockResolvedValueOnce(steamToken("1"));
+            const { authService } = await loadService();
+            authService.addBeforeOnlineStep(async () => ({ kind: "offerLink", localName: "Old" }));
+            authService.addBeforeOnlineStep(async () => {
+                throw new Error("user info down");
+            });
+            authService.addBeforeOnlineStep(async () => undefined);
+
+            await expect(signIn(true)).resolves.toEqual({ steps: [{ kind: "offerLink", localName: "Old" }] });
+        });
+
+        it("ends the session after a link without signing out, ready to sign in again", async () => {
+            steam.acquire.mockResolvedValueOnce(steamToken("1")).mockResolvedValueOnce(steamToken("2"));
+            const { authService } = await loadService();
+            await signIn(true);
+
+            authService.discardSteamSessionAfterLink();
+
+            expect(authService.hasSteamSession()).toBe(false);
+            expect(getState().authenticated).toBe(false);
+            expect(account.service.wipe).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(RENEWAL_DUE_MS);
+            expect(steam.acquire).toHaveBeenCalledTimes(1);
+
+            await signIn(false);
+            await expect(authService.getAccessToken()).resolves.toBe("steam-2");
+        });
+
+        it("keeps the identity on disk once the account is linked", async () => {
+            account.state.linked = true;
+            account.state.identity = { userId: "9", username: "kept", displayName: "Kept", countryCode: "" };
+            steam.acquire.mockResolvedValueOnce(steamToken("1"));
+            const { authService } = await loadService();
+            expect(ipc.handlers.get("auth:identity")!()).toEqual(account.state.identity);
+
+            await signIn(true);
+            const identity = { userId: "1", username: "player", displayName: "Player", countryCode: "" };
+            await authService.setIdentity(identity);
+
+            expect(account.service.saveIdentity).toHaveBeenCalledWith(identity);
         });
 
         it("keeps nothing from a Steam sign in that finishes after sign out", async () => {

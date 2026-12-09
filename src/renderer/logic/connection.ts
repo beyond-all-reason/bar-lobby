@@ -145,6 +145,17 @@ async function logout() {
     await syncAuthState();
 }
 
+// After a link the server has revoked every token of both accounts, and main has dropped them, so the socket
+// belongs to a session that is over. Signing in through Steam again lands on whichever account survived.
+async function reconnectAfterLink() {
+    const wasOnline = connectionStore.wantsConnection;
+    battleHistoryActions.clearBattleHistory();
+    await goOffline();
+    await syncAuthState();
+    await login(false);
+    if (wasOnline) await connect();
+}
+
 // The same setting picks the websocket and the authorization server, so the
 // credentials we are holding were issued by the server being left and are worth
 // nothing to the one being joined. Switching ends the session rather than moving
@@ -323,4 +334,5 @@ export const connectionLogic = {
     connect,
     goOffline,
     restoreSession,
+    reconnectAfterLink,
 };

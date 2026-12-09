@@ -21,9 +21,9 @@ const libraryLog = logger("steamworks");
 // close to free.
 export const STEAM_CALLBACK_INTERVAL_MS = 50;
 
-// Binds a ticket to our lobby server, which passes the same string to AuthenticateUserTicket (Teiserver's
-// TEI_STEAM_IDENTITY). It is not a secret. Agreed with the server team for now; it may later come from the server.
-const STEAM_WEB_API_IDENTITY = "teiserver";
+// Binds a ticket to our lobby server, which passes the same string to AuthenticateUserTicket. The server
+// publishes it as tachyon_steam_ticket_identity; this is for servers from before that, and for the dev check.
+export const DEFAULT_STEAM_TICKET_IDENTITY = "teiserver";
 
 type SteamState = { available: false; reason: SteamUnavailableReason } | { available: true; steam: Steamworks; appId: number; steamId: string; personaName: string; callbacks: NodeJS.Timeout };
 
@@ -31,10 +31,12 @@ let state: SteamState = { available: false, reason: "not_steam_edition" };
 
 // The wrapper writes to the console, which never reaches the log file a player sends us.
 function routeLibraryLogging({ SteamLogger }: SteamworksModule) {
-    SteamLogger.debug = (...args: unknown[]) => libraryLog.debug(format(...args));
-    SteamLogger.info = (...args: unknown[]) => libraryLog.info(format(...args));
-    SteamLogger.warn = (...args: unknown[]) => libraryLog.warn(format(...args));
-    SteamLogger.error = (...args: unknown[]) => libraryLog.error(format(...args));
+    SteamLogger.setLogger({
+        debug: (...args) => libraryLog.debug(format(...args)),
+        info: (...args) => libraryLog.info(format(...args)),
+        warn: (...args) => libraryLog.warn(format(...args)),
+        error: (...args) => libraryLog.error(format(...args)),
+    });
     // Debug output is kept or dropped by our log level, not the wrapper's switch.
     SteamLogger.setDebug(true);
 }
@@ -112,13 +114,13 @@ function getStatus(): SteamStatus {
 /**
  * A ticket for the lobby server to check with Steam's Web API. Cancel it once the server has checked it.
  */
-async function getWebApiTicket(): Promise<{ hex: string; cancel: () => void }> {
+async function getWebApiTicket(identity: string): Promise<{ hex: string; cancel: () => void }> {
     if (!state.available) {
         throw new Error(`Steam is unavailable: ${state.reason}`);
     }
 
     const { steam } = state;
-    const result = await steam.user.getAuthTicketForWebApi({ genericString: STEAM_WEB_API_IDENTITY });
+    const result = await steam.user.getAuthTicketForWebApi({ genericString: identity });
     if (!result.success) {
         throw new Error(result.error ?? "Steam refused a Web API ticket");
     }
@@ -131,7 +133,7 @@ async function checkWebApiTicket(): Promise<SteamTicketCheck> {
         throw new Error("dev_mode_only");
     }
 
-    const ticket = await getWebApiTicket();
+    const ticket = await getWebApiTicket(DEFAULT_STEAM_TICKET_IDENTITY);
     ticket.cancel();
 
     return { length: ticket.hex.length, prefix: ticket.hex.slice(0, 8) };

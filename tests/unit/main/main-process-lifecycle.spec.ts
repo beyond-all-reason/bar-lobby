@@ -42,6 +42,7 @@ describe("Main Process Lifecycle", () => {
         logService: { registerIpcHandlers: vi.fn() },
         infoService: { registerIpcHandlers: vi.fn() },
         authService: { init: vi.fn().mockResolvedValue(undefined), registerIpcHandlers: vi.fn() },
+        accountLinkService: { init: vi.fn(), registerIpcHandlers: vi.fn() },
         tachyonService: { registerIpcHandlers: vi.fn() },
         shellService: { registerIpcHandlers: vi.fn() },
         miscService: { registerIpcHandlers: vi.fn() },
@@ -202,6 +203,7 @@ describe("Main Process Lifecycle", () => {
         vi.doMock("@main/services/info.service", () => ({ infoService: mockServices.infoService }));
         vi.doMock("@main/services/log.service", () => ({ logService: mockServices.logService }));
         vi.doMock("@main/services/auth.service", () => ({ authService: mockServices.authService }));
+        vi.doMock("@main/services/account-link.service", () => ({ accountLinkService: mockServices.accountLinkService }));
         vi.doMock("@main/services/tachyon.service", () => ({ tachyonService: mockServices.tachyonService }));
         vi.doMock("@main/services/shell.service", () => ({ shellService: mockServices.shellService }));
         vi.doMock("@main/services/news.service", () => ({ miscService: mockServices.miscService }));
@@ -376,6 +378,7 @@ describe("Main Process Lifecycle", () => {
         expect(mockServices.settingsService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.customLobbiesService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.authService.registerIpcHandlers).toHaveBeenCalled();
+        expect(mockServices.accountLinkService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.tachyonService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.replaysService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.contentService.registerIpcHandlers).toHaveBeenCalled();

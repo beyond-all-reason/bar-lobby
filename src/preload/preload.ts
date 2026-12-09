@@ -27,7 +27,7 @@ import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } 
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
 import type { EngineSettingsView } from "@shared/engine-settings/view";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
-import type { SignInResult } from "@shared/auth";
+import type { LinkCandidates, LinkStatus, SignInResult } from "@shared/auth";
 import type { ChosenVersions, ContentSource, SingleplayerContent, SingleplayerKind } from "@shared/content/singleplayer";
 
 function subscribe<K extends keyof IPCEvents>(channel: K, callback: (...args: Parameters<IPCEvents[K]>) => void): () => void {
@@ -141,6 +141,11 @@ const authApi = {
     hasCredentials: (): Promise<boolean> => ipcRenderer.invoke("auth:hasCredentials"),
     getState: (): Promise<AuthState> => ipcRenderer.invoke("auth:state"),
     getIdentity: (): Promise<StoredIdentity | undefined> => ipcRenderer.invoke("auth:identity"),
+    getLinkStatus: (): Promise<IpcResult<LinkStatus>> => ipcRenderer.invoke("auth:link:status"),
+    beginLink: (): Promise<IpcResult<LinkCandidates>> => ipcRenderer.invoke("auth:link:begin"),
+    confirmLink: (): Promise<IpcResult> => ipcRenderer.invoke("auth:link:confirm"),
+    cancelLink: (): Promise<IpcResult> => ipcRenderer.invoke("auth:link:cancel"),
+    dismissLinkPrompt: (): Promise<IpcResult> => ipcRenderer.invoke("auth:link:dismissPrompt"),
 
     onChanged: (callback: (state: AuthState) => void) => subscribe("auth:changed", callback),
 };

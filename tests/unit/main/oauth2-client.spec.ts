@@ -40,7 +40,17 @@ vi.mock("@main/oauth2/redirect-handler", () => ({
     },
 }));
 
-import { authenticate, exchangeSteamTicket, renewAccessToken, TokenRequestError } from "@main/oauth2/oauth2";
+import {
+    AccountLinkError,
+    authenticate,
+    type AuthorizationServerMetadata,
+    exchangeSteamTicket,
+    fetchAuthorizationServerMetadata,
+    fetchUserInfo,
+    renewAccessToken,
+    requestAccountLink,
+    TokenRequestError,
+} from "@main/oauth2/oauth2";
 
 const metadata = {
     issuer: SERVER,
@@ -258,13 +268,19 @@ describe("interactive sign in", () => {
     });
 });
 
+const steamMeta = (extra: Partial<AuthorizationServerMetadata> = {}): AuthorizationServerMetadata => ({
+    authorizationEndpoint: `${SERVER}/oauth/authorize`,
+    tokenEndpoint: TOKEN_ENDPOINT,
+    ...extra,
+});
+
 describe("Steam ticket exchange", () => {
     it("sends the token exchange grant with the ticket as a form encoded body", async () => {
-        respondWith(json(metadata), json({ access_token: "access-1", expires_in: 1800, token_type: "Bearer" }));
+        respondWith(json({ access_token: "access-1", expires_in: 1800, token_type: "Bearer" }));
 
-        await expect(exchangeSteamTicket("ab12cd")).resolves.toEqual({ token: "access-1", expiresIn: 1800 });
+        await expect(exchangeSteamTicket(steamMeta(), "ab12cd")).resolves.toEqual({ token: "access-1", expiresIn: 1800 });
 
-        const [url, init] = fetchMock.mock.calls[1];
+        const [url, init] = fetchMock.mock.calls[0];
         expect(url).toBe(TOKEN_ENDPOINT);
         expect(init.method).toBe("POST");
         const body = tokenRequestBody();
@@ -276,20 +292,182 @@ describe("Steam ticket exchange", () => {
         expect(body.get("scope")).toBe("tachyon.lobby");
     });
 
-    it("never hands on a refresh token a server still sends", async () => {
-        respondWith(json(metadata), json(tokens));
+    it("asks for the profile scope when the server lists it", async () => {
+        respondWith(json(tokens));
 
-        await expect(exchangeSteamTicket("ab12cd")).resolves.toEqual({ token: "access-1", expiresIn: 1800 });
+        await exchangeSteamTicket(steamMeta({ scopesSupported: ["tachyon.lobby", "profile", "offline_access"] }), "ab12cd");
+
+        expect(tokenRequestBody().get("scope")).toBe("tachyon.lobby profile");
+    });
+
+    it("never hands on a refresh token a server still sends", async () => {
+        respondWith(json(tokens));
+
+        await expect(exchangeSteamTicket(steamMeta(), "ab12cd")).resolves.toEqual({ token: "access-1", expiresIn: 1800 });
     });
 
     it.each([
         [400, { error: "unsupported_grant_type" }, "steam_disabled"],
-        [400, { error: "invalid_request", error_description: "Steam account does not own the game" }, "steam_rejected"],
+        [400, { error: "invalid_request", error_description: "invalid Steam session ticket" }, "steam_rejected"],
+        [400, { error: "tachyon_steam_account_banned", error_description: "Steam account banned" }, "steam_banned"],
+        [400, { error: "tachyon_game_not_owned" }, "steam_not_owned"],
+        [503, { error: "tachyon_steam_unavailable" }, "steam_api_unavailable"],
         [503, { error: "temporarily_unavailable" }, "server"],
         [400, { error: "invalid_scope" }, "protocol"],
+        [400, { error: "consent_required" }, "protocol"],
     ])("reads a %i %j as %s, by its code alone", async (status, body, kind) => {
-        respondWith(json(metadata), json(body, status));
+        respondWith(json(body, status));
 
-        expect(await kindOfThrown(() => exchangeSteamTicket("ab12cd"))).toBe(kind);
+        expect(await kindOfThrown(() => exchangeSteamTicket(steamMeta(), "ab12cd"))).toBe(kind);
+    });
+});
+
+describe("Tachyon metadata extensions", () => {
+    it("reads the link endpoint, user info endpoint, ticket identity and scopes", async () => {
+        respondWith(
+            json({
+                ...metadata,
+                userinfo_endpoint: `${SERVER}/oauth/userinfo`,
+                tachyon_account_link_endpoint: `${SERVER}/oauth2/link`,
+                tachyon_steam_ticket_identity: "tachyon",
+                scopes_supported: ["tachyon.lobby", "profile"],
+            })
+        );
+
+        await expect(fetchAuthorizationServerMetadata()).resolves.toMatchObject({
+            userinfoEndpoint: `${SERVER}/oauth/userinfo`,
+            accountLinkEndpoint: `${SERVER}/oauth2/link`,
+            steamTicketIdentity: "tachyon",
+            scopesSupported: ["tachyon.lobby", "profile"],
+        });
+    });
+
+    it("leaves out what a server from before them doesn't send", async () => {
+        respondWith(json(metadata));
+
+        const meta = await fetchAuthorizationServerMetadata();
+        expect(meta.accountLinkEndpoint).toBeUndefined();
+        expect(meta.steamTicketIdentity).toBeUndefined();
+        expect(meta.scopesSupported).toBeUndefined();
+    });
+
+    it.each(["userinfo_endpoint", "tachyon_account_link_endpoint"])("refuses a %s off the authorization server", async (key) => {
+        respondWith(json({ ...metadata, [key]: "https://elsewhere.example.com/x" }));
+
+        expect(await kindOfThrown(() => fetchAuthorizationServerMetadata())).toBe("protocol");
+    });
+});
+
+describe("offline_access", () => {
+    const listing = { ...metadata, scopes_supported: ["tachyon.lobby", "profile", "offline_access"] };
+
+    it("is asked for at sign in and renewal when the server lists it", async () => {
+        respondWith(json(listing), json(tokens));
+        await authenticate();
+        expect(new URL(openExternal.mock.lastCall![0]).searchParams.get("scope")).toBe("tachyon.lobby offline_access");
+        expect(tokenRequestBody().get("scope")).toBe("tachyon.lobby offline_access");
+
+        fetchMock.mockReset();
+        respondWith(json(listing), json(tokens));
+        await renewAccessToken("refresh-0");
+        expect(tokenRequestBody().get("scope")).toBe("tachyon.lobby offline_access");
+    });
+
+    it("is never asked for by the sign-in for linking, which needs no refresh token", async () => {
+        respondWith(json(listing), json({ access_token: "link-1", expires_in: 600 }));
+
+        await expect(authenticate("link")).resolves.toEqual({ token: "link-1", expiresIn: 600 });
+
+        expect(new URL(openExternal.mock.lastCall![0]).searchParams.get("scope")).toBe("tachyon.lobby profile");
+    });
+
+    it("drops a refresh token the sign-in for linking still gets", async () => {
+        respondWith(json(listing), json(tokens));
+
+        await expect(authenticate("link")).resolves.toEqual({ token: "access-1", expiresIn: 1800 });
+    });
+});
+
+describe("user info", () => {
+    const meta = steamMeta({ userinfoEndpoint: `${SERVER}/oauth/userinfo` });
+
+    it("sends the token as a Bearer and reads sub and preferred_username", async () => {
+        respondWith(json({ sub: "656039", preferred_username: "Hectate", id: 656039 }));
+
+        await expect(fetchUserInfo(meta, "access-1")).resolves.toEqual({ sub: "656039", preferredUsername: "Hectate" });
+
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe(`${SERVER}/oauth/userinfo`);
+        expect(init.headers.authorization).toBe("Bearer access-1");
+    });
+
+    it("reads a 401 as an invalid token", async () => {
+        respondWith(new Response("", { status: 401, headers: { "www-authenticate": 'Bearer error="invalid_token"' } }));
+
+        expect(await kindOfThrown(() => fetchUserInfo(meta, "access-1"))).toBe("invalid_token");
+    });
+
+    it("needs a sub", async () => {
+        respondWith(json({ preferred_username: "Hectate" }));
+
+        expect(await kindOfThrown(() => fetchUserInfo(meta, "access-1"))).toBe("protocol");
+    });
+});
+
+describe("account link request", () => {
+    const meta = steamMeta({ accountLinkEndpoint: `${SERVER}/oauth2/link` });
+
+    async function codeOf(run: () => Promise<unknown>): Promise<string> {
+        try {
+            await run();
+        } catch (error) {
+            expect(error).toBeInstanceOf(AccountLinkError);
+            return (error as AccountLinkError).code;
+        }
+        throw new Error("expected the call to throw");
+    }
+
+    it("posts the link token as a form, with the Steam session's token as the Bearer", async () => {
+        respondWith(text("anything at all", 200));
+
+        await requestAccountLink(meta, "steam-a", "bar-b");
+
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe(`${SERVER}/oauth2/link`);
+        expect(init.method).toBe("POST");
+        expect(init.headers.authorization).toBe("Bearer steam-a");
+        expect(init.headers["content-type"]).toBe("application/x-www-form-urlencoded");
+        expect((init.body as URLSearchParams).get("link_token")).toBe("bar-b");
+    });
+
+    it("is not supported without the endpoint", async () => {
+        expect(await codeOf(() => requestAccountLink(steamMeta(), "steam-a", "bar-b"))).toBe("not-supported");
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("reads a 401 named only in WWW-Authenticate as the Steam token's fault", async () => {
+        respondWith(new Response("", { status: 401, headers: { "www-authenticate": 'Bearer realm="x", error="invalid_token"' } }));
+
+        expect(await codeOf(() => requestAccountLink(meta, "steam-a", "bar-b"))).toBe("invalid-token");
+    });
+
+    it.each([
+        [400, { error: "tachyon_invalid_link_token" }, "invalid-link-token"],
+        [400, { error: "tachyon_same_account" }, "same-account"],
+        [400, { error: "tachyon_account_already_linked" }, "already-linked"],
+        [403, { error: "tachyon_link_refused", error_description: "cooldown" }, "refused"],
+        [503, { error: "temporarily_unavailable" }, "unavailable"],
+        [502, {}, "unavailable"],
+        [400, { error: "invalid_request" }, "error"],
+    ])("reads a %i %j as %s", async (status, body, code) => {
+        respondWith(json(body, status));
+
+        expect(await codeOf(() => requestAccountLink(meta, "steam-a", "bar-b"))).toBe(code);
+    });
+
+    it("reads an unreachable server as unavailable", async () => {
+        respondWith(new TypeError("fetch failed"));
+
+        expect(await codeOf(() => requestAccountLink(meta, "steam-a", "bar-b"))).toBe("unavailable");
     });
 });
