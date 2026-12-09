@@ -40,7 +40,11 @@ const { dir, parser, checksums, gate, layout, basename, posix } = vi.hoisted(() 
     };
 });
 
-vi.mock("@main/config/app", () => ({ getMapsPaths: () => layout.mapsPaths, getRemovableMapsPaths: () => layout.removable }));
+vi.mock("@main/config/app", () => ({
+    STATE_PATH: undefined,
+    getMapsPaths: () => layout.mapsPaths,
+    getRemovableMapsPaths: () => layout.removable,
+}));
 vi.mock("@main/utils/file", () => ({ fileExists: async (filePath: string) => layout.bundledFiles.has(posix(filePath)) }));
 vi.mock("@main/utils/logger", () => ({
     logger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
