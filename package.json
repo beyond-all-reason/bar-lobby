@@ -27,7 +27,7 @@
         "release": "electron-builder --publish always",
         "lint": "eslint --cache",
         "test": "vitest run tests",
-        "pretest:e2e": "electron-forge package",
+        "pretest:e2e": "electron-forge package && install-electron",
         "test:e2e": "cross-env playwright test",
         "format": "prettier --experimental-cli --write .",
         "format:check": "prettier --experimental-cli --check .",
@@ -91,14 +91,14 @@
         "@playwright/test": "^1.65.2",
         "@types/howler": "^2.2.12",
         "@types/luaparse": "^0.2.12",
-        "@types/node": "^22.18.13",
+        "@types/node": "^24.19.4",
         "@types/wait-on": "^5.3.4",
         "@types/ws": "^8.18.1",
         "@vitejs/plugin-vue": "^6.0.0",
         "@vue/test-utils": "^2.4.6",
         "concurrently": "^9.2.0",
         "cross-env": "^7.0.3",
-        "electron": "37.3.1",
+        "electron": "45.7.0",
         "electron-builder": "^26.18.0",
         "electron-updater": "^6.8.11",
         "eslint": "^9.31.0",
@@ -121,7 +121,6 @@
         "wait-on": "^8.0.4"
     },
     "overrides": {
-        "@electron/rebuild": "^4.2.1",
-        "yauzl": "^3.3.1"
+        "@electron/rebuild": "^4.2.1"
     }
 }
