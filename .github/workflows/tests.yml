@@ -83,3 +83,51 @@ jobs:
                       ~/.local/state/BeyondAllReason/logs/
                       test-results/
                   if-no-files-found: warn
+
+    # Temporary, for #766: repeats e2e on 26.04 to judge reliability. Remove before unpinning master.
+    e2e-repeat:
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest, ubuntu-26.04]
+                rep: [1, 2, 3, 4]
+                include:
+                    - os: ubuntu-24.04
+                      rep: 1
+        runs-on: ${{ matrix.os }}
+        steps:
+            - name: Runner image
+              run: |
+                  echo "$ImageOS $ImageVersion"
+                  uname -r
+                  cat /etc/os-release
+
+            - name: Check out Git repository
+              uses: actions/checkout@v6
+
+            - name: Install Node.js, NPM and Yarn
+              uses: actions/setup-node@v6
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci
+
+            # pretest:e2e packages the app first.
+            - name: Run e2e Tests
+              uses: coactions/setup-xvfb@v1
+              with:
+                  run: npm run test:e2e
+              env:
+                  CI: true
+
+            - name: Upload e2e logs
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: e2e-logs-${{ matrix.os }}-${{ matrix.rep }}
+                  path: |
+                      ~/.local/state/BeyondAllReason/logs/
+                      test-results/
+                  if-no-files-found: warn
