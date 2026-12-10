@@ -11,7 +11,7 @@ import * as path from "path";
 import { contentAPI } from "@main/content/content-api";
 import type { ContentRef } from "@main/content/content-ref";
 import { engineConfig, type EngineSession } from "@main/game/engine-config/engine-config";
-import { EngineLogBuffer } from "@main/utils/engine-log-buffer";
+import { ENGINE_LOG_NAME, ENGINE_LOG_SEPARATOR, EngineLogStream } from "@main/utils/engine-log-buffer";
 import { startScriptConverter } from "@main/utils/start-script-converter";
 import { logger } from "@main/utils/logger";
 import { WRITE_DATA_PATH, REPLAYS_PATH, ENGINE_DEFAULTS_PATH, getEnginePath, getAssetsPath } from "@main/config/app";
@@ -24,7 +24,7 @@ const CLOSING_PROCESS_GRACE_MS = 15_000;
 const STOP_GRACE_MS = 5_000;
 // How long after exiting a process's streams have to close. A child it started can hold them open for good.
 const CLOSE_AFTER_EXIT_MS = 5_000;
-const engineLogger = logger("[RECOIL ENGINE]", { separator: "\n", level: "info" });
+const engineLogger = logger(ENGINE_LOG_NAME, { separator: ENGINE_LOG_SEPARATOR, level: "info" });
 
 export interface ScriptLaunchSettings {
     engineVersion: string;
@@ -184,8 +184,6 @@ export class GameAPI {
                 if (!this.gameProcess.stdout || !this.gameProcess.stderr) throw new Error("failed to access game process stream");
                 let isGameRunning = false;
                 let closeTimer: ReturnType<typeof setTimeout> | undefined;
-                const stdoutBuffer = new EngineLogBuffer();
-                const stderrBuffer = new EngineLogBuffer();
                 const checkStdoutMarkers = (text: string) => {
                     // Check if the game has started
                     // This is a heuristic based on the log output, as the engine does not provide a specific event for game launch
@@ -205,37 +203,19 @@ export class GameAPI {
                         this.onGameClosed.dispatch(null);
                     }
                 };
-                const flushStdout = () => {
-                    const remaining = stdoutBuffer.flush();
-                    if (remaining) {
-                        engineLogger.info(remaining);
-                        checkStdoutMarkers(remaining);
-                    }
-                };
-                const flushStderr = () => {
-                    const remaining = stderrBuffer.flush();
-                    if (remaining) {
-                        engineLogger.error(remaining);
-                    }
+                const stdout = new EngineLogStream((text) => engineLogger.info(text), checkStdoutMarkers);
+                const stderr = new EngineLogStream((text) => engineLogger.error(text));
+                const flushOutput = () => {
+                    stdout.flush();
+                    stderr.flush();
                 };
                 this.gameProcess.stdout.on("data", (data) => {
-                    const lines = stdoutBuffer.push(data);
-                    if (lines.length > 0) {
-                        engineLogger.info(lines.join("\n"));
-                        for (const line of lines) {
-                            checkStdoutMarkers(line);
-                        }
-                    }
-                    checkStdoutMarkers(stdoutBuffer.currentLine());
+                    stdout.push(data);
+                    checkStdoutMarkers(stdout.currentLine());
                 });
-                this.gameProcess.stdout.once("end", flushStdout);
-                this.gameProcess.stderr.on("data", (data) => {
-                    const lines = stderrBuffer.push(data);
-                    if (lines.length > 0) {
-                        engineLogger.error(lines.join("\n"));
-                    }
-                });
-                this.gameProcess.stderr.once("end", flushStderr);
+                this.gameProcess.stdout.once("end", () => stdout.flush());
+                this.gameProcess.stderr.on("data", (data) => stderr.push(data));
+                this.gameProcess.stderr.once("end", () => stderr.flush());
                 this.gameProcess.addListener("error", (err) => {
                     log.error(err);
                     void session.end();
@@ -243,6 +223,8 @@ export class GameAPI {
                 this.gameProcess.addListener("exit", (code) => {
                     closeTimer = setTimeout(() => {
                         log.warn(`The game process exited ${CLOSE_AFTER_EXIT_MS / 1000} s ago but its streams are still open; ending its session`);
+                        // Its last line, often the crash or hang message, may still be waiting for a newline.
+                        flushOutput();
                         if (this.closingProcess?.process === gameProcess) this.closingProcess = null;
                         void session.end();
                     }, CLOSE_AFTER_EXIT_MS);
@@ -257,14 +239,15 @@ export class GameAPI {
                         log.info(`Game process exited with code: ${code}`);
                     }
                     if (isGameRunning) this.onGameClosed.dispatch(code); // Dispatch if the game closed unexpectedly
+                    // Output flushed after exit can still hold the close marker, which must not close the game again.
+                    isGameRunning = false;
                 });
                 this.gameProcess.addListener("spawn", () => {
                     log.debug(`Game process spawned successfully`);
                 });
                 // Not on exit: the engine may still be writing its settings until its streams close.
                 this.gameProcess.addListener("close", (exitCode) => {
-                    flushStdout();
-                    flushStderr();
+                    flushOutput();
                     log.debug(`Game process closed with exit code: ${exitCode}`);
                     clearTimeout(closeTimer);
                     if (this.closingProcess?.process === gameProcess) this.closingProcess = null;

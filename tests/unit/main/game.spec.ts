@@ -308,6 +308,30 @@ describe("GameAPI engine settings session", () => {
         await vi.advanceTimersByTimeAsync(1);
         expect(session.end).toHaveBeenCalledTimes(1);
     });
+
+    it("logs the unterminated last line when the streams never close, without closing the game twice", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const closedWith: (number | null)[] = [];
+        game.onGameClosed.add((code) => closedWith.push(code));
+        const first = fakeProcess(1);
+        spawn.mockReturnValueOnce(first.proc);
+        const launched = launch();
+        await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1));
+        first.print("[Game::Load]\n");
+        await launched;
+        engineLog.info.mockClear();
+        engineLog.error.mockClear();
+
+        first.proc.stderr.emit("data", Buffer.from("hang tail"));
+        first.proc.emit("exit", 134);
+        first.print("[SpringApp::Kill][8]");
+        expect(engineLog.error).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(engineLog.info).toHaveBeenCalledWith("[SpringApp::Kill][8]");
+        expect(engineLog.error).toHaveBeenCalledWith("hang tail");
+        expect(closedWith).toEqual([134]);
+    });
 });
 
 describe("GameAPI process state", () => {

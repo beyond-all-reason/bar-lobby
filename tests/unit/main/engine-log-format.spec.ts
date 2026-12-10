@@ -6,7 +6,8 @@ import { Writable } from "node:stream";
 import pino from "pino";
 import PinoPretty from "pino-pretty";
 import { describe, expect, it } from "vitest";
-import { EngineLogBuffer } from "@main/utils/engine-log-buffer";
+import { ENGINE_LOG_NAME, ENGINE_LOG_SEPARATOR, EngineLogBuffer, EngineLogStream, MAX_PENDING_LINE_LENGTH } from "@main/utils/engine-log-buffer";
+import { logMessageFormat } from "@main/utils/log-message-format";
 
 // Patterns mirrored from beyond-all-reason/stacktrace_translator (python-server/stacktrace_translator.py).
 const RE_PREFIX = "^((\\[t=([0-9:\\.])\\*])?(?:\\[(?:f=)?\\s*-?\\d+]\\s*)?(?:[a-zA-Z]+:)?).*\\s*".replace("\\*", "*");
@@ -28,8 +29,7 @@ function createPinoFormattedLog(chunks: (Buffer | string)[]): string {
         },
     });
     const stream = PinoPretty({
-        messageFormat: "{source}{separator}{date}{separator}{filename}{separator}{msg}",
-        ignore: "pid,hostname,filename,separator,date,source",
+        ...logMessageFormat,
         colorize: false,
         colorizeObjects: false,
         sync: true,
@@ -38,25 +38,19 @@ function createPinoFormattedLog(chunks: (Buffer | string)[]): string {
     const parent = pino({ level: "debug" }, stream);
     const engineLogger = parent.child(
         {
-            filename: "[RECOIL ENGINE]",
-            separator: "\n",
+            filename: ENGINE_LOG_NAME,
+            separator: ENGINE_LOG_SEPARATOR,
             date: "2026-12-09T20:00:00.000Z",
             source: "main",
         },
         { level: "info" }
     );
 
-    const buffer = new EngineLogBuffer();
+    const engineStream = new EngineLogStream((text) => engineLogger.info(text));
     for (const chunk of chunks) {
-        const lines = buffer.push(chunk);
-        if (lines.length > 0) {
-            engineLogger.info(lines.join("\n"));
-        }
+        engineStream.push(chunk);
     }
-    const remaining = buffer.flush();
-    if (remaining) {
-        engineLogger.info(remaining);
-    }
+    engineStream.flush();
 
     return output;
 }
@@ -79,6 +73,17 @@ describe("EngineLogBuffer", () => {
 
         expect(buffer.push(encoded.subarray(0, 9))).toEqual([]);
         expect(buffer.push(encoded.subarray(9))).toEqual(["map: café"]);
+    });
+
+    it("logs text held past the length limit as a line of its own", () => {
+        const buffer = new EngineLogBuffer();
+        const progress = "loading 50%\r".repeat(Math.ceil(MAX_PENDING_LINE_LENGTH / 12));
+
+        expect(buffer.push(progress.slice(0, MAX_PENDING_LINE_LENGTH))).toEqual([]);
+        const lines = buffer.push(progress.slice(MAX_PENDING_LINE_LENGTH) + "x");
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toHaveLength(progress.length + 1);
+        expect(buffer.currentLine()).toBe("");
     });
 });
 
