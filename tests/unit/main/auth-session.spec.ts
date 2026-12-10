@@ -40,8 +40,8 @@ const account = vi.hoisted(() => {
                 state.expiresAt = expiresAt;
                 state.server = server;
             }),
-            getToken: () => state.token,
-            getRefreshToken: () => state.refreshToken,
+            getToken: async () => state.token,
+            getRefreshToken: async () => state.refreshToken,
             getExpiresAt: () => state.expiresAt,
             getServer: () => state.server,
             wipe: vi.fn(async () => {
@@ -270,7 +270,7 @@ describe("auth session policy", () => {
         await signIn();
         await ipc.handlers.get("auth:logout")!();
 
-        expect(ipc.handlers.get("auth:hasCredentials")!()).toBe(false);
+        expect(await ipc.handlers.get("auth:hasCredentials")!()).toBe(false);
     });
 
     it("stops renewing after sign out", async () => {

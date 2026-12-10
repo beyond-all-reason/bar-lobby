@@ -27,7 +27,7 @@
         "release": "electron-builder --publish always",
         "lint": "eslint --cache",
         "test": "vitest run tests",
-        "pretest:e2e": "electron-forge package",
+        "pretest:e2e": "electron-forge package && install-electron",
         "test:e2e": "cross-env playwright test",
         "format": "prettier --experimental-cli --write .",
         "format:check": "prettier --experimental-cli --check .",
@@ -46,7 +46,7 @@
         "start:multi": "node --import=tsx tools/launch-clients.ts"
     },
     "engines": {
-        "node": "^22.16.0"
+        "node": "^26.15.0"
     },
     "dependencies": {
         "@extractus/feed-extractor": "^7.1.6",
@@ -70,11 +70,11 @@
         "luaparse": "^0.3.1",
         "marked": "^16.1.1",
         "minimatch": "^10.2.5",
-        "node-abi": "^4.12.0",
+        "node-abi": "^4.43.0",
         "node-downloader-helper": "^2.1.9",
         "pino": "^9.7.0",
         "pino-pretty": "^13.0.0",
-        "playwright": "^1.54.2",
+        "playwright": "^1.65.2",
         "primeicons": "^6.0.1",
         "primevue": "3.23.0",
         "sdfz-demo-parser": "^5.15.0",
@@ -85,22 +85,22 @@
         "ws": "^8.18.3"
     },
     "devDependencies": {
-        "@electron-forge/cli": "^7.11.1",
-        "@electron-forge/plugin-vite": "^7.11.1",
+        "@electron-forge/cli": "^8.0.1",
+        "@electron-forge/plugin-vite": "^8.0.1",
         "@eslint/json": "^2.1.1",
-        "@playwright/test": "^1.54.2",
+        "@playwright/test": "^1.65.2",
         "@types/howler": "^2.2.12",
         "@types/luaparse": "^0.2.12",
-        "@types/node": "^22.18.13",
+        "@types/node": "^24.19.4",
         "@types/wait-on": "^5.3.4",
         "@types/ws": "^8.18.1",
         "@vitejs/plugin-vue": "^6.0.0",
         "@vue/test-utils": "^2.4.6",
         "concurrently": "^9.2.0",
         "cross-env": "^7.0.3",
-        "electron": "37.3.1",
-        "electron-builder": "^26.8.1",
-        "electron-updater": "^6.8.3",
+        "electron": "45.7.0",
+        "electron-builder": "^26.18.0",
+        "electron-updater": "^6.8.11",
         "eslint": "^9.31.0",
         "eslint-config-prettier": "^10.1.8",
         "eslint-plugin-unused-imports": "^4.1.4",
@@ -109,7 +109,7 @@
         "jsdom": "^26.1.0",
         "prettier": "^3.6.2",
         "sass": "^1.89.2",
-        "tsx": "^4.20.3",
+        "tsx": "^4.23.15",
         "typescript": "^5.8.3",
         "typescript-eslint": "^8.38.0",
         "unplugin-vue-router": "^0.14.0",
@@ -121,6 +121,6 @@
         "wait-on": "^8.0.4"
     },
     "overrides": {
-        "@electron/rebuild": "^4.2.0"
+        "@electron/rebuild": "^4.2.1"
     }
 }

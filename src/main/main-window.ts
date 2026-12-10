@@ -53,7 +53,7 @@ export function createWindow() {
         minHeight: MIN_WINDOW_SIZE.height,
         backgroundColor: "#000000",
         webPreferences: {
-            preload: path.join(__dirname, "../build/preload.js"),
+            preload: path.join(__dirname, "../build/preload.cjs"),
             zoomFactor: 1,
             spellcheck: false,
             autoplayPolicy: "no-user-gesture-required",
