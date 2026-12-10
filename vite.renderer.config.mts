@@ -21,7 +21,7 @@ export default defineConfig({
     server: {
         watch: {
             // The app's dev state lives in state*/ at the repo root. Watching Electron's locked temp files there throws EBUSY on Windows.
-            ignored: (file: string) => /^state[^/]*(\/|$)/.test(path.relative(__dirname, file).replaceAll("\\", "/")),
+            ignored: (file) => /^state[^/]*(\/|$)/.test(path.relative(__dirname, file).replaceAll("\\", "/")),
         },
     },
     optimizeDeps: {
