@@ -95,7 +95,7 @@ SPDX-License-Identifier: MIT
                             {{ tooltipMessage }}
                         </div>
                     </OverlayPanel>
-                    <Button @click="uploadLogsCommand">{{ t("lobby.navbar.settings.uploadLogs") }}</Button>
+                    <Button :disabled="isUploadingLogs" @click="uploadLogsCommand">{{ t("lobby.navbar.settings.uploadLogs") }}</Button>
 
                     <div class="section-header">{{ t("lobby.navbar.settings.storage") }}</div>
 
@@ -208,7 +208,7 @@ import { isUnsettled } from "@main/content/content-state";
 import { refreshEnginesStore } from "@renderer/store/engine.store";
 import { refreshGameStore } from "@renderer/store/game.store";
 import { refreshMapsStore } from "@renderer/store/maps.store";
-import { uploadLogs } from "@renderer/utils/log";
+import { isUploadingLogs, uploadLogs } from "@renderer/utils/log";
 import { type TranslationKey, useTypedI18n } from "@renderer/i18n";
 import language from "@iconify-icons/mdi/language";
 import { Icon } from "@iconify/vue";

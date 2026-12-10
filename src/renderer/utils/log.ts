@@ -4,6 +4,7 @@
 
 import type { logLevels } from "@shared/log-levels";
 import { logApi } from "@renderer/api/log";
+import { ref } from "vue";
 
 export class Logger {
     filename: string;
@@ -32,6 +33,14 @@ export class Logger {
     }
 }
 
+// Shared by every upload button: overlapping uploads delete each other's files while packing.
+export const isUploadingLogs = ref(false);
+
 export async function uploadLogs() {
-    return await logApi.upload();
+    isUploadingLogs.value = true;
+    try {
+        return await logApi.upload();
+    } finally {
+        isUploadingLogs.value = false;
+    }
 }
