@@ -16,6 +16,8 @@ vi.mock("@renderer/store/users.store", () => ({
         attach: vi.fn(),
         detach: vi.fn(),
         clearAllFromList: vi.fn(),
+        setList: vi.fn(),
+        getAllUsersSubscribed: vi.fn(() => []),
         onNewUsersAttached: { add: vi.fn() },
         onOldUsersDetached: { add: vi.fn() },
     },

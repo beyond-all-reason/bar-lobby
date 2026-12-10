@@ -192,6 +192,13 @@ function onConnected() {
     stopReconnecting();
     serverStatsTimer = setInterval(fetchServerStats, 60000);
 
+    // A session that outlived the drop kept our subscriptions but dropped every update
+    // sent while we were away, and one that timed out came back with none, so both need
+    // the whole list again. Resubscribing is harmless: the server answers each id with
+    // its current state either way.
+    const subscribed = subsManager.getAllUsersSubscribed();
+    if (subscribed.length) void onUsersAttached(subscribed);
+
     onTachyonConnected.dispatch();
 }
 
