@@ -20,20 +20,16 @@ let closeOpenMenu: (() => void) | undefined;
 import ContextMenu, { ContextMenuProps } from "primevue/contextmenu";
 import { onBeforeUnmount, ref } from "vue";
 
-// model is declared as a prop, so Vue excludes it from $attrs and it must be forwarded explicitly
-const { model } = defineProps<ContextMenuProps>();
-defineEmits<{
-    (e: "show", event: Event): void;
-    (e: "hide"): void;
-    (e: "toggle", event: Event): void;
-}>();
+// Only model is declared, so it must be forwarded explicitly. Every other PrimeVue prop and event stays in
+// $attrs; declaring them would drop them from $attrs, and Vue's boolean casting would override PrimeVue's defaults.
+const { model } = defineProps<{ model?: ContextMenuProps["model"] }>();
 
 const contextMenu = ref<ContextMenu>();
 
 defineExpose<{
-    hide: ContextMenu["show"];
+    hide: ContextMenu["hide"];
     show: ContextMenu["show"];
-    toggle: ContextMenu["show"];
+    toggle: ContextMenu["toggle"];
 }>({
     hide,
     show,

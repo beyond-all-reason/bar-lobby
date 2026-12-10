@@ -6,48 +6,68 @@ SPDX-License-Identifier: MIT
 
 <template>
     <div class="intro fullsize">
-        <video ref="videoEl" @click="end">
-            <source :src="randomIntroVideo" type="video/mp4" />
-        </video>
+        <video v-if="index < clips.length" ref="videoEl" :key="index" :src="clips[index]" @click="end" @ended="next"></video>
     </div>
 </template>
 
 <script lang="ts" setup>
-import { randomFromArray } from "$/jaz-ts-utils/object";
-import { introVideos } from "@renderer/assets/assetFiles";
-import { onMounted, Ref, ref } from "vue";
+import { brandingLogic } from "@renderer/logic/branding";
+import { nextTick, onMounted, onUnmounted, Ref, ref } from "vue";
+
+const FADE_OUT_MS = 1000;
 
 const videoEl: Ref<HTMLVideoElement | null> = ref(null);
 
 const emit = defineEmits(["complete"]);
 
-console.debug(`Loading ${Object.values(introVideos).length} intro videos...`);
-const randomIntroVideo = randomFromArray(Object.values(introVideos));
-console.debug("Setting intro video:", randomIntroVideo);
+const clips = brandingLogic.introSequence();
+console.debug("Intro videos:", clips);
 
-onMounted(async () => {
-    if (videoEl.value) {
-        try {
-            await videoEl.value.play();
-            videoEl.value.volume = 0.2;
+const index = ref(0);
+let finished = false;
+let fadeTimer: number | undefined;
 
-            const fadeOutDuration = 1000;
-            window.setTimeout(
-                () => {
-                    emit("complete");
-                },
-                videoEl.value.duration * 1000 - fadeOutDuration
-            );
-        } catch (err) {
-            console.debug(err);
-            end();
-        }
+async function playCurrent() {
+    await nextTick();
+    const video = videoEl.value;
+    if (!video || finished) return;
+
+    try {
+        video.volume = 0.2;
+        await video.play();
+    } catch (err) {
+        console.debug(`Intro video ${clips[index.value]} could not play:`, err);
+        next();
+        return;
     }
-});
 
+    // The last clip hands over before it ends, so the intro fades out over its final second.
+    if (index.value === clips.length - 1) {
+        fadeTimer = window.setTimeout(end, Math.max(0, video.duration * 1000 - FADE_OUT_MS));
+    }
+}
+
+function next() {
+    if (finished) return;
+    if (index.value + 1 >= clips.length) {
+        end();
+        return;
+    }
+
+    index.value++;
+    playCurrent();
+}
+
+// A click skips the whole intro, not just the clip playing.
 function end() {
+    if (finished) return;
+    finished = true;
+    window.clearTimeout(fadeTimer);
     emit("complete");
 }
+
+onMounted(() => (clips.length ? playCurrent() : end()));
+onUnmounted(() => window.clearTimeout(fadeTimer));
 </script>
 
 <style lang="scss" scoped>

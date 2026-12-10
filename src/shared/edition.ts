@@ -28,6 +28,38 @@ export function parseEditionMetadata(packageJson: string | undefined): Edition {
 }
 
 /**
+ * The Steam App ID a packager wrote as `steamAppId`, used to relaunch through Steam when the client was
+ * started some other way. Anything but a positive integer counts as absent.
+ */
+export function parseSteamAppId(packageJson: string | undefined): number | undefined {
+    if (packageJson === undefined) {
+        return undefined;
+    }
+
+    try {
+        const value = (JSON.parse(packageJson) as { steamAppId?: unknown })?.steamAppId;
+        return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+// The Steamworks SDK the pinned steamworks-ffi-node is built against, and so the version of Valve's library
+// a packager must ship.
+export function parseSteamworksSdkVersion(packageJson: string | undefined): string | undefined {
+    if (packageJson === undefined) {
+        return undefined;
+    }
+
+    try {
+        const value = (JSON.parse(packageJson) as { steamworksSdkVersion?: unknown })?.steamworksSdkVersion;
+        return typeof value === "string" && value !== "" ? value : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/**
  * The environment override exists to try an edition from `npm start`. A packaged build answers only to
  * what it was packaged as, so a stray variable on a player's machine cannot change what it is.
  */
@@ -55,6 +87,8 @@ export function editionFeatures(edition: Edition) {
         officialContent: edition === "steam",
         // Singleplayer content a player puts in their own folder, on every edition.
         customContent: true,
+        // The Steamworks API: Steam identity and auth tickets. Nothing else loads the Steam library.
+        steamApi: edition === "steam",
     } as const;
 }
 

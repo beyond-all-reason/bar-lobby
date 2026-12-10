@@ -29,14 +29,15 @@ import type { Member } from "@renderer/components/lobbies/lobby.types";
 import { computed, inject, Ref, ref } from "vue";
 import { useTypedI18n } from "@renderer/i18n";
 import TeamParticipant from "@renderer/components/battle/TeamParticipant.vue";
-import ContextMenu from "primevue/contextmenu";
+import ContextMenu from "@renderer/components/common/ContextMenu.vue";
 import { useRouter } from "vue-router";
 import { me } from "@renderer/store/me.store";
 import { computedAsync } from "@vueuse/core";
 import { User } from "@main/model/user";
 import { db } from "@renderer/store/db";
 import { lobby } from "@renderer/store/lobby.store";
-import { friendsLogic } from "@renderer/logic/me";
+import { useFriendMenuItem } from "@renderer/composables/useFriendMenuItem";
+import type { MenuItem } from "primevue/menuitem";
 import hammerIcon from "@iconify-icons/mdi/hammer";
 
 const { t } = useTypedI18n();
@@ -65,30 +66,39 @@ const isSynced = computed(() => {
 });
 
 const menu = ref<InstanceType<typeof ContextMenu>>();
+const friendMenuItem = useFriendMenuItem(() => props.player.id);
 
-const actions = computed(() =>
-    props.player.id === me.userId
-        ? [
-              { label: t("lobby.components.battle.playerParticipant.viewProfile"), command: viewProfile },
-              { label: t("lobby.components.battle.playerParticipant.makeBoss"), command: makeBoss },
-              //   { label: "Add Bonus", command: addBonus },
-          ]
-        : [
-              { label: t("lobby.components.battle.playerParticipant.viewProfile"), command: viewProfile },
-              { label: t("lobby.components.battle.playerParticipant.message"), command: messagePlayer },
-              //{ label: "Block", command: blockPlayer },
-              { label: t("lobby.components.battle.playerParticipant.addFriend"), command: addFriend },
-              { label: t("lobby.components.battle.playerParticipant.kick"), command: kickPlayer },
-              {
-                  label: t("lobby.components.battle.playerParticipant.more"),
-                  items: [
-                      { label: t("lobby.components.battle.playerParticipant.makeBoss"), command: makeBoss },
-                      //   { label: "Add Bonus", command: addBonus },
-                  ],
-              },
-              //{ label: "Report", command: reportPlayer },
-          ]
-);
+const actions = computed(() => {
+    if (props.player.id === me.userId) {
+        return [
+            { label: t("lobby.components.battle.playerParticipant.viewProfile"), command: viewProfile },
+            { label: t("lobby.components.battle.playerParticipant.makeBoss"), command: makeBoss },
+            //   { label: "Add Bonus", command: addBonus },
+        ];
+    }
+
+    const items: MenuItem[] = [
+        { label: t("lobby.components.battle.playerParticipant.viewProfile"), command: viewProfile },
+        { label: t("lobby.components.battle.playerParticipant.message"), command: messagePlayer },
+        //{ label: "Block", command: blockPlayer },
+    ];
+
+    if (friendMenuItem.value) items.push(friendMenuItem.value);
+
+    items.push(
+        { label: t("lobby.components.battle.playerParticipant.kick"), command: kickPlayer },
+        {
+            label: t("lobby.components.battle.playerParticipant.more"),
+            items: [
+                { label: t("lobby.components.battle.playerParticipant.makeBoss"), command: makeBoss },
+                //   { label: "Add Bonus", command: addBonus },
+            ],
+        }
+        //{ label: "Report", command: reportPlayer },
+    );
+
+    return items;
+});
 
 function onRightClick(event: MouseEvent) {
     if (menu.value) {
@@ -114,10 +124,6 @@ async function messagePlayer() {
 
 async function makeBoss() {
     lobby.requestAppointBoss(props.player.id);
-}
-
-async function addFriend() {
-    friendsLogic.sendRequest(props.player.id);
 }
 </script>
 

@@ -47,7 +47,10 @@ describe("Main Process Lifecycle", () => {
         miscService: { registerIpcHandlers: vi.fn() },
         navigationService: { registerIpcHandlers: vi.fn() },
         pathsService: { registerIpcHandlers: vi.fn() },
+        engineSettingsService: { registerIpcHandlers: vi.fn() },
+        steamService: { init: vi.fn(), shutdown: vi.fn(), registerIpcHandlers: vi.fn() },
     };
+    const mockRelaunchedThroughSteam = vi.fn().mockReturnValue(false);
     const mockSetAssetsPath = vi.fn();
     const mockWarn = vi.fn();
 
@@ -149,6 +152,11 @@ describe("Main Process Lifecycle", () => {
                 webContents: {},
                 on: vi.fn(),
             }),
+            windowIcon: vi.fn(),
+        }));
+
+        vi.doMock("@main/desktop-integration", () => ({
+            installAppImageDesktopEntry: vi.fn(),
         }));
 
         vi.doMock("@main/typed-ipc", () => ({
@@ -169,8 +177,12 @@ describe("Main Process Lifecycle", () => {
         vi.doMock("@main/config/app", () => ({
             APP_NAME: "Test App",
             SCENARIO_IMAGE_PATH: "/test/path",
+            LEGACY_SAVES_PATH: "/test/saves/singleplayer",
+            SAVES_PATH: "/test/saves/local/singleplayer",
             setAssetsPath: mockSetAssetsPath,
         }));
+        vi.doMock("@main/content/singleplayer/saves", () => ({ moveLegacySaves: vi.fn().mockResolvedValue("nothing-to-move") }));
+        vi.doMock("@main/game/engine-config/engine-config", () => ({ engineConfig: { init: vi.fn().mockResolvedValue(undefined) } }));
 
         // resetModules leaves the mock registry alone, so a test that mocks another edition would otherwise
         // leave every later test on it. doUnmock would drop the setup file's mock too and let BAR_EDITION in.
@@ -197,6 +209,10 @@ describe("Main Process Lifecycle", () => {
         vi.doMock("@main/services/news.service", () => ({ miscService: mockServices.miscService }));
         vi.doMock("@main/services/navigation.service", () => ({ navigationService: mockServices.navigationService }));
         vi.doMock("@main/services/paths.service", () => ({ pathsService: mockServices.pathsService }));
+        vi.doMock("@main/services/engine-settings.service", () => ({ engineSettingsService: mockServices.engineSettingsService }));
+        vi.doMock("@main/services/steam.service", () => ({ steamService: mockServices.steamService }));
+        mockRelaunchedThroughSteam.mockReturnValue(false);
+        vi.doMock("@main/steam/steam-restart", () => ({ relaunchedThroughSteam: mockRelaunchedThroughSteam }));
 
         vi.stubGlobal("process", mockProcess);
     });
@@ -214,6 +230,25 @@ describe("Main Process Lifecycle", () => {
 
         expect(mockApp.requestSingleInstanceLock).toHaveBeenCalled();
         expect(mockApp.exit).toHaveBeenCalledWith(0);
+    });
+
+    // Steam starts another copy, which must find the lock free.
+    it("should exit without taking the lock when relaunching through Steam", async () => {
+        mockRelaunchedThroughSteam.mockReturnValue(true);
+
+        await import("@main/main");
+
+        expect(mockApp.exit).toHaveBeenCalledWith(0);
+        expect(mockApp.requestSingleInstanceLock).not.toHaveBeenCalled();
+    });
+
+    it("should shut Steam down when the app quits", async () => {
+        await import("@main/main");
+
+        const willQuit = mockApp.on.mock.calls.find(([event]: [string]) => event === "will-quit")?.[1];
+        expect(willQuit).toBeDefined();
+        willQuit();
+        expect(mockServices.steamService.shutdown).toHaveBeenCalled();
     });
 
     it("should start the app successfully and initialize basic configurations", async () => {
@@ -283,6 +318,7 @@ describe("Main Process Lifecycle", () => {
         expect(mockServices.authService.init).toHaveBeenCalled();
         expect(mockServices.replaysService.init).toHaveBeenCalled();
         expect(mockServices.autoUpdaterService.init).toHaveBeenCalled();
+        expect(mockServices.steamService.init).toHaveBeenCalled();
     });
 
     // A saved assets path on a drive that is not there makes content init throw, and the screen that lets
@@ -291,6 +327,7 @@ describe("Main Process Lifecycle", () => {
         mockServices.contentAPI.init.mockRejectedValueOnce(new Error("ENOENT: assets path is gone"));
 
         await import("@main/main");
+        await vi.waitFor(() => expect(mockServices.pathsService.registerIpcHandlers).toHaveBeenCalled());
 
         expect(mockServices.contentAPI.init).toHaveBeenCalled();
         expect(mockServices.contentService.registerIpcHandlers).toHaveBeenCalled();
@@ -319,6 +356,8 @@ describe("Main Process Lifecycle", () => {
 
     it("should register IPC handlers when app is ready", async () => {
         await import("@main/main");
+        // Startup runs on after the import resolves, and registering handlers is the last of it.
+        await vi.waitFor(() => expect(mockServices.pathsService.registerIpcHandlers).toHaveBeenCalled());
 
         expect(mockServices.configService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.logService.registerIpcHandlers).toHaveBeenCalled();
@@ -336,6 +375,8 @@ describe("Main Process Lifecycle", () => {
         expect(mockServices.miscService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.autoUpdaterService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.navigationService.registerIpcHandlers).toHaveBeenCalled();
+        expect(mockServices.engineSettingsService.registerIpcHandlers).toHaveBeenCalled();
+        expect(mockServices.steamService.registerIpcHandlers).toHaveBeenCalled();
     });
 
     it("should warn and continue when the user chooses to continue on an unsupported platform", async () => {

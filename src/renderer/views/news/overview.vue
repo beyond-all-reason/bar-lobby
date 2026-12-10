@@ -18,7 +18,7 @@ SPDX-License-Identifier: MIT
                 </Suspense>
             </div>
             <div class="center-column">
-                <img class="logo" src="/src/renderer/assets/images/BARLogoFull.png" />
+                <img class="logo" :src="brandingLogic.logoFull()" />
                 <div class="new-lobby-alpha">{{ t("lobby.overview.newLobbyAlpha") }}</div>
                 <div class="new-lobby-subtext txt-multiline">{{ t("lobby.overview.newLobbySubtext") }}</div>
                 <div class="button-container">
@@ -43,6 +43,7 @@ import DevlogFeed from "@renderer/components/misc/DevlogFeed.vue";
 import NewsFeed from "@renderer/components/misc/NewsFeed.vue";
 import { useTypedI18n } from "@renderer/i18n";
 import { battleStore } from "@renderer/store/battle.store";
+import { brandingLogic } from "@renderer/logic/branding";
 
 const { t } = useTypedI18n();
 </script>

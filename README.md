@@ -55,7 +55,7 @@ It is highly recommended to use [VSCode](https://code.visualstudio.com/) for dev
 
 ### Requirements
 
-- [Node.js 22.18.0](https://nodejs.org/en/download/)
+- [Node.js 26.15.0](https://nodejs.org/en/download/)
 
 We recommend tools management software like [NVM](https://github.com/nvm-sh/nvm) or [mise-en-place](https://mise.jdx.dev/) for installation of the correct node version.
 Make sure you use **the right node.js version**, check `engines.node` in [`package.json`](./package.json) for the source of truth.
@@ -68,6 +68,10 @@ npm start
 ```
 
 If you change node.js version, you **need** to re-run `npm install`.
+
+The first `npm start` downloads the Electron binary, so it takes a little longer than later starts.
+
+npm asks for a decision on every dependency with an install script. If you add one and npm warns that it is "not yet covered by allowScripts", run `npm install-scripts deny <package>`, or `npm install-scripts approve <package>` if the package needs its script to work. Commit the resulting `allowScripts` entry in `package.json` with the dependency.
 
 ### Project Structure
 
@@ -184,10 +188,45 @@ Other overrides, for development only (ignored by a packaged build):
 - `BAR_EDITION=steam` runs the client as the Steam edition
 - `BAR_CONTENT_PATH=<folder>` reads official singleplayer content from a folder (Steam edition only)
 - `BAR_CUSTOM_CONTENT_PATH=<folder>` reads custom singleplayer content from a folder
+- `BAR_BRANDING_PATH=<folder>` reads the branding pack from a folder instead of `<assets>/branding`
+
+### Branding pack
+
+An install can replace parts of the client's look with files in `<assets>/branding`. Whatever assembles the install's content puts them there, as the Steam bundling does. Every file is optional, and anything missing keeps the bundled default, so a client without the folder looks as it always has. The pack applies on any edition.
+
+| File                                 | Replaces                                                       |
+| ------------------------------------ | -------------------------------------------------------------- |
+| `logo-full.svg` / `.webp` / `.png`   | The full logo on the title screen, home page and profile pages |
+| `logo-mark.svg` / `.webp` / `.png`   | The navbar logo                                                |
+| `window-icon.png`                    | The window icon (the executable's own icon is set at build)    |
+| `backgrounds/*.jpg/.jpeg/.png/.webp` | The set the app background is picked from, if there is any     |
+| `intro/*.mp4/.webm`                  | The startup intro: every clip, played one after another        |
+
+Where a slot has several extensions present, the first listed wins. A folder's files are taken in name order, with numbers compared as numbers, so `1-publisher.mp4`, `2-studio.mp4`, `10-game.mp4` play in that order. A click skips the whole intro, as does the "skip intro" setting. Other files are ignored. Campaign, scenario and tutorial art and text are not branding: they come with the content itself.
 
 At time of writing, the [production server (server4)](https://server4.beyondallreason.info/) isn't setup for the new client. You need
 to enable dev mode in the settings, and then, in the dev settings, choose [server5](https://server5.beyondallreason.info/) which is closer to the production
 server, or the [dev server](https://lobby-server-dev.beyondallreason.dev/) where you can create test accounts.
+
+### Steam
+
+The Steam edition talks to the Steam client through [steamworks-ffi-node](https://github.com/ArtyProf/steamworks-ffi-node), pinned to an exact version. It needs Valve's Steam library, which Valve's licence allows us to ship with the client but not to publish, so it is not in this repository: the private Steam build adds it. Without the library, the Steam edition logs a warning and runs without Steam.
+
+To develop against Steam, if you are on the Steam team:
+
+1. Download the Steamworks SDK from the Steamworks partner site, at the version in `steamworksSdkVersion` in `package.json`. The library must match the version the pinned steamworks-ffi-node is built for.
+2. Copy its `redistributable_bin/win64` and/or `redistributable_bin/linux64` folders into `steamworks/redistributable_bin/` at the root of your checkout.
+3. With the Steam client running and logged in, start the client as Spacewar, Valve's test app:
+
+    ```
+    BAR_EDITION=steam SteamAppId=480 npm start
+    ```
+
+4. In dev mode, the Steam tab of the debug view shows what the client sees, and can request a Web API ticket.
+
+**Never commit the SDK or any of its files.** The `steamworks/` folder and the library file names are gitignored, and `npm run checks` and CI fail if one is committed anyway.
+
+A packaged Steam build started outside Steam asks Steam to start it instead, and exits. It does so before taking the single-instance lock, so the copy Steam starts does not find the lock still held by the copy that is exiting. Development builds never relaunch.
 
 ### License
 

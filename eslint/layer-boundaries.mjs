@@ -13,6 +13,7 @@ export const preloadNamespaces = [
     "content",
     "customLobbies",
     "engine",
+    "engineSettings",
     "game",
     "info",
     "log",
@@ -25,6 +26,7 @@ export const preloadNamespaces = [
     "settings",
     "shell",
     "singleplayer",
+    "steam",
     "tachyon",
 ];
 

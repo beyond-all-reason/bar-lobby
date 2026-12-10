@@ -1,0 +1,203 @@
+// SPDX-FileCopyrightText: 2026 The BAR Lobby Authors
+//
+// SPDX-License-Identifier: MIT
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => {
+    const steam = {
+        init: vi.fn(),
+        shutdown: vi.fn(),
+        runCallbacks: vi.fn(),
+        getStatus: vi.fn(() => ({ initialized: true, appId: 480, steamId: "76561197960287930" })),
+        friends: { getPersonaName: vi.fn(() => "Commander") },
+        user: { getAuthTicketForWebApi: vi.fn(), cancelAuthTicket: vi.fn() },
+    };
+    const SteamLogger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), setDebug: vi.fn() };
+
+    return {
+        steam,
+        SteamLogger,
+        loadSteamworks: vi.fn(),
+        handlers: new Map<string, (...args: unknown[]) => unknown>(),
+        log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+        devMode: true,
+    };
+});
+
+vi.mock("@main/steam/steam-loader", () => ({ loadSteamworks: mocks.loadSteamworks }));
+vi.mock("@main/utils/logger", () => ({ logger: () => mocks.log }));
+vi.mock("@main/services/settings.service", () => ({ settingsService: { getSettings: () => ({ devMode: mocks.devMode }) } }));
+vi.mock("@main/typed-ipc", () => ({ ipcMain: { handle: (channel: string, fn: (...args: unknown[]) => unknown) => mocks.handlers.set(channel, fn) } }));
+
+async function importWith(edition: "steam" | "standalone", metadataAppId?: number) {
+    const { editionFeatures } = await vi.importActual<typeof import("@shared/edition")>("@shared/edition");
+    vi.doMock("@main/config/edition", () => ({ EDITION_FEATURES: editionFeatures(edition), STEAM_APP_ID_FROM_METADATA: metadataAppId, STEAMWORKS_SDK_VERSION: "1.64" }));
+
+    return import("@main/services/steam.service");
+}
+
+describe("steamService", () => {
+    beforeEach(() => {
+        vi.resetModules();
+        vi.useFakeTimers();
+        vi.stubEnv("SteamAppId", "480");
+        mocks.devMode = true;
+        mocks.handlers.clear();
+        mocks.loadSteamworks.mockReturnValue({ status: "loaded", module: { SteamLogger: mocks.SteamLogger }, steam: mocks.steam, libraryPath: "/sdk/steam_api64.dll" });
+        mocks.steam.init.mockReturnValue(true);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+        vi.clearAllMocks();
+    });
+
+    it("never loads the library on the standalone edition", async () => {
+        const { steamService } = await importWith("standalone");
+        steamService.init();
+
+        expect(mocks.loadSteamworks).not.toHaveBeenCalled();
+        expect(steamService.getStatus()).toEqual({ sdkVersion: "1.64", available: false, reason: "not_steam_edition" });
+    });
+
+    it("warns once and runs without Steam when the library is missing", async () => {
+        mocks.loadSteamworks.mockReturnValue({ status: "library_missing", libraryPath: "/sdk/steam_api64.dll" });
+        const { steamService } = await importWith("steam");
+        steamService.init();
+
+        expect(mocks.log.warn).toHaveBeenCalledOnce();
+        expect(mocks.log.warn.mock.calls[0][0]).toContain("/sdk/steam_api64.dll");
+        expect(steamService.getStatus()).toMatchObject({ available: false, reason: "library_missing" });
+    });
+
+    it("runs without Steam when there is no App ID", async () => {
+        vi.stubEnv("SteamAppId", "");
+        const { steamService } = await importWith("steam");
+        steamService.init();
+
+        expect(mocks.loadSteamworks).not.toHaveBeenCalled();
+        expect(steamService.getStatus()).toMatchObject({ available: false, reason: "no_app_id" });
+    });
+
+    it("uses the packaged App ID when Steam did not set one", async () => {
+        vi.stubEnv("SteamAppId", "");
+        const { steamService } = await importWith("steam", 1000);
+        steamService.init();
+
+        expect(mocks.steam.init).toHaveBeenCalledWith({ appId: 1000 });
+    });
+
+    it("passes the App ID on to child processes", async () => {
+        vi.stubEnv("SteamAppId", "");
+        const { steamService } = await importWith("steam", 1000);
+        steamService.init();
+
+        expect(process.env.SteamAppId).toBe("1000");
+    });
+
+    it("runs without Steam, and shuts it down, when reading the user fails after initialising", async () => {
+        mocks.steam.friends.getPersonaName.mockImplementationOnce(() => {
+            throw new Error("no friends interface");
+        });
+        const { steamService, STEAM_CALLBACK_INTERVAL_MS } = await importWith("steam");
+        steamService.init();
+        vi.advanceTimersByTime(STEAM_CALLBACK_INTERVAL_MS * 3);
+
+        expect(steamService.getStatus()).toMatchObject({ available: false, reason: "init_failed" });
+        expect(mocks.steam.shutdown).toHaveBeenCalledOnce();
+        expect(mocks.steam.runCallbacks).not.toHaveBeenCalled();
+    });
+
+    it("runs without Steam when Steam does not initialise", async () => {
+        mocks.steam.init.mockReturnValue(false);
+        const { steamService } = await importWith("steam");
+        steamService.init();
+
+        expect(mocks.log.warn).toHaveBeenCalledOnce();
+        expect(steamService.getStatus()).toMatchObject({ available: false, reason: "init_failed" });
+        vi.advanceTimersByTime(1000);
+        expect(mocks.steam.runCallbacks).not.toHaveBeenCalled();
+    });
+
+    it("runs without Steam when loading the library throws", async () => {
+        mocks.loadSteamworks.mockImplementation(() => {
+            throw new Error("Cannot find the native Koffi module");
+        });
+        const { steamService } = await importWith("steam");
+        steamService.init();
+
+        expect(steamService.getStatus()).toMatchObject({ available: false, reason: "init_failed" });
+    });
+
+    it("reports the Steam user and pumps callbacks once initialised", async () => {
+        const { steamService, STEAM_CALLBACK_INTERVAL_MS } = await importWith("steam");
+        steamService.init();
+
+        expect(mocks.steam.init).toHaveBeenCalledWith({ appId: 480 });
+        expect(steamService.getStatus()).toEqual({ sdkVersion: "1.64", available: true, appId: 480, steamId: "76561197960287930", personaName: "Commander" });
+        vi.advanceTimersByTime(STEAM_CALLBACK_INTERVAL_MS * 3);
+        expect(mocks.steam.runCallbacks).toHaveBeenCalledTimes(3);
+    });
+
+    it("stops pumping callbacks and shuts Steam down on quit", async () => {
+        const { steamService, STEAM_CALLBACK_INTERVAL_MS } = await importWith("steam");
+        steamService.init();
+        steamService.shutdown();
+        vi.advanceTimersByTime(STEAM_CALLBACK_INTERVAL_MS * 3);
+
+        expect(mocks.steam.shutdown).toHaveBeenCalledOnce();
+        expect(mocks.steam.runCallbacks).not.toHaveBeenCalled();
+        expect(steamService.getStatus()).toMatchObject({ available: false, reason: "shutdown" });
+    });
+
+    it("sends the library's logging to our log", async () => {
+        const { steamService } = await importWith("steam");
+        steamService.init();
+        mocks.SteamLogger.warn("[Steamworks] something %s", "odd");
+
+        expect(mocks.log.warn).toHaveBeenCalledWith("[Steamworks] something odd");
+        expect(mocks.SteamLogger.setDebug).toHaveBeenCalledWith(true);
+    });
+
+    describe("the Web API ticket check", () => {
+        it("reports only the ticket's length and start, and cancels it", async () => {
+            mocks.steam.user.getAuthTicketForWebApi.mockResolvedValue({ success: true, ticketHex: "ABCDEF0123456789", authTicket: 7 });
+            const { steamService } = await importWith("steam");
+            steamService.init();
+            steamService.registerIpcHandlers();
+
+            const result = await mocks.handlers.get("steam:checkWebApiTicket")!();
+
+            expect(result).toEqual({ status: "success", data: { length: 16, prefix: "ABCDEF01" } });
+            expect(mocks.steam.user.cancelAuthTicket).toHaveBeenCalledWith(7);
+        });
+
+        it("fails when Steam is unavailable", async () => {
+            const { steamService } = await importWith("standalone");
+            steamService.registerIpcHandlers();
+
+            expect(await mocks.handlers.get("steam:checkWebApiTicket")!()).toMatchObject({ status: "failed", reason: "ticket_failed" });
+        });
+
+        it("fails when Steam refuses the ticket", async () => {
+            mocks.steam.user.getAuthTicketForWebApi.mockResolvedValue({ success: false, error: "Timeout waiting for Web API ticket callback" });
+            const { steamService } = await importWith("steam");
+            steamService.init();
+            steamService.registerIpcHandlers();
+
+            expect(await mocks.handlers.get("steam:checkWebApiTicket")!()).toMatchObject({ status: "failed", details: "Timeout waiting for Web API ticket callback" });
+        });
+
+        it("is refused outside dev mode", async () => {
+            mocks.devMode = false;
+            const { steamService } = await importWith("steam");
+            steamService.init();
+            steamService.registerIpcHandlers();
+
+            expect(await mocks.handlers.get("steam:checkWebApiTicket")!()).toMatchObject({ status: "failed", details: "dev_mode_only" });
+            expect(mocks.steam.user.getAuthTicketForWebApi).not.toHaveBeenCalled();
+        });
+    });
+});

@@ -17,9 +17,11 @@ import type {
     ReplaysApi,
     SettingsApi,
     SingleplayerApi,
+    EngineSettingsApi,
     CustomLobbiesApi,
     ConfigApi,
     ShellApi,
+    SteamApi,
     TachyonApi,
     PathsApi,
 } from "@preload/preload";
@@ -41,6 +43,8 @@ declare global {
         maps: MapsApi;
         misc: MiscApi;
         singleplayer: SingleplayerApi;
+        engineSettings: EngineSettingsApi;
+        steam: SteamApi;
         tachyon: TachyonApi;
         log: LogApi;
         autoUpdater: AutoUpdaterApi;
