@@ -122,5 +122,12 @@
     },
     "overrides": {
         "@electron/rebuild": "^4.2.1"
+    },
+    "allowScripts": {
+        "electron-winstaller": false,
+        "esbuild": false,
+        "koffi": false,
+        "steamworks-ffi-node": false,
+        "@parcel/watcher": false
     }
 }

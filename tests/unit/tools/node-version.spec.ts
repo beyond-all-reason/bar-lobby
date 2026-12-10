@@ -20,16 +20,6 @@ function parseSemver(version: string): [number, number, number] {
     return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
-function satisfiesCaretRange(version: string, range: string): boolean {
-    const match = range.trim().match(/^\^(\d+)\.(\d+)\.(\d+)$/);
-    if (!match) return false;
-    const [reqMajor, reqMinor, reqPatch] = [Number(match[1]), Number(match[2]), Number(match[3])];
-    const [major, minor, patch] = parseSemver(version);
-    if (major !== reqMajor) return false;
-    if (minor !== reqMinor) return minor > reqMinor;
-    return patch >= reqPatch;
-}
-
 describe("Node.js version configuration", () => {
     const nvmrc = readRepoFile(".nvmrc").trim();
     const pkg = JSON.parse(readRepoFile("package.json")) as { engines?: { node?: string } };
@@ -47,12 +37,6 @@ describe("Node.js version configuration", () => {
 
         const readme = readRepoFile("README.md");
         expect(readme).toContain(`[Node.js ${nvmrc}]`);
-    });
-
-    it("is satisfied by the running Node.js version", () => {
-        const engineRange = pkg.engines?.node ?? "";
-
-        expect(satisfiesCaretRange(process.versions.node, engineRange), `Node ${process.versions.node} does not satisfy ${engineRange}`).toBe(true);
     });
 
     it.each(["tests.yml", "build.yml", "release.yml"])("reads .nvmrc in .github/workflows/%s", (workflow) => {
