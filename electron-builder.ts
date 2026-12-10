@@ -68,6 +68,9 @@ const config: Configuration = {
         target: ["AppImage"],
         category: "Game",
         mimeTypes: ["application/x-barreplay"],
+        // Name the embedded .desktop file and its StartupWMClass after desktopName in package.json, which
+        // Electron uses as the window's app_id.
+        syncDesktopName: true,
     },
     appImage: {},
 };

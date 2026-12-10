@@ -55,7 +55,7 @@ It is highly recommended to use [VSCode](https://code.visualstudio.com/) for dev
 
 ### Requirements
 
-- [Node.js 22.18.0](https://nodejs.org/en/download/)
+- [Node.js 26.15.0](https://nodejs.org/en/download/)
 
 We recommend tools management software like [NVM](https://github.com/nvm-sh/nvm) or [mise-en-place](https://mise.jdx.dev/) for installation of the correct node version.
 Make sure you use **the right node.js version**, check `engines.node` in [`package.json`](./package.json) for the source of truth.
@@ -68,6 +68,10 @@ npm start
 ```
 
 If you change node.js version, you **need** to re-run `npm install`.
+
+The first `npm start` downloads the Electron binary, so it takes a little longer than later starts.
+
+npm asks for a decision on every dependency with an install script. If you add one and npm warns that it is "not yet covered by allowScripts", run `npm install-scripts deny <package>`, or `npm install-scripts approve <package>` if the package needs its script to work. Commit the resulting `allowScripts` entry in `package.json` with the dependency.
 
 ### Project Structure
 

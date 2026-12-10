@@ -6,19 +6,15 @@ import pino from "pino";
 import PinoPretty from "pino-pretty";
 import { LOGS_PATH, LOG_LEVEL } from "@main/config/app";
 import { logFileName } from "@main/utils/log-file-name";
+import { logMessageFormat } from "@main/utils/log-message-format";
 import path from "path";
 import { mkdirSync } from "fs";
 
 // Ensure that the logs directory is created.
 mkdirSync(LOGS_PATH, { recursive: true });
 
-const messageFormatting = {
-    messageFormat: "{source}{separator}{date}{separator}{filename}{separator}{msg}",
-    ignore: "pid,hostname,filename,separator,date,source",
-};
-
 const stdStream = PinoPretty({
-    ...messageFormatting,
+    ...logMessageFormat,
     colorize: true,
     destination: 1,
 });
@@ -26,7 +22,7 @@ const stdStream = PinoPretty({
 const logFilePath = path.join(LOGS_PATH, logFileName(new Date()));
 
 const logStream = PinoPretty({
-    ...messageFormatting,
+    ...logMessageFormat,
     colorize: false,
     colorizeObjects: false,
     destination: pino.destination({
