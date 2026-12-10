@@ -34,7 +34,8 @@ describe("desktop integration", () => {
 
         const entry = fs.readFileSync(entryFile(), "utf8");
         expect(entry).toContain('Exec="/home/u/Apps/BeyondAllReason-1.0.AppImage" %U\n');
-        expect(entry).toContain(`Icon=${iconFile()}\n`);
+        // A Windows temp path has backslashes, which the entry escapes.
+        expect(entry).toContain(`Icon=${iconFile().replaceAll("\\", "\\\\")}\n`);
         expect(entry).toContain("NoDisplay=true\n");
         expect(entry).toContain(`StartupWMClass=${DESKTOP_ID}\n`);
         expect(fs.readFileSync(iconFile())).toEqual(ICON);
