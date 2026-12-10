@@ -1,5 +1,6 @@
 {
     "name": "bar-lobby",
+    "desktopName": "bar-lobby.desktop",
     "type": "module",
     "version": "0.17.2",
     "private": true,

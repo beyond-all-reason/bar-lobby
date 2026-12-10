@@ -21,7 +21,7 @@ const log = logger("main-window");
 // How long after the page loads to wait for ready-to-show before showing the window regardless.
 const SHOW_FALLBACK_MS = 3000;
 
-function windowIcon() {
+export function windowIcon() {
     const file = getBrandingWindowIcon();
     if (file) {
         const branded = nativeImage.createFromPath(file);
