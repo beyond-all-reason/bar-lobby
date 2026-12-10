@@ -36,10 +36,8 @@ import { computedAsync } from "@vueuse/core";
 import { User } from "@main/model/user";
 import { db } from "@renderer/store/db";
 import { lobby } from "@renderer/store/lobby.store";
-import { friendsLogic } from "@renderer/logic/me";
-import { notificationsApi } from "@renderer/api/notifications";
-import { isTachyonError } from "@renderer/api/tachyon";
-import { friendSendRequestErrorKey } from "@renderer/utils/friend-request-error";
+import { useFriendMenuItem } from "@renderer/composables/useFriendMenuItem";
+import type { MenuItem } from "primevue/menuitem";
 import hammerIcon from "@iconify-icons/mdi/hammer";
 
 const { t } = useTypedI18n();
@@ -68,6 +66,7 @@ const isSynced = computed(() => {
 });
 
 const menu = ref<InstanceType<typeof ContextMenu>>();
+const friendMenuItem = useFriendMenuItem(() => props.player.id);
 
 const actions = computed(() => {
     if (props.player.id === me.userId) {
@@ -78,17 +77,13 @@ const actions = computed(() => {
         ];
     }
 
-    const items: Array<{ label: string; command?: () => void; items?: Array<{ label: string; command: () => void }> }> = [
+    const items: MenuItem[] = [
         { label: t("lobby.components.battle.playerParticipant.viewProfile"), command: viewProfile },
         { label: t("lobby.components.battle.playerParticipant.message"), command: messagePlayer },
         //{ label: "Block", command: blockPlayer },
     ];
 
-    if (me.incomingFriendRequestUserIds.has(props.player.id)) {
-        items.push({ label: t("lobby.components.battle.battleResults.acceptFriendRequest"), command: acceptFriendRequest });
-    } else if (!me.friendUserIds.has(props.player.id) && !me.outgoingFriendRequestUserIds.has(props.player.id)) {
-        items.push({ label: t("lobby.components.battle.playerParticipant.addFriend"), command: addFriend });
-    }
+    if (friendMenuItem.value) items.push(friendMenuItem.value);
 
     items.push(
         { label: t("lobby.components.battle.playerParticipant.kick"), command: kickPlayer },
@@ -129,36 +124,6 @@ async function messagePlayer() {
 
 async function makeBoss() {
     lobby.requestAppointBoss(props.player.id);
-}
-
-async function addFriend() {
-    try {
-        await friendsLogic.sendRequest(props.player.id);
-    } catch (error) {
-        if (!isTachyonError(error)) {
-            console.error("Failed to send friend request:", error);
-        }
-
-        notificationsApi.alert({
-            text: t(friendSendRequestErrorKey(error)),
-            severity: "error",
-        });
-    }
-}
-
-async function acceptFriendRequest() {
-    try {
-        await friendsLogic.acceptRequest(props.player.id);
-    } catch (error) {
-        if (!isTachyonError(error)) {
-            console.error("Failed to accept friend request:", error);
-        }
-
-        notificationsApi.alert({
-            text: t("lobby.navbar.friends.notifications.errors.failedToAccept"),
-            severity: "error",
-        });
-    }
 }
 </script>
 
