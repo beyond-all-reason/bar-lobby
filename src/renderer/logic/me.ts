@@ -193,8 +193,7 @@ export async function initMeLogic() {
 
     onWentOffline.add(clearOnlineState);
     onTachyonConnected.add(() => {
-        // Subscriptions don't survive the socket, so rebuild them from the server's friend list
-        // rather than trusting what subsManager held before the drop.
+        // Requests can come and go while we're away, and no event reaches us for them.
         if (connectionStore.isAuthenticated) {
             fetchFriendList();
         }
