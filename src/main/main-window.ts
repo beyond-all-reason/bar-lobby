@@ -21,7 +21,7 @@ const log = logger("main-window");
 // How long after the page loads to wait for ready-to-show before showing the window regardless.
 const SHOW_FALLBACK_MS = 3000;
 
-function windowIcon() {
+export function windowIcon() {
     const file = getBrandingWindowIcon();
     if (file) {
         const branded = nativeImage.createFromPath(file);
@@ -53,7 +53,7 @@ export function createWindow() {
         minHeight: MIN_WINDOW_SIZE.height,
         backgroundColor: "#000000",
         webPreferences: {
-            preload: path.join(__dirname, "../build/preload.js"),
+            preload: path.join(__dirname, "../build/preload.cjs"),
             zoomFactor: 1,
             spellcheck: false,
             autoplayPolicy: "no-user-gesture-required",

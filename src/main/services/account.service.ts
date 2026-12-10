@@ -27,20 +27,21 @@ async function init() {
 
 // Whether the values on disk are encrypted is recorded alongside them, because
 // safeStorage can stop being available between one run and the next.
-function readStoredValue(value: string, label: string): string {
+async function readStoredValue(value: string, label: string): Promise<string> {
     if (!value) return "";
 
     const { encrypted } = accountStore.model;
 
     if (encrypted === false) return value;
 
-    if (!safeStorage.isEncryptionAvailable()) {
+    if (!(await safeStorage.isAsyncEncryptionAvailable())) {
         log.error(`Cannot read stored ${label}, encryption is not available`);
         return "";
     }
 
     try {
-        return safeStorage.decryptString(Buffer.from(value, "base64"));
+        const { result } = await safeStorage.decryptStringAsync(Buffer.from(value, "base64"));
+        return result;
     } catch (e) {
         // A file written before the flag existed may hold a plain value, from a
         // run where encryption wasn't available.
@@ -54,27 +55,27 @@ function readStoredValue(value: string, label: string): string {
 // The server drops the old refresh token as soon as a renewal succeeds, so the
 // pair is written in a single update. Half-applied state locks the user out.
 async function saveTokens({ token, refreshToken, expiresAt, server }: StoredTokens) {
-    const encrypted = safeStorage.isEncryptionAvailable();
+    const encrypted = await safeStorage.isAsyncEncryptionAvailable();
     if (!encrypted) {
         log.warn("Encryption is not available, storing tokens in plain text");
     }
 
-    const encode = (value: string) => (encrypted ? safeStorage.encryptString(value).toString("base64") : value);
+    const encode = async (value: string) => (encrypted ? (await safeStorage.encryptStringAsync(value)).toString("base64") : value);
 
     await accountStore.update({
-        token: encode(token),
-        refreshToken: encode(refreshToken),
+        token: await encode(token),
+        refreshToken: await encode(refreshToken),
         expiresAt,
         encrypted,
         server,
     });
 }
 
-function getToken(): string {
+function getToken(): Promise<string> {
     return readStoredValue(accountStore.model.token, "token");
 }
 
-function getRefreshToken(): string {
+function getRefreshToken(): Promise<string> {
     return readStoredValue(accountStore.model.refreshToken, "refresh token");
 }
 

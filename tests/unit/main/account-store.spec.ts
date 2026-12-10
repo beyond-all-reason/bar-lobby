@@ -15,13 +15,13 @@ const electronMock = vi.hoisted(() => {
     return {
         state,
         safeStorage: {
-            isEncryptionAvailable: () => state.available,
-            encryptString: (value: string) => Buffer.from(`enc:${value}`),
-            decryptString: (buffer: Buffer) => {
+            isAsyncEncryptionAvailable: async () => state.available,
+            encryptStringAsync: async (value: string) => Buffer.from(`enc:${value}`),
+            decryptStringAsync: async (buffer: Buffer) => {
                 const raw = buffer.toString();
                 if (!raw.startsWith("enc:")) throw new Error("cannot decrypt");
 
-                return raw.slice(4);
+                return { result: raw.slice(4), shouldReEncrypt: false };
             },
         },
     };
@@ -65,8 +65,8 @@ describe("account store", () => {
         expect(raw).not.toContain("access-1");
         expect(raw).not.toContain("refresh-1");
 
-        expect(accountService.getToken()).toBe("access-1");
-        expect(accountService.getRefreshToken()).toBe("refresh-1");
+        expect(await accountService.getToken()).toBe("access-1");
+        expect(await accountService.getRefreshToken()).toBe("refresh-1");
         expect(accountService.getExpiresAt()).toBe(1_800_000);
     });
 
@@ -87,8 +87,8 @@ describe("account store", () => {
         await first.saveTokens(tokens);
 
         const second = await loadService();
-        expect(second.getToken()).toBe("access-1");
-        expect(second.getRefreshToken()).toBe("refresh-1");
+        expect(await second.getToken()).toBe("access-1");
+        expect(await second.getRefreshToken()).toBe("refresh-1");
         expect(second.getServer()).toBe("wss://server4.beyondallreason.info");
     });
 
@@ -99,7 +99,7 @@ describe("account store", () => {
         await accountService.saveTokens(tokens);
 
         expect(onDisk().encrypted).toBe(false);
-        expect(accountService.getToken()).toBe("access-1");
+        expect(await accountService.getToken()).toBe("access-1");
     });
 
     it("returns nothing when the values were encrypted but encryption has gone away", async () => {
@@ -108,8 +108,8 @@ describe("account store", () => {
 
         electronMock.state.available = false;
 
-        expect(accountService.getToken()).toBe("");
-        expect(accountService.getRefreshToken()).toBe("");
+        expect(await accountService.getToken()).toBe("");
+        expect(await accountService.getRefreshToken()).toBe("");
     });
 
     it("returns nothing for a value it cannot decrypt", async () => {
@@ -118,8 +118,8 @@ describe("account store", () => {
         fs.writeFileSync(accountFile(), JSON.stringify({ ...onDisk(), token: Buffer.from("garbage").toString("base64") }));
 
         const reopened = await loadService();
-        expect(reopened.getToken()).toBe("");
-        expect(reopened.getRefreshToken()).toBe("refresh-1");
+        expect(await reopened.getToken()).toBe("");
+        expect(await reopened.getRefreshToken()).toBe("refresh-1");
     });
 
     // Files written before the encrypted flag existed have to keep working, or
@@ -135,8 +135,8 @@ describe("account store", () => {
 
         const accountService = await loadService();
 
-        expect(accountService.getToken()).toBe("access-1");
-        expect(accountService.getRefreshToken()).toBe("refresh-1");
+        expect(await accountService.getToken()).toBe("access-1");
+        expect(await accountService.getRefreshToken()).toBe("refresh-1");
     });
 
     it("reads a plain value from before the flag existed", async () => {
@@ -144,8 +144,8 @@ describe("account store", () => {
 
         const accountService = await loadService();
 
-        expect(accountService.getToken()).toBe("access-1");
-        expect(accountService.getRefreshToken()).toBe("refresh-1");
+        expect(await accountService.getToken()).toBe("access-1");
+        expect(await accountService.getRefreshToken()).toBe("refresh-1");
     });
 
     it("returns nothing for a file from before the flag when encryption is unavailable", async () => {
@@ -154,7 +154,7 @@ describe("account store", () => {
 
         const accountService = await loadService();
 
-        expect(accountService.getToken()).toBe("");
+        expect(await accountService.getToken()).toBe("");
     });
 
     // The name has to be readable before anything has connected, so it is not
@@ -192,8 +192,8 @@ describe("account store", () => {
         await accountService.saveTokens(tokens);
         await accountService.wipe();
 
-        expect(accountService.getToken()).toBe("");
-        expect(accountService.getRefreshToken()).toBe("");
+        expect(await accountService.getToken()).toBe("");
+        expect(await accountService.getRefreshToken()).toBe("");
         expect(accountService.getExpiresAt()).toBe(0);
         expect(accountService.getServer()).toBeUndefined();
     });
