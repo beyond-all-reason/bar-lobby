@@ -17,6 +17,7 @@ import { StartBox } from "tachyon-protocol/types";
 import { reactive, readonly, watch } from "vue";
 import { startBattle as startGame } from "@renderer/store/game.store";
 import { t, type TranslationKey } from "@renderer/i18n";
+import { Faction } from "@shared/battle-types";
 
 let participantId = 0;
 interface BattleLobby {
@@ -149,13 +150,15 @@ function addTeam() {
 function addBot(ai: EngineAI | GameAI, teamId: string) {
     if (!battleStore.me) throw new Error("failed to access current player");
 
-    battleStore.teams[teamId].participants.push({
+    const bot: Bot = {
         id: String(participantId++),
         name: ai.name,
         aiOptions: {},
         aiShortName: ai.shortName,
         host: battleStore.me.id,
-    } satisfies Bot);
+    };
+    if (!isScavengerOrRaptor(bot)) bot.faction = Faction.Armada;
+    battleStore.teams[teamId].participants.push(bot);
 }
 
 function removeBot(bot: Bot) {
@@ -182,6 +185,11 @@ function updateBotOptions(bot: Bot, options: Record<string, unknown>) {
     }
 
     foundBot.aiOptions = options;
+}
+
+function updateBotFaction(bot: Bot, faction: Faction) {
+    const foundBot = findBot(bot);
+    if (foundBot) foundBot.faction = faction;
 }
 
 function movePlayerToTeam(player: Player, teamId: string) {
@@ -593,6 +601,7 @@ export const battleActions = {
     removeBot,
     duplicateBot,
     updateBotOptions,
+    updateBotFaction,
     startBattle,
     updateTeams,
     resetToDefaultBattle,

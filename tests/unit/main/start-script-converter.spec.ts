@@ -5,7 +5,8 @@
 import zlib from "zlib";
 import { describe, expect, it } from "vitest";
 
-import { BattleWithMetadata, Faction, GameModeID, StartPosType } from "@main/game/battle/battle-types";
+import { BattleWithMetadata, GameModeID, StartPosType } from "@main/game/battle/battle-types";
+import { Faction } from "@shared/battle-types";
 import { startScriptConverter } from "@main/utils/start-script-converter";
 
 type Arrangement = {

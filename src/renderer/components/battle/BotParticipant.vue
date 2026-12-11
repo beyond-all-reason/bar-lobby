@@ -12,7 +12,28 @@ SPDX-License-Identifier: MIT
                 <Icon v-else-if="isScavenger(bot)" :icon="robotAngry" />
                 <Icon v-else :icon="robot" />
             </div>
-            <div>{{ bot.name }}</div>
+            <div class="bot-name">{{ bot.name }}</div>
+            <div v-if="!isScavengerOrRaptor(bot)" class="bot-controls">
+                <Select
+                    data-test="bot-faction"
+                    :ariaLabel="t('lobby.components.battle.botParticipant.faction')"
+                    :modelValue="bot.faction"
+                    :options="factionOptions"
+                    optionLabel="name"
+                    optionValue="value"
+                    @update:model-value="setFaction"
+                />
+                <Select
+                    v-if="profileOption"
+                    data-test="bot-difficulty"
+                    :ariaLabel="t('lobby.components.battle.botParticipant.difficulty')"
+                    :modelValue="bot.aiOptions[profileOption.key] ?? profileOption.default"
+                    :options="profileChoices"
+                    optionLabel="name"
+                    optionValue="key"
+                    @update:model-value="setProfile"
+                />
+            </div>
         </TeamParticipant>
         <LuaOptionsModal
             :id="`configure-bot-${bot.name}`"
@@ -30,18 +51,18 @@ SPDX-License-Identifier: MIT
 import { Icon } from "@iconify/vue";
 import robot from "@iconify-icons/mdi/robot";
 import robotAngry from "@iconify-icons/mdi/robot-angry";
-import { computed, Ref, ref } from "vue";
+import { computed, ref } from "vue";
 import { useTypedI18n } from "@renderer/i18n";
 
 import LuaOptionsModal from "@renderer/components/battle/LuaOptionsModal.vue";
 import TeamParticipant from "@renderer/components/battle/TeamParticipant.vue";
-import { LuaOptionSection } from "@main/content/game/lua-options";
-import { Bot, isRaptor, isScavenger } from "@main/game/battle/battle-types";
+import { Bot, isRaptor, isScavenger, isScavengerOrRaptor } from "@main/game/battle/battle-types";
 import ContextMenu from "@renderer/components/common/ContextMenu.vue";
+import Select from "@renderer/components/controls/Select.vue";
 import { battleActions } from "@renderer/store/battle.store";
-import { enginesStore } from "@renderer/store/engine.store";
-import { gameStore } from "@renderer/store/game.store";
 import GameIconsVelociraptor from "@renderer/components/icons/GameIconsVelociraptor.vue";
+import { useBotOptions } from "@renderer/composables/useBotOptions";
+import { Faction } from "@shared/battle-types";
 
 const { t } = useTypedI18n();
 
@@ -50,9 +71,15 @@ const props = defineProps<{
     teamId: string;
 }>();
 
-const botOptions: Ref<LuaOptionSection[]> = ref([]);
 const botOptionsOpen = ref(false);
 const menu = ref<InstanceType<typeof ContextMenu>>();
+
+const { sections: botOptions, profileOption, profileChoices } = useBotOptions(() => props.bot.aiShortName);
+
+const factionOptions = computed(() => [
+    { name: t("units.factions.arm"), value: Faction.Armada },
+    { name: t("units.factions.cor"), value: Faction.Cortex },
+]);
 
 const actions = computed(() => [
     {
@@ -84,20 +111,45 @@ function duplicateBot() {
     battleActions.duplicateBot(props.bot, props.teamId);
 }
 
-async function configureBot() {
-    botOptions.value =
-        [...(enginesStore.selectedEngineVersion?.ais || []), ...(gameStore.selectedGameVersion?.ais || [])].find(
-            (ai) => ai.name === props.bot.name
-        )?.options || [];
+function configureBot() {
     botOptionsOpen.value = true;
 }
 
 function setBotOptions(options: Record<string, unknown>) {
     battleActions.updateBotOptions(props.bot, options);
 }
+
+function setFaction(faction: Faction) {
+    battleActions.updateBotFaction(props.bot, faction);
+}
+
+function setProfile(profile: string) {
+    if (!profileOption.value) return;
+    const { key } = profileOption.value;
+    const options = { ...props.bot.aiOptions, [key]: profile };
+    if (profile === profileOption.value.default) delete options[key];
+    battleActions.updateBotOptions(props.bot, options);
+}
 </script>
 
 <style lang="scss" scoped>
+.bot-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bot-controls {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+    margin-left: 8px;
+    font-size: 12px;
+}
+
 .bot-type {
     opacity: 0.5;
 }

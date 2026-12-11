@@ -5024,7 +5024,15 @@
                     "duplicate": null,
                     "kick": null,
                     "configureBot": null,
-                    "optionsNotApplied": null
+                    "optionsNotApplied": null,
+                    "faction": null,
+                    "difficulty": null,
+                    "profiles": {
+                        "hard_aggressive": null,
+                        "hard": null,
+                        "medium": null,
+                        "easy": null
+                    }
                 },
                 "addBotModal": {
                     "title": null

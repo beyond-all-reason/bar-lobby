@@ -1077,7 +1077,15 @@
                     "duplicate": "Duplicate",
                     "kick": "Kick",
                     "configureBot": "Configure Bot",
-                    "optionsNotApplied": "This bot was removed while you were configuring its options. Your changes were not applied."
+                    "optionsNotApplied": "This bot was removed while you were configuring its options. Your changes were not applied.",
+                    "faction": "Faction",
+                    "difficulty": "Difficulty",
+                    "profiles": {
+                        "hard_aggressive": "Hard (Aggressive)",
+                        "hard": "Hard (Balanced)",
+                        "medium": "Medium (Lazy)",
+                        "easy": "Easy (Slow)"
+                    }
                 },
                 "addBotModal": {
                     "title": "Add Bot"
