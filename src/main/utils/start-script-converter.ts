@@ -279,8 +279,8 @@ class StartScriptConverter {
         const groups = ["allyTeams", "teams", "players", "ais"];
         for (const key of groups) {
             const group = scriptObj[key];
-            const newKey = key.slice(0, key.length - 1).toLowerCase();
-            if (group?.length) {
+            if (Array.isArray(group)) {
+                const newKey = key.slice(0, key.length - 1).toLowerCase();
                 for (const entry of group) {
                     scriptObj[`${newKey}${entry.id}`] = entry;
                     delete entry.id;
