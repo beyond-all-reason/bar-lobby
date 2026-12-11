@@ -55,12 +55,14 @@ export class GameMetadataCache {
         }
     }
 
+    // Entries are copied in and out so callers changing their GameVersion can't change what gets persisted.
     public get(packageMd5: string): CachedGameMetadata | undefined {
-        return this.entries.get(packageMd5);
+        const entry = this.entries.get(packageMd5);
+        return entry && structuredClone(entry);
     }
 
     public set(packageMd5: string, metadata: CachedGameMetadata): void {
-        this.entries.set(packageMd5, metadata);
+        this.entries.set(packageMd5, structuredClone(metadata));
         this.dirty = true;
     }
 

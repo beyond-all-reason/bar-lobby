@@ -104,6 +104,17 @@ describe("GameMetadataCache", () => {
         expect(reloaded.get("second")).toBeDefined();
     });
 
+    it("isn't changed by callers changing the metadata they set or got", async () => {
+        const cache = new GameMetadataCache(cacheFile);
+        await cache.load();
+        const original = { luaOptionSections: [], ais: [{ name: "BARb", shortName: "BARb", description: "AI" }] };
+        cache.set("abc123", original);
+        original.ais.push({ name: "Added", shortName: "Added", description: "" });
+        cache.get("abc123")!.ais.push({ name: "Added", shortName: "Added", description: "" });
+
+        expect(cache.get("abc123")!.ais).toEqual([{ name: "BARb", shortName: "BARb", description: "AI" }]);
+    });
+
     it("recovers cleanly from a corrupt cache file", async () => {
         await fsp.mkdir(path.dirname(cacheFile), { recursive: true });
         await fsp.writeFile(cacheFile, "{broken", "utf-8");
