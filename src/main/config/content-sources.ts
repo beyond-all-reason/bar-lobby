@@ -32,9 +32,12 @@ export const getEngineReleaseInfo = async (engineVersion: string) => {
     if (!engineResponse.ok) {
         throw new Error(`Failed to fetch engine release info for ${engineVersion}: HTTP ${engineResponse.status} ${engineResponse.statusText}`);
     }
-    const releases = (await engineResponse.json()) as EngineReleaseInfo[];
+    const releases: unknown = await engineResponse.json();
+    if (!Array.isArray(releases)) {
+        throw new Error(`Malformed engine release info for ${engineVersion}: expected an array`);
+    }
     if (!releases.length) {
         throw new Error(`No engine release found for ${engineVersion}`);
     }
-    return releases[0];
+    return releases[0] as EngineReleaseInfo;
 };

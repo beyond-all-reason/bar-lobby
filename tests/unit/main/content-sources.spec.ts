@@ -53,4 +53,10 @@ describe("getEngineReleaseInfo", () => {
 
         await expect(getEngineReleaseInfo("2026.09.03")).rejects.toThrow("No engine release found for 2026.09.03");
     });
+
+    it.each([null, { error: "rate limited" }])("throws a malformed-response error when the body is %j", async (body) => {
+        vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })));
+
+        await expect(getEngineReleaseInfo("2026.09.03")).rejects.toThrow("Malformed engine release info for 2026.09.03: expected an array");
+    });
 });
