@@ -31,6 +31,7 @@ import { ipcRenderer as electronIpcRenderer, ipcMain as electronIpcMain } from "
 import { Config } from "@main/services/config.service";
 import type { IpcResult } from "@shared/ipc-result";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
+import type { InsufficientSpace } from "@shared/disk-space";
 
 export type { IpcResult };
 
@@ -39,6 +40,7 @@ export type IPCEvents = {
     "content:poolPrefetch": (downloadInfo: DownloadInfo | null) => void;
     "content:settled": (refs: ContentPresence[]) => void;
     "content:refused": (refused: RefusedContent) => void;
+    "content:insufficientSpace": (shortfall: InsufficientSpace) => void;
     "downloads:update:progress": (downloadInfo: DownloadInfo | null) => void;
     "game:closed": () => void;
     "game:launched": () => void;

@@ -26,6 +26,9 @@ function registerIpcHandlers(webContents: BarIpcWebContents) {
     contentAPI.onRefused.add((refused) => {
         webContents.send("content:refused", refused);
     });
+    contentAPI.onInsufficientSpace.add((shortfall) => {
+        webContents.send("content:insufficientSpace", shortfall);
+    });
 
     ipcMain.handle("content:preloadPool", () => poolCdnDownloader.preloadPoolData());
 

@@ -1845,6 +1845,9 @@
                     "contentUnavailableInEdition": "{content} is not available in this edition. | {content} are not available in this edition."
                 }
             },
+            "diskSpace": {
+                "insufficientSpace": "Not enough free disk space in {path}: {free} available, {needed} needed. Free up some space and try again."
+            },
             "singleplayer": {
                 "saveFailures": {
                     "saveUnusable": "Your saved progress can't be read, so this result wasn't saved. Delete the save to start over.",

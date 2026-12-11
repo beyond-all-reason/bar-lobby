@@ -21,7 +21,8 @@ export default defineConfig({
     server: {
         watch: {
             // The app's dev state lives in state*/ at the repo root. Watching Electron's locked temp files there throws EBUSY on Windows.
-            ignored: (file) => /^state[^/]*(\/|$)/.test(path.relative(__dirname, file).replaceAll("\\", "/")),
+            // Its assets*/ hold tens of thousands of content files the renderer never imports, which stalls the initial scan.
+            ignored: (file) => /^(state|assets)[^/]*(\/|$)/.test(path.relative(__dirname, file).replaceAll("\\", "/")),
         },
     },
     optimizeDeps: {

@@ -1871,6 +1871,9 @@
                     "contentUnavailableInEdition": null
                 }
             },
+            "diskSpace": {
+                "insufficientSpace": null
+            },
             "singleplayer": {
                 "saveFailures": {
                     "saveUnusable": null,
