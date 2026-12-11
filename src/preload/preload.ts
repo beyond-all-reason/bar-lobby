@@ -21,7 +21,7 @@ import type { BattleStartRequestData } from "tachyon-protocol/types";
 import { MultiplayerLaunchSettings } from "@main/game/game";
 import { logLevels } from "@shared/log-levels";
 import { Config } from "@main/services/config.service";
-import { AuthState } from "@main/services/auth.service";
+import { AuthBrowserLaunch, AuthState } from "@main/services/auth.service";
 import { StoredIdentity } from "@main/model/user";
 import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } from "@shared/content/save";
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
@@ -142,6 +142,7 @@ const authApi = {
     getIdentity: (): Promise<StoredIdentity | undefined> => ipcRenderer.invoke("auth:identity"),
 
     onChanged: (callback: (state: AuthState) => void) => subscribe("auth:changed", callback),
+    onBrowserLaunch: (callback: (launch: AuthBrowserLaunch | null) => void) => subscribe("auth:browserLaunch", callback),
 };
 export type AuthApi = typeof authApi;
 contextBridge.exposeInMainWorld("auth", authApi);

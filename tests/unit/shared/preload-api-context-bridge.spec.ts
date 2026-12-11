@@ -170,12 +170,16 @@ describe("Preload API Context Bridge", () => {
         mockWindow.auth.hasCredentials();
         mockWindow.auth.getState();
         mockWindow.auth.getIdentity();
+        const unsubscribe = mockWindow.auth.onBrowserLaunch(vi.fn());
 
         expect(mockIpcRenderer.invoke).toHaveBeenCalledWith("auth:login", false);
         expect(mockIpcRenderer.invoke).toHaveBeenCalledWith("auth:identity");
         expect(mockIpcRenderer.invoke).toHaveBeenCalledWith("auth:logout");
         expect(mockIpcRenderer.invoke).toHaveBeenCalledWith("auth:hasCredentials");
         expect(mockIpcRenderer.invoke).toHaveBeenCalledWith("auth:state");
+        expect(listenersFor("auth:browserLaunch")).toHaveLength(1);
+        unsubscribe();
+        expect(mockIpcRenderer.removeListener).toHaveBeenCalledWith("auth:browserLaunch", expect.any(Function));
     });
 
     it("should expose engine API", async () => {
