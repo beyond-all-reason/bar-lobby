@@ -115,6 +115,22 @@ describe("game version lookup", () => {
 
         expect(prune).toHaveBeenCalledWith(new Set([MD5]));
     });
+
+    it("registers the remaining packages when one can't be parsed", async () => {
+        await versionsIndex(`${TAG},${MD5},,${BUILD}`, `${OTHER_TAG},${OTHER_MD5},,${OTHER_BUILD}`);
+        readdir.mockResolvedValue([`${MD5}.sdp`, `${OTHER_MD5}.sdp`]);
+        const gameProvider = new GameProvider();
+        Object.assign(gameProvider, {
+            parsePackageMetadata: async (packageMd5: string) => {
+                if (packageMd5 === MD5) throw new Error("luaai.lua not found");
+                return { luaOptionSections: [], ais: [] };
+            },
+        });
+
+        await (gameProvider as unknown as { scanPackagesDir(): Promise<void> }).scanPackagesDir();
+
+        expect([...gameProvider.availableVersions.keys()]).toEqual([OTHER_BUILD]);
+    });
 });
 
 // A matchmaking playlist lists every asset version it requires, games included, and the client is meant

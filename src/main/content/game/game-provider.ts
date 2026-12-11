@@ -102,19 +102,17 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
                 log.warn(`Not found matching game version for ${packageFile}`);
                 continue;
             }
-            const cached = this.gameMetadataCache.get(packageMd5);
-            let luaOptionSections: LuaOptionSection[];
-            let ais: GameAI[];
-            if (cached) {
-                luaOptionSections = cached.luaOptionSections;
-                ais = cached.ais;
-            } else {
-                const parsed = await this.parsePackageMetadata(packageMd5);
-                luaOptionSections = parsed.luaOptionSections;
-                ais = parsed.ais;
-                this.gameMetadataCache.set(packageMd5, parsed);
+            let metadata = this.gameMetadataCache.get(packageMd5);
+            if (!metadata) {
+                try {
+                    metadata = await this.parsePackageMetadata(packageMd5);
+                } catch (err) {
+                    log.error(`Could not read game metadata from ${packageFile}: ${err}`);
+                    continue;
+                }
+                this.gameMetadataCache.set(packageMd5, metadata);
             }
-            this.availableVersions.set(gameVersion, { gameVersion, packageMd5, luaOptionSections, ais });
+            this.availableVersions.set(gameVersion, { gameVersion, packageMd5, luaOptionSections: metadata.luaOptionSections, ais: metadata.ais });
         }
         this.gameMetadataCache.prune(activeMd5s);
         await this.gameMetadataCache.flush();
