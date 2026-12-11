@@ -9,9 +9,13 @@ type ObserveeConfig = {
     out: boolean;
     once: boolean;
     callback: (element: HTMLElement) => void;
+    hasIntersected: boolean;
 };
 
 const observees: Map<HTMLElement, ObserveeConfig> = new Map();
+
+// A once binding fires at most once per element, even if the element is reused with a new binding value.
+const firedOnce: WeakSet<HTMLElement> = new WeakSet();
 
 const intersectionObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
@@ -20,10 +24,18 @@ const intersectionObserver = new IntersectionObserver((entries) => {
             continue;
         }
 
-        if ((!config.out && entry.isIntersecting) || (config.out && !entry.isIntersecting)) {
+        // The observer reports every element once on observe, so an element that starts off-screen
+        // has not left view until it has been in view.
+        const leftView = !entry.isIntersecting && config.hasIntersected;
+        if (entry.isIntersecting) {
+            config.hasIntersected = true;
+        }
+
+        if ((!config.out && entry.isIntersecting) || (config.out && leftView)) {
             config.callback(config.element);
 
             if (config.once) {
+                firedOnce.add(config.element);
                 unmounted(config.element);
             }
         }
@@ -41,6 +53,9 @@ function unmounted(el: HTMLElement) {
 }
 
 function updated(el: HTMLElement, binding: DirectiveBinding) {
+    if (firedOnce.has(el)) {
+        return;
+    }
     setObservee(el, binding);
 }
 
@@ -48,8 +63,9 @@ function setObservee(el: HTMLElement, binding: DirectiveBinding) {
     observees.set(el, {
         element: el,
         callback: binding.value,
-        once: binding.modifiers.once,
-        out: binding.modifiers.out,
+        once: !!binding.modifiers.once,
+        out: !!binding.modifiers.out,
+        hasIntersected: observees.get(el)?.hasIntersected ?? false,
     });
 }
 
