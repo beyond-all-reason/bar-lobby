@@ -604,6 +604,33 @@
                 "cancel": "Ceancl",
                 "tabClient": "Clneit seinttgs",
                 "tabGame": "Gmae seinttgs",
+                "teamGame": {
+                    "title": "Team gmae",
+                    "repository": "Roistorpey",
+                    "branch": "Bacnrh",
+                    "update": "Uadpte",
+                    "updating": "Uintpdag...",
+                    "notInstalled": "Not dodolnwaed yet",
+                    "replacesEdits": "Uadpte rlaceeps any lcoal cngaehs in {folder}. Pick it in Simksirh's Gmae seclet.",
+                    "tilesetMissing": "Tesielt tueetxrs not added: {details}. The gmae rnus; the teeilst shdaer lakcs tueetxrs.",
+                    "steps": {
+                        "clone": "Doanondlwig",
+                        "fetch": "Ftehcnig",
+                        "reset": "Uintpdag fleis",
+                        "tileset": "Tesielt tueetxrs",
+                        "rescan": "Rsannnecig geams"
+                    },
+                    "failures": {
+                        "dev_mode_only": "Dev mode olny.",
+                        "busy": "An upadte is adalrey rniunng.",
+                        "game_running": "Csole the gmae fisrt.",
+                        "invalid_repository": "The rospitroey must be an hptts URL.",
+                        "invalid_branch": "That is not a bacnrh name.",
+                        "git_missing": "Git is not inaellstd. Isnatll Git for Wndowis, then rsertat the cenlit.",
+                        "git_failed": "Git failed: {details}",
+                        "update_failed": "Uadpte failed: {details}"
+                    }
+                },
                 "engine": {
                     "resetToDefault": "Reest to dfauelt",
                     "advanced": "Acnveadd",

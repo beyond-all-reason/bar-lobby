@@ -604,6 +604,33 @@
                 "cancel": "Cancel",
                 "tabClient": "Client settings",
                 "tabGame": "Game settings",
+                "teamGame": {
+                    "title": "Team game",
+                    "repository": "Repository",
+                    "branch": "Branch",
+                    "update": "Update",
+                    "updating": "Updating...",
+                    "notInstalled": "Not downloaded yet",
+                    "replacesEdits": "Update replaces any local changes in {folder}. Pick it in Skirmish's Game select.",
+                    "tilesetMissing": "Tileset textures not added: {details}. The game runs; the tileset shader lacks textures.",
+                    "steps": {
+                        "clone": "Downloading",
+                        "fetch": "Fetching",
+                        "reset": "Updating files",
+                        "tileset": "Tileset textures",
+                        "rescan": "Rescanning games"
+                    },
+                    "failures": {
+                        "dev_mode_only": "Dev mode only.",
+                        "busy": "An update is already running.",
+                        "game_running": "Close the game first.",
+                        "invalid_repository": "The repository must be an https URL.",
+                        "invalid_branch": "That is not a branch name.",
+                        "git_missing": "Git is not installed. Install Git for Windows, then restart the client.",
+                        "git_failed": "Git failed: {details}",
+                        "update_failed": "Update failed: {details}"
+                    }
+                },
                 "engine": {
                     "resetToDefault": "Reset to default",
                     "advanced": "Advanced",
