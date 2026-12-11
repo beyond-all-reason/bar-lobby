@@ -14,6 +14,7 @@ import { DownloadInfo } from "../downloads";
 import { parseLuaTable } from "@main/utils/parse-lua-table";
 import { parseLuaOptions } from "@main/utils/parse-lua-options";
 import { logger } from "@main/utils/logger";
+import { fileExists } from "@main/utils/file";
 import { extract7z } from "@main/utils/extract-7z";
 import { getEngineReleaseInfo, type EngineReleaseInfo } from "@main/config/content-sources";
 import { AbstractContentAPI } from "@main/content/abstract-content";
@@ -234,15 +235,23 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
     }
 
     protected async parseAi(aiPath: string): Promise<EngineAI> {
-        const matches = await Array.fromAsync(fs.promises.glob(["**/AIInfo.lua", "**/AIOptions.lua"], { cwd: aiPath }));
-        const aiDefinitions = matches.map((entry) => path.join(aiPath, entry));
-        const aiInfoPath = aiDefinitions.find((filePath) => filePath.endsWith("AIInfo.lua"));
-        const aiOptionsPath = aiDefinitions.find((filePath) => filePath.endsWith("AIOptions.lua"));
-        if (aiInfoPath === undefined) {
+        const aiInfoMatches = (await Array.fromAsync(fs.promises.glob("**/AIInfo.lua", { cwd: aiPath }))).sort();
+        if (aiInfoMatches.length === 0) {
             throw new Error(`AIInfo.lua not found in ${aiPath}`);
         }
-        if (aiOptionsPath === undefined) {
-            throw new Error(`AIOptions.lua not found in ${aiPath}`);
+        // AIInfo.lua and AIOptions.lua must come from the same version directory
+        let aiInfoPath: string | undefined;
+        let aiOptionsPath: string | undefined;
+        for (const aiInfoMatch of aiInfoMatches) {
+            const candidate = path.join(aiPath, path.dirname(aiInfoMatch), "AIOptions.lua");
+            if (await fileExists(candidate)) {
+                aiInfoPath = path.join(aiPath, aiInfoMatch);
+                aiOptionsPath = candidate;
+                break;
+            }
+        }
+        if (aiInfoPath === undefined || aiOptionsPath === undefined) {
+            throw new Error(`AIOptions.lua not found next to any AIInfo.lua in ${aiPath}`);
         }
         const aiInfoFile = await fs.promises.readFile(aiInfoPath);
         const aiInfoFields = parseLuaTable(aiInfoFile);

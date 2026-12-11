@@ -38,8 +38,8 @@ export class UltraSimpleMapParser {
     protected async extractArchiveFiles(outPath: string) {
         const matches = await Array.fromAsync(fs.glob("**/*", { cwd: outPath }));
         const files = matches.map((entry) => path.join(outPath, entry));
-        const smfPath = files.find((filePath) => filePath.match(/.*\.smf/))!;
-        const mapInfoPath = files.find((filePath) => path.resolve(filePath) === path.join(outPath, "/", "mapinfo.lua"));
+        const smfPath = files.find((filePath) => /\.smf$/i.test(filePath));
+        const mapInfoPath = files.find((filePath) => path.relative(outPath, filePath).toLowerCase() === "mapinfo.lua");
         const smfName = smfPath ? path.parse(smfPath).name : undefined;
         const mapInfo = mapInfoPath ? await fs.readFile(mapInfoPath) : undefined;
         return { smfName, mapInfo };

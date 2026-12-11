@@ -85,6 +85,21 @@ describe("EngineProvider init", () => {
             version: "0.1",
         });
     });
+
+    it("reads AIInfo.lua and AIOptions.lua from the same version directory", async () => {
+        const aiRoot = path.join(state.dir, "2026.07.04", "AI", "Skirmish", "TestAI");
+        await fs.mkdir(path.join(aiRoot, "0.1"), { recursive: true });
+        await fs.mkdir(path.join(aiRoot, "0.2"), { recursive: true });
+        await fs.writeFile(path.join(aiRoot, "0.1", "AIInfo.lua"), `return { { key = "version", value = "0.1" } }`);
+        await fs.writeFile(path.join(aiRoot, "0.2", "AIInfo.lua"), `return { { key = "version", value = "0.2" } }`);
+        await fs.writeFile(path.join(aiRoot, "0.2", "AIOptions.lua"), `return { { key = "difficulty", name = "Difficulty", type = "number", def = 1, min = 1, max = 3, step = 1 } }`);
+
+        const provider = await new EngineProvider().init();
+        const ai = provider.availableVersions.get("2026.07.04")?.ais[0];
+
+        expect(ai?.version).toBe("0.2");
+        expect(JSON.stringify(ai?.options)).toContain("difficulty");
+    });
 });
 
 describe("EngineProvider downloadEngine", () => {
