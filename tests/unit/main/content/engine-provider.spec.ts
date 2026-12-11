@@ -110,6 +110,47 @@ describe("EngineProvider downloadEngine", () => {
         }
     });
 
+    it("throttles progress updates and always reports the final byte count", async () => {
+        const chunkCount = 100;
+        getEngineReleaseInfo.mockResolvedValue({
+            filename: "engine.7z",
+            size: chunkCount,
+            mirrors: ["https://example.invalid/engine.7z"],
+        });
+        extract7z.mockImplementationOnce(async (_archivePath, destinationPath) => {
+            await fs.mkdir(path.join(destinationPath, "AI", "Skirmish"), { recursive: true });
+        });
+        const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+                for (let i = 0; i < chunkCount; i++) {
+                    controller.enqueue(new Uint8Array([i]));
+                }
+                controller.close();
+            },
+        });
+        vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status: 200 })));
+        const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+
+        try {
+            const provider = new EngineProvider();
+            const progressUpdates: Array<{ currentBytes: number; phase?: string }> = [];
+            provider.onDownloadProgress.add((info) => {
+                progressUpdates.push({ currentBytes: info.currentBytes, phase: info.phase });
+            });
+
+            await provider.downloadEngine("2026.09.03");
+
+            expect(progressUpdates).toEqual([
+                { currentBytes: 1, phase: undefined },
+                { currentBytes: chunkCount, phase: undefined },
+                { currentBytes: chunkCount, phase: "extracting" },
+            ]);
+        } finally {
+            now.mockRestore();
+            vi.unstubAllGlobals();
+        }
+    });
+
     it("fails cleanly on non-OK HTTP responses without writing an archive", async () => {
         getEngineReleaseInfo.mockResolvedValue({
             filename: "engine.7z",

@@ -26,6 +26,8 @@ import { getConfigVars, relistConfigVars } from "@main/game/engine-config/config
 
 const log = logger("engine-provider.ts");
 
+const PROGRESS_INTERVAL_MS = 250;
+
 export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
     protected get engineDirs() {
         return getEnginePath();
@@ -127,11 +129,20 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
             const downloadedFilePath = path.join(this.engineDirs, engineInfo.filename);
             const engineDestinationPath = path.join(this.engineDirs, engineVersion);
             await fs.promises.mkdir(this.engineDirs, { recursive: true });
+            let lastProgressAt = 0;
             const progressTransform = new Transform({
                 transform: (chunk: Buffer, _encoding, callback) => {
                     downloadInfo.currentBytes += chunk.byteLength;
-                    this.downloadProgress(downloadInfo);
+                    const now = Date.now();
+                    if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
+                        lastProgressAt = now;
+                        this.downloadProgress(downloadInfo);
+                    }
                     callback(null, chunk);
+                },
+                flush: (callback) => {
+                    this.downloadProgress(downloadInfo);
+                    callback();
                 },
             });
             try {
