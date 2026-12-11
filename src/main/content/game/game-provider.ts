@@ -122,6 +122,14 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
         });
     }
 
+    // Local games only: reinit() would also create the package dirs, which are read-only on Steam.
+    public async rescanLocalGames() {
+        const found = await this.scanLocalGames();
+        for (const [gameVersion, version] of this.availableVersions) {
+            if (version.packageMd5.endsWith(".sdd") && !found.has(gameVersion)) this.availableVersions.delete(gameVersion);
+        }
+    }
+
     // Load local/custom game files from .sdd folders in the games directory
     protected async scanLocalGames() {
         async function* findLocalGames() {
@@ -138,6 +146,7 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
         }
 
         log.info("Scanning for local games");
+        const found = new Set<string>();
         for await (const [gamesDir, gameDirName] of findLocalGames()) {
             log.info(`-- Game ${gameDirName}`);
             try {
@@ -152,10 +161,13 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
                     luaOptionSections,
                     ais,
                 });
+                found.add(gameVersion);
             } catch (err) {
                 console.error(err);
             }
         }
+
+        return found;
     }
 
     // A rapid tag names whichever build it points at now, so it has to go through the index to mean

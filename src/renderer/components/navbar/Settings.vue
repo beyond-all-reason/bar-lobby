@@ -97,6 +97,8 @@ SPDX-License-Identifier: MIT
                     </OverlayPanel>
                     <Button :disabled="isUploadingLogs" @click="uploadLogsCommand">{{ t("lobby.navbar.settings.uploadLogs") }}</Button>
 
+                    <TeamGameSection v-if="settingsStore.devMode" />
+
                     <div class="section-header">{{ t("lobby.navbar.settings.storage") }}</div>
 
                     <div>{{ t("lobby.navbar.settings.assetsPath") }}</div>
@@ -193,6 +195,7 @@ import OverlayPanel from "primevue/overlaypanel";
 import TabPanel from "primevue/tabpanel";
 import TabView from "@renderer/components/common/TabView.vue";
 import EngineSettingsSection from "@renderer/components/settings/EngineSettingsSection.vue";
+import TeamGameSection from "@renderer/components/settings/TeamGameSection.vue";
 import { IpcCallError } from "@renderer/api/ipc-call";
 import { mainWindowApi } from "@renderer/api/main-window";
 import { pathsApi } from "@renderer/api/paths";
