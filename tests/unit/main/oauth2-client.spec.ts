@@ -20,7 +20,7 @@ const redirect = vi.hoisted(() => ({
 
 const openExternal = vi.hoisted(() => vi.fn());
 
-vi.mock("electron", () => ({ shell: { openExternal } }));
+vi.mock("electron", () => ({ net: { fetch: (...args: Parameters<typeof fetch>) => fetch(...args) }, shell: { openExternal } }));
 
 vi.mock("@main/config/server", () => ({
     OAUTH_CLIENT_ID: "generic_lobby",
