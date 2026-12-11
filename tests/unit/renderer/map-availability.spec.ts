@@ -145,7 +145,7 @@ describe("map availability", () => {
     });
 
     it("falls back to cached IndexedDB install state when reading disk fails", async () => {
-        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         mapsStore.isInitialized = false;
         mapsStore.availableMapNames = new Set();
         liveRows.push({ springName: "CachedMap", isInstalled: true });
@@ -154,5 +154,21 @@ describe("map availability", () => {
         await initMapsStore();
 
         expect(mapsStore.availableMapNames.has("CachedMap")).toBe(true);
+        warn.mockRestore();
+    });
+
+    it("keeps the disk's word when writing install state to IndexedDB fails", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        mapsStore.isInitialized = false;
+        mapsStore.availableMapNames = new Set();
+        liveRows.push({ springName: "DeletedMap", isInstalled: true });
+        installedOnDisk.names = ["OnDisk"];
+        liveBulkPut.mockRejectedValueOnce(new Error("quota exceeded"));
+
+        await initMapsStore();
+
+        expect([...mapsStore.availableMapNames]).toEqual(["OnDisk"]);
+        expect(mapsStore.isInitialized).toBe(true);
+        warn.mockRestore();
     });
 });

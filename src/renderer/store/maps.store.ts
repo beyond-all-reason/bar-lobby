@@ -64,10 +64,11 @@ async function init() {
             }
         }
     });
+    let installedOnDisk: string[] | undefined;
     try {
-        await refreshMapsStore();
+        installedOnDisk = await window.maps.getInstalledMapNames();
     } catch (error) {
-        console.warn("Failed to reconcile map install state from disk", error);
+        console.warn("Failed to read installed maps from disk, using cached install state", error);
         const [liveMaps, nonLiveMaps] = await Promise.all([db.maps.toArray(), db.nonLiveMaps.toArray()]);
         for (const map of liveMaps) {
             if (map.isInstalled) mapsStore.availableMapNames.add(map.springName);
@@ -77,11 +78,24 @@ async function init() {
         }
     }
 
+    // The disk is the truth once read: a failed write leaves the db stale, not the store.
+    if (installedOnDisk) {
+        try {
+            await applyInstalledMapNames(installedOnDisk);
+        } catch (error) {
+            console.warn("Failed to reconcile map install state from disk", error);
+        }
+    }
+
     mapsStore.isInitialized = true;
 }
 
 export async function refreshMapsStore() {
-    const installedOnDisk = new Set(await window.maps.getInstalledMapNames());
+    await applyInstalledMapNames(await window.maps.getInstalledMapNames());
+}
+
+async function applyInstalledMapNames(names: string[]) {
+    const installedOnDisk = new Set(names);
     mapsStore.availableMapNames = installedOnDisk;
     await db.transaction("rw", db.maps, db.nonLiveMaps, async () => {
         const [liveMaps, nonLiveMaps] = await Promise.all([db.maps.toArray(), db.nonLiveMaps.toArray()]);
