@@ -52,4 +52,38 @@ describe("appUi", () => {
 
         expect(notificationsApi.alert).toHaveBeenCalledWith({ severity: "error", text: "Failed to fetch friend list." });
     });
+
+    it("alerts when a content download fails", () => {
+        appUi.contentDownloadFailed();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: "Content download failed.", severity: "error" });
+    });
+
+    it("alerts when content removal fails", () => {
+        appUi.contentRemovalFailed();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: "Content removal failed.", severity: "error" });
+    });
+
+    it("alerts when a game download fails", () => {
+        appUi.gameDownloadFailed();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: "Game download failed.", severity: "error" });
+    });
+
+    it.each([
+        ["startBattle", "startBattle failed"],
+        ["launchScript", "launchScript failed"],
+        ["watchReplay", "watchReplay failed"],
+    ] as const)("alerts when %s fails", (action, expectedText) => {
+        appUi.gameLaunchFailed(action);
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: expectedText, severity: "error" });
+    });
+
+    it("alerts when a map download fails", () => {
+        appUi.mapDownloadFailed();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: "Map download failed.", severity: "error" });
+    });
 });

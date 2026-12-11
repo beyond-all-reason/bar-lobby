@@ -28,11 +28,10 @@ const { liveMaps, nonLiveMaps, installedNames, downloadMaps, alert } = vi.hoiste
 });
 
 vi.mock("@renderer/store/db", () => ({ db: { maps: liveMaps, nonLiveMaps } }));
-vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert } }));
-vi.mock("@renderer/store/contents.store", () => ({ onContentSettled: vi.fn() }));
+vi.mock("@renderer/logic/ui", () => ({ ui: { mapDownloadFailed: alert } }));
 vi.stubGlobal("window", Object.assign(window, { maps: { downloadMaps, getInstalledMapNames: installedNames } }));
 
-const { downloadMap, downloadMaps: downloadMapsInStore } = await import("@renderer/store/maps.store");
+const { downloadMap, downloadMaps: downloadMapsInStore } = await import("@renderer/logic/maps");
 
 describe("map batch download", () => {
     beforeEach(() => {

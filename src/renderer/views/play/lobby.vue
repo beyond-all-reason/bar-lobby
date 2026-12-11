@@ -143,7 +143,7 @@ import Button from "@renderer/components/controls/Button.vue";
 import { lobby, lobbyStore } from "@renderer/store/lobby.store";
 import { contentsStore } from "@renderer/store/contents.store";
 import { router } from "@renderer/router";
-import { downloadMap } from "@renderer/store/maps.store";
+import { downloadMap } from "@renderer/logic/maps";
 import { editionLogic } from "@renderer/logic/edition";
 import StandardLobby from "@renderer/components/lobbies/standard.vue";
 import FFALobby from "@renderer/components/lobbies/ffa.vue";
@@ -155,6 +155,7 @@ import personIcon from "@iconify-icons/mdi/person-multiple";
 import gridIcon from "@iconify-icons/mdi/grid";
 import { Icon } from "@iconify/vue";
 import { enginesStore } from "@renderer/store/engine.store";
+import { selectGameVersion } from "@renderer/logic/game";
 import { gameStore } from "@renderer/store/game.store";
 import { battleStore } from "@renderer/store/battle.store";
 import { settingsStore } from "@renderer/store/settings.store";
@@ -244,7 +245,7 @@ watch(
 function onGameSelected(gameVersion: string) {
     if (battleStore.isOnline) return; //This should be disabled unless we can change versions later, but just in case we also disable it.
     // battle.store mirrors the selection into battleOptions.gameVersion.
-    gameStore.selectedGameVersion = gameStore.availableGameVersions.get(gameVersion);
+    selectGameVersion(gameVersion);
 }
 </script>
 

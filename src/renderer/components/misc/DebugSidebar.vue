@@ -111,6 +111,7 @@ import Button from "@renderer/components/controls/Button.vue";
 import Select from "@renderer/components/controls/Select.vue";
 import SyncDataDirsDialog from "@renderer/components/misc/SyncDataDirsDialog.vue";
 import TeamGameDialog from "@renderer/components/misc/TeamGameDialog.vue";
+import { selectGameVersion } from "@renderer/logic/game";
 import { gameStore } from "@renderer/store/game.store";
 import { selectEngineVersion } from "@renderer/logic/engine";
 import { enginesStore, installedEngineVersions } from "@renderer/store/engine.store";
@@ -160,7 +161,7 @@ const gameListOptions = computed(() => {
 });
 
 async function onGameSelected(gameVersion: GameVersion) {
-    gameStore.selectedGameVersion = gameVersion;
+    selectGameVersion(gameVersion);
 }
 
 async function onRouteSelect(newRoute: string) {

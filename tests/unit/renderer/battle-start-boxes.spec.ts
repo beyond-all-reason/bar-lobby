@@ -14,6 +14,8 @@ vi.mock("@renderer/store/db", () => ({
 
 vi.mock("@renderer/store/game.store", () => ({
     gameStore: { selectedGameVersion: undefined },
+}));
+vi.mock("@renderer/logic/game", () => ({
     startBattle: vi.fn(),
 }));
 
@@ -21,7 +23,7 @@ vi.mock("@renderer/store/engine.store", () => ({
     enginesStore: { selectedEngineVersion: undefined },
 }));
 
-vi.mock("@renderer/store/maps.store", () => ({
+vi.mock("@renderer/logic/maps", () => ({
     getRandomMap: vi.fn(),
 }));
 
