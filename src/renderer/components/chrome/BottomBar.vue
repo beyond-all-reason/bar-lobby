@@ -40,7 +40,7 @@ import SubMenu from "@renderer/components/chrome/SubMenu.vue";
 import { MAIN_MENU, MenuSection, MenuTab } from "@renderer/components/chrome/menu";
 import { campaignFlowLogic, campaignUnderWay } from "@renderer/logic/campaign-flow";
 import { settingsStore } from "@renderer/store/settings.store";
-import { battleStore } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
 import { useTypedI18n } from "@renderer/i18n";
 
 const { t } = useTypedI18n();
@@ -83,7 +83,7 @@ function choose(section: MenuSection) {
 function goTab(id: string) {
     const tab = currentSection.value?.tabs.find((tab) => tab.id === id);
     if (!tab) return;
-    if (tab.to === "game-mode-selector") battleStore.isSelectingGameMode = true;
+    if (tab.to === "game-mode-selector") battleLogic.setSelectingGameMode(true);
     else go(tab.to);
 }
 </script>

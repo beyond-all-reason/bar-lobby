@@ -14,6 +14,7 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
 import GameModeSelector from "@renderer/components/misc/GameModeSelector.vue";
+import { battleLogic } from "@renderer/logic/battle";
 import { battleStore } from "@renderer/store/battle.store";
 
 const emit = defineEmits<{
@@ -21,12 +22,12 @@ const emit = defineEmits<{
 }>();
 
 function closeOverlay() {
-    battleStore.isSelectingGameMode = false;
+    battleLogic.setSelectingGameMode(false);
 }
 
 function completeSelection() {
-    battleStore.isSelectingGameMode = false;
-    battleStore.isLobbyOpened = true;
+    battleLogic.setSelectingGameMode(false);
+    battleLogic.setLobbyOpened(true);
     emit("closed");
 }
 </script>

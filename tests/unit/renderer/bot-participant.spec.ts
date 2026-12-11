@@ -15,8 +15,8 @@ const stubs = vi.hoisted(() => ({
 }));
 
 vi.mock("@renderer/i18n", () => ({ useTypedI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("@renderer/store/battle.store", () => ({
-    battleActions: { duplicateBot: vi.fn(), removeBot: vi.fn(), updateBotFaction: stubs.updateBotFaction, updateBotOptions: stubs.updateBotOptions },
+vi.mock("@renderer/logic/battle", () => ({
+    battleLogic: { duplicateBot: vi.fn(), removeBot: vi.fn(), updateBotFaction: stubs.updateBotFaction, updateBotOptions: stubs.updateBotOptions },
 }));
 vi.mock("@renderer/store/engine.store", () => ({
     enginesStore: {

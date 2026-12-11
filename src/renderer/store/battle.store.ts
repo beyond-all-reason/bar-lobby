@@ -2,32 +2,43 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { EngineAI, EngineVersion } from "@main/content/engine/engine-version";
-import { GameAI, GameVersion } from "@main/content/game/game-version";
-import { MapData } from "@main/content/maps/map-data";
-import { Battle, BattleWithMetadata, Bot, isBot, isPlayer, isRaptor, isScavenger, isScavengerOrRaptor, Player, StartPosType, Team, GameModeID } from "@main/game/battle/battle-types";
-import { enginesStore } from "@renderer/store/engine.store";
-import { gameStore } from "@renderer/store/game.store";
-import { getRandomMap } from "@renderer/logic/maps";
-import { me, meActions } from "@renderer/store/me.store";
-import { deepToRaw } from "@renderer/utils/deep-toraw";
+import type { EngineAI } from "@main/content/engine/engine-version";
+import type { GameAI } from "@main/content/game/game-version";
+import type { MapData } from "@main/content/maps/map-data";
+import {
+    type Battle,
+    type BattleOptions,
+    type BattleWithMetadata,
+    type Bot,
+    GameModeID,
+    isBot,
+    isPlayer,
+    isRaptor,
+    isScavenger,
+    isScavengerOrRaptor,
+    type Player,
+    StartPosType,
+    type Team,
+} from "@main/game/battle/battle-types";
 import { eastVsWestStartBoxes, getCurrentStartBoxes as getCurrentStartBoxesFromOptions } from "@renderer/utils/battle-map-options";
-import { notificationsApi } from "@renderer/api/notifications";
-import { StartBox } from "tachyon-protocol/types";
-import { reactive, readonly, watch } from "vue";
-import { startBattle as startGame } from "@renderer/logic/game";
-import { t, type TranslationKey } from "@renderer/i18n";
+import { deepToRaw } from "@renderer/utils/deep-toraw";
 import { Faction } from "@shared/battle-types";
+import type { StartBox } from "tachyon-protocol/types";
+import { reactive, readonly, shallowReadonly, watch } from "vue";
 
 let participantId = 0;
+
+export function nextParticipantId(): string {
+    return String(participantId++);
+}
+
 interface BattleLobby {
     isJoined: boolean;
     isLobbyOpened: boolean;
     isSelectingGameMode: boolean;
 }
 
-// Store
-export const battleStore = reactive<Battle & BattleLobby>({
+const state = reactive<Battle & BattleLobby>({
     isJoined: false,
     isLobbyOpened: false,
     isSelectingGameMode: false,
@@ -49,24 +60,15 @@ export const battleStore = reactive<Battle & BattleLobby>({
     started: false,
 });
 
-const gameModeKeys: Record<GameModeID, TranslationKey> = {
-    [GameModeID.CLASSIC]: "lobby.components.battle.gameModeComponent.gameModeClassic",
-    [GameModeID.FFA]: "lobby.components.battle.gameModeComponent.gameModeFFA",
-    [GameModeID.RAPTORS]: "lobby.components.battle.gameModeComponent.gameModeRaptors",
-    [GameModeID.SCAVENGERS]: "lobby.components.battle.gameModeComponent.gameModeScavengers",
-    [GameModeID.SKIRMISH]: "lobby.components.battle.gameModeComponent.gameModeSkirmish",
-};
-
-// Call wherever the name is displayed rather than storing the result, so it follows locale changes.
-export function getTranslatedGameMode(gameMode: GameModeID): string {
-    return t(gameModeKeys[gameMode] ?? "lobby.components.battle.gameModeComponent.gameModeUnknown");
-}
+// Expose a shallow readonly view so top-level fields cannot be assigned outside battleActions while
+// keeping nested BattleOptions and Team entries compatible with existing component props.
+export const battleStore: Readonly<Battle & BattleLobby> = shallowReadonly(state);
 
 // Automatically computing metadata for the battle
 const _battleWithMetadataStore = reactive({} as BattleWithMetadata);
 export const battleWithMetadataStore = readonly(_battleWithMetadataStore);
 watch(
-    battleStore,
+    state,
     (battle) => {
         Object.assign(_battleWithMetadataStore, battle);
         _battleWithMetadataStore.participants = battle.teams.flatMap((team) => team.participants);
@@ -77,35 +79,141 @@ watch(
     { deep: true }
 );
 
-// Actions
+export function battleSnapshot(): BattleWithMetadata {
+    return deepToRaw(_battleWithMetadataStore);
+}
+
 function removeFromTeams(participant: Player | Bot) {
-    battleStore.teams = battleStore.teams.map((team) => {
+    state.teams = state.teams.map((team) => {
         return { participants: team.participants.filter((p) => p.id !== participant.id) };
     });
 }
 
 function removeFromSpectators(participant: Player) {
-    const index = battleStore.spectators.findIndex((p) => p.id === participant.id);
-    if (index !== -1) battleStore.spectators.splice(index, 1);
+    const index = state.spectators.findIndex((p) => p.id === participant.id);
+    if (index !== -1) state.spectators.splice(index, 1);
+}
+
+function getNumberOfTeams(): number {
+    let numberOfTeams = 2;
+
+    const map = state.battleOptions.map;
+
+    if (!map) throw new Error("failed to access battle options map");
+
+    if (state.battleOptions.mapOptions.startPosType === StartPosType.Boxes) {
+        const startBoxIndex = state.battleOptions.mapOptions.startBoxesIndex;
+
+        if (startBoxIndex != undefined && map.startboxesSet?.[startBoxIndex] != undefined) {
+            const startBoxes = map.startboxesSet[startBoxIndex];
+            numberOfTeams = startBoxes.startboxes.length;
+        } else if (state.battleOptions.mapOptions.customStartBoxes) {
+            numberOfTeams = state.battleOptions.mapOptions.customStartBoxes.length;
+        }
+    }
+
+    if (state.battleOptions.mapOptions.startPosType in [StartPosType.Fixed, StartPosType.Random]) {
+        if (!map.startPos || !map.startPos.team) throw new Error("failed to access team start position");
+
+        const teamPreset = map.startPos.team[state.battleOptions.mapOptions.fixedPositionsIndex ?? 0];
+        numberOfTeams = teamPreset.sides.length || 0;
+    }
+
+    return numberOfTeams;
+}
+
+export function getMaxPlayersPerTeam() {
+    let maxPlayersPerTeam: number | null = null;
+
+    const map = state.battleOptions.map;
+
+    if (!map) throw new Error("failed to access battle options map");
+
+    if (state.battleOptions.mapOptions.startPosType === StartPosType.Boxes) {
+        const startBoxIndex = state.battleOptions.mapOptions.startBoxesIndex;
+
+        if (startBoxIndex != undefined && map.startboxesSet?.[startBoxIndex] != undefined) {
+            const startBoxes = map.startboxesSet[startBoxIndex];
+            maxPlayersPerTeam = startBoxes.maxPlayersPerStartbox;
+        } else if (state.battleOptions.mapOptions.customStartBoxes) {
+            maxPlayersPerTeam = Math.round(map.playerCountMax / state.battleOptions.mapOptions.customStartBoxes.length);
+        } else {
+            maxPlayersPerTeam = 1;
+        }
+    }
+
+    if (state.battleOptions.mapOptions.startPosType in [StartPosType.Fixed, StartPosType.Random]) {
+        if (!map.startPos || !map.startPos.team) throw new Error("failed to access team start position");
+
+        const teamPreset = map.startPos.team[state.battleOptions.mapOptions.fixedPositionsIndex ?? 0];
+        maxPlayersPerTeam = teamPreset.playersPerTeam || 0;
+    }
+
+    return maxPlayersPerTeam || 0;
+}
+
+// Read-only: this runs inside render-time computeds, so it must never write back
+// to mapOptions. Latching the battle into custom boxes for a map with no presets
+// is the map watcher's job.
+export function getCurrentStartBoxes(): Array<StartBox> {
+    return getCurrentStartBoxesFromOptions(state.battleOptions.map, state.battleOptions.mapOptions);
+}
+
+function addCustomStartBox() {
+    const customBoxes = state.battleOptions.mapOptions.customStartBoxes;
+
+    if (customBoxes == undefined) return;
+
+    if (customBoxes.length == 0) {
+        // Add a default box with proper sizing at the top-left of the map
+        const defaultBox = {
+            top: 0.0,
+            bottom: 1,
+            left: 0.0,
+            right: 0.25,
+        };
+        state.battleOptions.mapOptions.customStartBoxes = [...customBoxes, defaultBox];
+    } else {
+        const lastBox = customBoxes.at(-1);
+        if (lastBox == undefined) return;
+        state.battleOptions.mapOptions.customStartBoxes = [...customBoxes, lastBox];
+    }
+}
+
+function removeCustomStartBox(boxId: number) {
+    const customBoxes = state.battleOptions.mapOptions.customStartBoxes;
+
+    if (customBoxes == undefined || customBoxes.length == 0) return;
+
+    if (customBoxes[boxId]) {
+        const mapOptions = state.battleOptions.mapOptions;
+        mapOptions.customStartBoxes = customBoxes.filter((_, index) => index !== boxId);
+        mapOptions.customStartBoxShapes = mapOptions.customStartBoxShapes?.filter((_, index) => index !== boxId);
+    }
+}
+
+function addTeam() {
+    state.teams.push({ participants: [] } as Team);
+    addCustomStartBox();
 }
 
 function removeTeam(teamId: number) {
-    if (!battleStore.teams[teamId]) {
-        console.error(`Trying to remove team with teamId=${teamId}`, "Teams:", battleStore.teams);
+    if (!state.teams[teamId]) {
+        console.error(`Trying to remove team with teamId=${teamId}`, "Teams:", state.teams);
         return;
     }
 
-    const players = battleStore.teams[teamId].participants.filter(isPlayer);
-    const bots = battleStore.teams[teamId].participants.filter((p) => isBot(p) && !isScavenger(p) && !isRaptor(p));
-    const scavengersOrRaptors = battleStore.teams[teamId].participants.filter(isScavengerOrRaptor);
+    const players = state.teams[teamId].participants.filter(isPlayer);
+    const bots = state.teams[teamId].participants.filter((p) => isBot(p) && !isScavenger(p) && !isRaptor(p));
+    const scavengersOrRaptors = state.teams[teamId].participants.filter(isScavengerOrRaptor);
 
-    battleStore.teams.splice(teamId, 1);
+    state.teams.splice(teamId, 1);
 
     const maxPlayersPerTeam = getMaxPlayersPerTeam();
 
     //  first handle scavs/raptors to ensure they are alone in the last team
     if (scavengersOrRaptors.length > 0) {
-        const lastTeam = battleStore.teams.at(-1);
+        const lastTeam = state.teams.at(-1);
         if (lastTeam && lastTeam.participants.length > 0) {
             players.push(...lastTeam.participants.filter(isPlayer));
             bots.push(...lastTeam.participants.filter(isBot));
@@ -114,7 +222,7 @@ function removeTeam(teamId: number) {
     }
 
     // then handle all players to not force spec when bots can be removed
-    for (const team of battleStore.teams.values()) {
+    for (const team of state.teams.values()) {
         if (team.participants.filter(isScavengerOrRaptor).length > 0) continue;
 
         if (team.participants.length < maxPlayersPerTeam) {
@@ -124,7 +232,7 @@ function removeTeam(teamId: number) {
     }
 
     // finally handle regular bots the same as players
-    for (const team of battleStore.teams.values()) {
+    for (const team of state.teams.values()) {
         if (team.participants.filter(isScavengerOrRaptor).length > 0) continue;
 
         if (team.participants.length < maxPlayersPerTeam) {
@@ -142,23 +250,18 @@ function removeTeam(teamId: number) {
     removeCustomStartBox(teamId);
 }
 
-function addTeam() {
-    battleStore.teams.push({ participants: [] } as Team);
-    addCustomStartBox();
-}
-
 function addBot(ai: EngineAI | GameAI, teamId: string) {
-    if (!battleStore.me) throw new Error("failed to access current player");
+    if (!state.me) throw new Error("failed to access current player");
 
     const bot: Bot = {
-        id: String(participantId++),
+        id: nextParticipantId(),
         name: ai.name,
         aiOptions: {},
         aiShortName: ai.shortName,
-        host: battleStore.me.id,
+        host: state.me.id,
     };
     if (!isScavengerOrRaptor(bot)) bot.faction = Faction.Armada;
-    battleStore.teams[teamId].participants.push(bot);
+    state.teams[teamId].participants.push(bot);
 }
 
 function removeBot(bot: Bot) {
@@ -168,23 +271,23 @@ function removeBot(bot: Bot) {
 function duplicateBot(bot: Bot, teamId: string) {
     const newBot = {
         ...bot,
-        id: String(participantId++),
+        id: nextParticipantId(),
     };
-    battleStore.teams[teamId].participants.push(newBot);
+    state.teams[teamId].participants.push(newBot);
 }
 
 function findBot(bot: Bot) {
-    return battleStore.teams.flatMap((team) => team.participants).find((participant): participant is Bot => isBot(participant) && participant.id === bot.id);
+    return state.teams.flatMap((team) => team.participants).find((participant): participant is Bot => isBot(participant) && participant.id === bot.id);
 }
 
-function updateBotOptions(bot: Bot, options: Record<string, unknown>) {
+function updateBotOptions(bot: Bot, options: Record<string, unknown>): boolean {
     const foundBot = findBot(bot);
     if (!foundBot) {
-        notificationsApi.alert({ text: t("lobby.components.battle.botParticipant.optionsNotApplied"), severity: "warning" });
-        return;
+        return false;
     }
 
     foundBot.aiOptions = options;
+    return true;
 }
 
 function updateBotFaction(bot: Bot, faction: Faction) {
@@ -195,95 +298,37 @@ function updateBotFaction(bot: Bot, faction: Faction) {
 function movePlayerToTeam(player: Player, teamId: string) {
     removeFromTeams(player);
     removeFromSpectators(player);
-    if (!battleStore.teams[teamId]) addTeam();
-    battleStore.teams[teamId].participants.push(player);
+    if (!state.teams[teamId]) addTeam();
+    state.teams[teamId].participants.push(player);
 }
 
 function movePlayerToSpectators(player: Player) {
     removeFromTeams(player);
     removeFromSpectators(player);
-    battleStore.spectators.push(player);
+    state.spectators.push(player);
 }
 
 function moveBotToTeam(bot: Bot, teamId: string) {
     removeFromTeams(bot);
-    if (!battleStore.teams[teamId]) addTeam();
-    battleStore.teams[teamId].participants.push(bot);
-}
-
-function getNumberOfTeams(): number {
-    let numberOfTeams = 2;
-
-    const map = battleStore.battleOptions.map;
-
-    if (!map) throw new Error("failed to access battle options map");
-
-    if (battleStore.battleOptions.mapOptions.startPosType === StartPosType.Boxes) {
-        const startBoxIndex = battleStore.battleOptions.mapOptions.startBoxesIndex;
-
-        if (startBoxIndex != undefined && map.startboxesSet?.[startBoxIndex] != undefined) {
-            const startBoxes = map.startboxesSet[startBoxIndex];
-            numberOfTeams = startBoxes.startboxes.length;
-        } else if (battleStore.battleOptions.mapOptions.customStartBoxes) {
-            numberOfTeams = battleStore.battleOptions.mapOptions.customStartBoxes.length;
-        }
-    }
-
-    if (battleStore.battleOptions.mapOptions.startPosType in [StartPosType.Fixed, StartPosType.Random]) {
-        if (!map.startPos || !map.startPos.team) throw new Error("failed to access team start position");
-
-        const teamPreset = map.startPos.team[battleStore.battleOptions.mapOptions.fixedPositionsIndex ?? 0];
-        numberOfTeams = teamPreset.sides.length || 0;
-    }
-
-    return numberOfTeams;
-}
-
-function getMaxPlayersPerTeam() {
-    let maxPlayersPerTeam: number | null = null;
-
-    const map = battleStore.battleOptions.map;
-
-    if (!map) throw new Error("failed to access battle options map");
-
-    if (battleStore.battleOptions.mapOptions.startPosType === StartPosType.Boxes) {
-        const startBoxIndex = battleStore.battleOptions.mapOptions.startBoxesIndex;
-
-        if (startBoxIndex != undefined && map.startboxesSet?.[startBoxIndex] != undefined) {
-            const startBoxes = map.startboxesSet[startBoxIndex];
-            maxPlayersPerTeam = startBoxes.maxPlayersPerStartbox;
-        } else if (battleStore.battleOptions.mapOptions.customStartBoxes) {
-            maxPlayersPerTeam = Math.round(map.playerCountMax / battleStore.battleOptions.mapOptions.customStartBoxes.length);
-        } else {
-            maxPlayersPerTeam = 1;
-        }
-    }
-
-    if (battleStore.battleOptions.mapOptions.startPosType in [StartPosType.Fixed, StartPosType.Random]) {
-        if (!map.startPos || !map.startPos.team) throw new Error("failed to access team start position");
-
-        const teamPreset = map.startPos.team[battleStore.battleOptions.mapOptions.fixedPositionsIndex ?? 0];
-        maxPlayersPerTeam = teamPreset.playersPerTeam || 0;
-    }
-
-    return maxPlayersPerTeam || 0;
+    if (!state.teams[teamId]) addTeam();
+    state.teams[teamId].participants.push(bot);
 }
 
 function updateTeams() {
-    if (!battleStore.battleOptions.map) return;
+    if (!state.battleOptions.map) return;
     const numberOfTeams = getNumberOfTeams();
 
     // Adjust number of teams
-    if (battleStore.teams.length < numberOfTeams) {
-        while (battleStore.teams.length < numberOfTeams) battleStore.teams.push({ participants: [] });
-    } else if (battleStore.teams.length > numberOfTeams) {
-        for (let i = battleStore.teams.length - 1; i + 1 > numberOfTeams; i--) removeTeam(i);
+    if (state.teams.length < numberOfTeams) {
+        while (state.teams.length < numberOfTeams) state.teams.push({ participants: [] });
+    } else if (state.teams.length > numberOfTeams) {
+        for (let i = state.teams.length - 1; i + 1 > numberOfTeams; i--) removeTeam(i);
     }
 
     // Adjust number of participants per team
     const maxPartipantsPerTeam = getMaxPlayersPerTeam();
     const extraParticipants: Array<Player | Bot> = [];
-    for (const team of battleStore.teams.values()) {
+    for (const team of state.teams.values()) {
         if (team.participants.filter(isScavengerOrRaptor).length > 0) continue;
 
         if (team.participants.length > maxPartipantsPerTeam) {
@@ -294,127 +339,37 @@ function updateTeams() {
     }
 }
 
-// Read-only: this runs inside render-time computeds, so it must never write back
-// to mapOptions. Latching the battle into custom boxes for a map with no presets
-// is the map watcher's job.
-function getCurrentStartBoxes(): Array<StartBox> {
-    return getCurrentStartBoxesFromOptions(battleStore.battleOptions.map, battleStore.battleOptions.mapOptions);
+function removeCoopAIs() {
+    for (const team of state.teams) team.participants.forEach((p) => isBot(p) && (isScavenger(p) || isRaptor(p)) && removeBot(p));
 }
 
-function addCustomStartBox() {
-    const customBoxes = battleStore.battleOptions.mapOptions.customStartBoxes;
+function addCoopAI(ai?: EngineAI | GameAI) {
+    removeCoopAIs();
 
-    if (customBoxes == undefined) return;
+    if (ai) addBot(ai, "1");
 
-    if (customBoxes.length == 0) {
-        // Add a default box with proper sizing at the top-left of the map
-        const defaultBox = {
-            top: 0.0,
-            bottom: 1,
-            left: 0.0,
-            right: 0.25,
-        };
-        battleStore.battleOptions.mapOptions.customStartBoxes = [...customBoxes, defaultBox];
-    } else {
-        const lastBox = customBoxes.at(-1);
-        if (lastBox == undefined) return;
-        battleStore.battleOptions.mapOptions.customStartBoxes = [...customBoxes, lastBox];
-    }
-}
+    for (const participant of state.teams[1].participants) {
+        if (isPlayer(participant)) {
+            if (state.teams[0].participants.length < getMaxPlayersPerTeam()) {
+                movePlayerToTeam(participant, "0");
+            } else {
+                movePlayerToSpectators(participant);
+            }
+        } else if (isBot(participant)) {
+            if (isRaptor(participant) || isScavenger(participant)) continue;
 
-function removeCustomStartBox(boxId: number) {
-    const customBoxes = battleStore.battleOptions.mapOptions.customStartBoxes;
-
-    if (customBoxes == undefined || customBoxes.length == 0) return;
-
-    if (customBoxes[boxId]) {
-        const mapOptions = battleStore.battleOptions.mapOptions;
-        mapOptions.customStartBoxes = customBoxes.filter((_, index) => index !== boxId);
-        mapOptions.customStartBoxShapes = mapOptions.customStartBoxShapes?.filter((_, index) => index !== boxId);
-    }
-}
-
-function defaultBattle(engine?: EngineVersion, game?: GameVersion, map?: MapData, isOnline?: boolean) {
-    const battle: Battle = {
-        title: t("lobby.components.battle.offlineBattleComponent.offlineBattle"),
-        isOnline: !!isOnline,
-        battleOptions: {
-            engineVersion: engine?.id || enginesStore.selectedEngineVersion?.id,
-            gameVersion: game?.gameVersion || gameStore.selectedGameVersion?.gameVersion,
-            gameMode: {
-                id: GameModeID.CLASSIC,
-                options: game?.luaOptionSections || {},
-            },
-            map,
-            mapOptions: {
-                startPosType: StartPosType.Boxes,
-                startBoxesIndex: 0,
-            },
-            restrictions: [],
-        },
-        teams: [{ participants: [] }, { participants: [] }],
-        spectators: [],
-        started: false,
-    };
-
-    const mePlayer: Player = {
-        id: String(participantId++),
-        user: me,
-        name: me.username,
-        contentSyncState: {
-            engine: 1,
-            game: 1,
-            map: map?.isInstalled ? 1 : 0,
-        },
-        inGame: false,
-    };
-
-    battle.me = mePlayer;
-
-    battle.teams[0].participants.push(mePlayer);
-
-    return battle;
-}
-
-function resetToDefaultBattle(engine?: EngineVersion, game?: GameVersion, map?: MapData, isOnline?: boolean) {
-    const battle = defaultBattle(engine, game, map, isOnline);
-    Object.assign(battleStore, battle);
-}
-
-async function startBattle() {
-    if (!battleStore.battleOptions.engineVersion || !battleStore.battleOptions.gameVersion) {
-        notificationsApi.alert({ text: t("lobby.components.misc.initialSetup.contentRequired"), severity: "error" });
-        return;
-    }
-    await startGame(deepToRaw(_battleWithMetadataStore));
-}
-
-// Automatically compute my battle status given the changes in the battle
-watch(
-    battleWithMetadataStore,
-    (battle) => {
-        if (battle.spectators.find((spectator) => spectator.user.userId === me.userId)) {
-            meActions.setBattleRoomState({ isSpectator: true, isReady: true });
-            meActions.clearBattleTeam();
-        } else {
-            meActions.setBattleRoomState({ isSpectator: false });
-            // iterate over the map id, team to find the user's team
-            battle.teams.forEach((team, teamId) => {
-                if (
-                    team.participants.find((participant) => {
-                        return participant && "user" in participant && participant.user.userId === me.userId;
-                    })
-                ) {
-                    meActions.setBattleRoomState({ teamId });
-                }
-            });
+            if (state.teams[0].participants.length < getMaxPlayersPerTeam()) {
+                moveBotToTeam(participant, "0");
+            } else {
+                removeBot(participant);
+            }
         }
-    },
-    { deep: true }
-);
+    }
+}
 
+// Keep team counts and start-box defaults aligned whenever map or mapOptions change.
 watch(
-    () => battleStore.battleOptions.mapOptions,
+    () => state.battleOptions.mapOptions,
     () => {
         updateTeams();
     },
@@ -422,10 +377,10 @@ watch(
 );
 
 watch(
-    () => battleStore.battleOptions.map,
+    () => state.battleOptions.map,
     () => {
-        const map = battleStore.battleOptions.map;
-        const mapOptions = battleStore.battleOptions.mapOptions;
+        const map = state.battleOptions.map;
+        const mapOptions = state.battleOptions.mapOptions;
 
         mapOptions.startPosType = StartPosType.Boxes;
 
@@ -436,160 +391,11 @@ watch(
             mapOptions.startBoxesIndex = 0;
         }
 
-        if (battleStore.me) battleStore.me.contentSyncState.map = map?.isInstalled ? 1 : 0;
+        if (state.me) state.me.contentSyncState.map = map?.isInstalled ? 1 : 0;
         updateTeams();
     },
     { deep: true }
 );
-
-watch(
-    () => enginesStore.selectedEngineVersion,
-    () => {
-        const engineVersion = enginesStore.selectedEngineVersion;
-        if (!engineVersion) return;
-
-        battleStore.battleOptions.engineVersion = engineVersion.id;
-    }
-);
-
-watch(
-    () => gameStore.selectedGameVersion,
-    (gameVersion) => {
-        if (!gameVersion) return;
-
-        battleStore.battleOptions.gameVersion = gameVersion.gameVersion;
-    }
-);
-
-function leaveBattle() {
-    battleStore.isJoined = false;
-    resetToDefaultBattle();
-}
-
-async function loadGameMode(gameMode: GameModeID) {
-    if (!battleStore.battleOptions.engineVersion) {
-        const engineVersion = enginesStore.selectedEngineVersion;
-        if (!engineVersion) {
-            notificationsApi.alert({ text: t("lobby.components.misc.initialSetup.contentRequired"), severity: "error" });
-            return;
-        }
-
-        battleStore.battleOptions.engineVersion = engineVersion.id;
-    }
-    if (!battleStore.battleOptions.gameVersion) {
-        if (!gameStore.selectedGameVersion) {
-            notificationsApi.alert({ text: t("lobby.components.misc.initialSetup.contentRequired"), severity: "error" });
-            return;
-        }
-
-        battleStore.battleOptions.gameVersion = gameStore.selectedGameVersion.gameVersion;
-    }
-    if (!battleStore.battleOptions.map) {
-        const randomMap = await getRandomMap();
-        battleStore.battleOptions.map = randomMap;
-    }
-
-    switch (gameMode) {
-        case GameModeID.CLASSIC:
-            removeCoopAIs();
-            battleStore.title = getTranslatedGameMode(GameModeID.CLASSIC);
-            battleStore.battleOptions = {
-                ...battleStore.battleOptions,
-                gameMode: {
-                    id: GameModeID.CLASSIC,
-                    options: {},
-                },
-                mapOptions: {
-                    startPosType: StartPosType.Boxes,
-                    startBoxesIndex: 0,
-                },
-                restrictions: [],
-            };
-            break;
-        case GameModeID.RAPTORS:
-            addCoopAI("RaptorsAI");
-            battleStore.title = getTranslatedGameMode(GameModeID.RAPTORS);
-            battleStore.battleOptions = {
-                ...battleStore.battleOptions,
-                gameMode: {
-                    id: GameModeID.RAPTORS,
-                    options: {},
-                },
-                mapOptions: {
-                    startPosType: StartPosType.Boxes,
-                    startBoxesIndex: 0,
-                },
-                restrictions: [],
-            };
-            break;
-        case GameModeID.SCAVENGERS:
-            addCoopAI("ScavengersAI");
-            battleStore.title = getTranslatedGameMode(GameModeID.SCAVENGERS);
-            battleStore.battleOptions = {
-                ...battleStore.battleOptions,
-                gameMode: {
-                    id: GameModeID.SCAVENGERS,
-                    options: {},
-                },
-                mapOptions: {
-                    startPosType: StartPosType.Boxes,
-                    startBoxesIndex: 0,
-                },
-                restrictions: [],
-            };
-            break;
-        case GameModeID.FFA:
-            removeCoopAIs();
-            battleStore.title = getTranslatedGameMode(GameModeID.FFA);
-            battleStore.battleOptions = {
-                ...battleStore.battleOptions,
-                gameMode: {
-                    id: GameModeID.FFA,
-                    options: {},
-                },
-                mapOptions: {
-                    startPosType: StartPosType.Boxes,
-                    startBoxesIndex: 0,
-                },
-                restrictions: [],
-            };
-            break;
-        default:
-            console.error("Unknown game mode", gameMode);
-    }
-}
-
-function removeCoopAIs() {
-    for (const team of battleStore.teams) team.participants.forEach((p) => isBot(p) && (isScavenger(p) || isRaptor(p)) && removeBot(p));
-}
-
-function addCoopAI(coopAI: "RaptorsAI" | "ScavengersAI") {
-    if (!gameStore.selectedGameVersion) return;
-
-    removeCoopAIs();
-
-    const ai = gameStore.selectedGameVersion.ais.find((ai) => ai.shortName === coopAI);
-
-    if (ai) addBot(ai, "1");
-
-    for (const participant of battleStore.teams[1].participants) {
-        if (isPlayer(participant)) {
-            if (battleStore.teams[0].participants.length < getMaxPlayersPerTeam()) {
-                movePlayerToTeam(participant, "0");
-            } else {
-                movePlayerToSpectators(participant);
-            }
-        } else if (isBot(participant)) {
-            if (isRaptor(participant) || isScavenger(participant)) continue;
-
-            if (battleStore.teams[0].participants.length < getMaxPlayersPerTeam()) {
-                moveBotToTeam(participant, "0");
-            } else {
-                removeBot(participant);
-            }
-        }
-    }
-}
 
 export const battleActions = {
     movePlayerToTeam,
@@ -602,16 +408,49 @@ export const battleActions = {
     duplicateBot,
     updateBotOptions,
     updateBotFaction,
-    startBattle,
     updateTeams,
-    resetToDefaultBattle,
-    leaveLobby: leaveBattle,
-    loadGameMode,
-    getMaxPlayersPerTeam,
-    getCurrentStartBoxes,
+    removeCoopAIs,
+    addCoopAI,
+    replaceBattle(battle: Battle) {
+        Object.assign(state, battle);
+    },
+    setJoined(isJoined: boolean) {
+        state.isJoined = isJoined;
+    },
+    setLobbyOpened(isLobbyOpened: boolean) {
+        state.isLobbyOpened = isLobbyOpened;
+    },
+    setSelectingGameMode(isSelectingGameMode: boolean) {
+        state.isSelectingGameMode = isSelectingGameMode;
+    },
+    setEngineVersion(engineVersion: string) {
+        state.battleOptions.engineVersion = engineVersion;
+    },
+    setGameVersion(gameVersion: string) {
+        state.battleOptions.gameVersion = gameVersion;
+    },
+    setMap(map?: MapData) {
+        state.battleOptions.map = map;
+    },
+    setMapOptions(mapOptions: BattleOptions["mapOptions"]) {
+        state.battleOptions.mapOptions = mapOptions;
+    },
+    setGameModeOptions(options: Record<string, unknown>) {
+        state.battleOptions.gameMode.options = options;
+    },
+    applyGameMode(title: string, gameModeId: GameModeID) {
+        state.title = title;
+        state.battleOptions = {
+            ...state.battleOptions,
+            gameMode: {
+                id: gameModeId,
+                options: {},
+            },
+            mapOptions: {
+                startPosType: StartPosType.Boxes,
+                startBoxesIndex: 0,
+            },
+            restrictions: [],
+        };
+    },
 };
-
-// Needs game files to exists.
-export function initBattleStore() {
-    resetToDefaultBattle();
-}

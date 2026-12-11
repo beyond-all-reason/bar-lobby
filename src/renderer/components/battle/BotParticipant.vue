@@ -59,7 +59,7 @@ import TeamParticipant from "@renderer/components/battle/TeamParticipant.vue";
 import { Bot, isRaptor, isScavenger, isScavengerOrRaptor } from "@main/game/battle/battle-types";
 import ContextMenu from "@renderer/components/common/ContextMenu.vue";
 import Select from "@renderer/components/controls/Select.vue";
-import { battleActions } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
 import GameIconsVelociraptor from "@renderer/components/icons/GameIconsVelociraptor.vue";
 import { useBotOptions } from "@renderer/composables/useBotOptions";
 import { Faction } from "@shared/battle-types";
@@ -103,12 +103,12 @@ function onRightClick(event: MouseEvent) {
 }
 
 function kickBot() {
-    battleActions.removeBot(props.bot);
+    battleLogic.removeBot(props.bot);
 }
 
 // Duplicates this bot and its settings and gives it a new player id.
 function duplicateBot() {
-    battleActions.duplicateBot(props.bot, props.teamId);
+    battleLogic.duplicateBot(props.bot, props.teamId);
 }
 
 function configureBot() {
@@ -116,11 +116,11 @@ function configureBot() {
 }
 
 function setBotOptions(options: Record<string, unknown>) {
-    battleActions.updateBotOptions(props.bot, options);
+    battleLogic.updateBotOptions(props.bot, options);
 }
 
 function setFaction(faction: Faction) {
-    battleActions.updateBotFaction(props.bot, faction);
+    battleLogic.updateBotFaction(props.bot, faction);
 }
 
 function setProfile(profile: string) {
@@ -128,7 +128,7 @@ function setProfile(profile: string) {
     const { key } = profileOption.value;
     const options = { ...props.bot.aiOptions, [key]: profile };
     if (profile === profileOption.value.default) delete options[key];
-    battleActions.updateBotOptions(props.bot, options);
+    battleLogic.updateBotOptions(props.bot, options);
 }
 </script>
 
