@@ -7,7 +7,6 @@ import { SdpFile, SdpFileMeta } from "@main/content/game/sdp";
 import { BufferStream } from "@main/utils/buffer-stream";
 import { fileExists } from "@main/utils/file";
 import * as fs from "fs";
-import { glob } from "glob";
 import { Minimatch } from "minimatch";
 import * as path from "path";
 import util from "util";
@@ -36,6 +35,15 @@ export async function parseSdpFile(sdpFilePath: string, filePattern?: string | s
     return fileData;
 }
 
+/** Makes a pattern relative to the game root with `/` separators, so `.sdd` and `.sdp` games match the same files. */
+function normalizeGamePattern(pattern: string): string {
+    const normalized = path.posix.normalize(pattern.replaceAll("\\", "/")).replace(/^\/+/, "");
+    if (normalized === ".." || normalized.startsWith("../")) {
+        throw new Error(`Game file pattern escapes the game root: ${pattern}`);
+    }
+    return normalized;
+}
+
 /**
  * @param filePattern glob pattern (or list of patterns) for which files to retrieve
  * @example getGameFiles("Beyond All Reason test-16289-b154c3d", "units/CorAircraft/T2/*.lua")
@@ -43,6 +51,7 @@ export async function parseSdpFile(sdpFilePath: string, filePattern?: string | s
 export async function getGameFiles(packageMd5: string, filePattern: string | string[], parseData?: false): Promise<SdpFileMeta[]>;
 export async function getGameFiles(packageMd5: string, filePattern: string | string[], parseData?: true): Promise<SdpFile[]>;
 export async function getGameFiles(packageMd5: string, filePattern: string | string[], parseData = false): Promise<SdpFileMeta[] | SdpFile[]> {
+    const patterns = (Array.isArray(filePattern) ? filePattern : [filePattern]).map(normalizeGamePattern);
     // Custom game versions are stored in the games directory
     if (packageMd5.endsWith(".sdd")) {
         const gameDirName = packageMd5;
@@ -56,11 +65,8 @@ export async function getGameFiles(packageMd5: string, filePattern: string | str
             }
             throw new Error(`Custom game directory not found for: ${gameDirName}`);
         })();
-        const patterns = Array.isArray(filePattern) ? filePattern : [filePattern];
-        const files = await glob(
-            patterns.map((pattern) => path.join(customGameDir, pattern)),
-            { windowsPathsNoEscape: true }
-        );
+        const matches = await Array.fromAsync(fs.promises.glob(patterns, { cwd: customGameDir }));
+        const files = matches.map((entry) => path.join(customGameDir, entry));
         for (const file of files) {
             const sdpData = {
                 archivePath: file,
@@ -80,7 +86,7 @@ export async function getGameFiles(packageMd5: string, filePattern: string | str
     }
     // Normal game versions are stored in the packages directory
     const filePath = path.join(getPackagePath(), `${packageMd5}.sdp`);
-    const sdpEntries = await parseSdpFile(filePath, filePattern);
+    const sdpEntries = await parseSdpFile(filePath, patterns);
     if (!parseData) {
         return sdpEntries;
     }

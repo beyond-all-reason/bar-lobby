@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { net } from "electron";
 import { IpcResult } from "@main/typed-ipc";
 import { logger } from "@main/utils/logger";
 import { configService } from "@main/services/config.service";
@@ -88,7 +89,7 @@ function failed(reason: string, error: unknown) {
 }
 
 async function fetchJson(url: string) {
-    const response = await fetch(url, { headers: { accept: "application/json" } });
+    const response = await net.fetch(url, { headers: { accept: "application/json" } });
     if (!response.ok) {
         throw new Error(`${response.status} ${response.statusText}`);
     }
