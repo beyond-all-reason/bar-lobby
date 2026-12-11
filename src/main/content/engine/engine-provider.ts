@@ -177,7 +177,9 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
         if (!response.body) {
             throw new Error("Empty response body");
         }
-        const contentLength = Number(response.headers.get("content-length"));
+        // With a content encoding, Content-Length counts the encoded bytes, while the stream yields decoded ones.
+        const encoding = response.headers.get("content-encoding");
+        const contentLength = encoding && encoding.toLowerCase() !== "identity" ? NaN : Number(response.headers.get("content-length"));
         downloadInfo.totalBytes = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : fallbackSize || -1;
         downloadInfo.currentBytes = 0;
         let lastProgressAt = 0;

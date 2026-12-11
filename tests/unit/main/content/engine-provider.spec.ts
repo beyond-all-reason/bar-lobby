@@ -258,6 +258,38 @@ describe("EngineProvider downloadEngine", () => {
         }
     });
 
+    it("ignores Content-Length for an encoded response and uses the release's size instead", async () => {
+        getEngineReleaseInfo.mockResolvedValue({
+            filename: "engine.7z",
+            size: 3,
+            mirrors: ["https://example.invalid/engine.7z"],
+        });
+        extract7z.mockImplementationOnce(async (_archivePath, destinationPath) => {
+            await fs.mkdir(path.join(destinationPath, "AI", "Skirmish"), { recursive: true });
+        });
+        vi.stubGlobal(
+            "fetch",
+            vi.fn<typeof fetch>().mockResolvedValue(
+                new Response(new Uint8Array([1, 2, 3]), {
+                    status: 200,
+                    headers: { "content-encoding": "gzip", "content-length": "2" },
+                })
+            )
+        );
+
+        try {
+            const provider = new EngineProvider();
+            const totals: number[] = [];
+            provider.onDownloadProgress.add((info) => totals.push(info.totalBytes));
+
+            await provider.downloadEngine("2026.09.03");
+
+            expect(new Set(totals)).toEqual(new Set([3]));
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it("removes the archive and the partial engine directory when extraction fails", async () => {
         getEngineReleaseInfo.mockResolvedValue({
             filename: "engine.7z",
