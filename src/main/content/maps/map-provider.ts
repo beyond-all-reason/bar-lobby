@@ -9,7 +9,8 @@ import { MapData } from "@main/content/maps/map-data";
 import { logger } from "@main/utils/logger";
 import { Signal } from "$/jaz-ts-utils/signal";
 import { PrDownloaderAPI } from "@main/content/pr-downloader";
-import { getMapsPaths, getRemovableMapsPaths } from "@main/config/app";
+import { STATE_PATH, getMapsPaths, getRemovableMapsPaths } from "@main/config/app";
+import { MapNameCache, statMapFile } from "@main/content/maps/map-name-cache";
 import chokidar, { FSWatcher } from "chokidar";
 import { UltraSimpleMapParser } from "$/map-parser/ultrasimple-map-parser";
 import { removeFromArray } from "$/jaz-ts-utils/object";
@@ -28,6 +29,7 @@ export class MapProvider extends PrDownloaderAPI<string, MapData> {
 
     private watcher?: FSWatcher;
     private mapsWork: Promise<void> = Promise.resolve();
+    private readonly mapNameCache = new MapNameCache(STATE_PATH ? path.join(STATE_PATH, "cache", "map-names.json") : undefined);
 
     public override async init() {
         await this.syncMaps();
@@ -101,18 +103,29 @@ export class MapProvider extends PrDownloaderAPI<string, MapData> {
             this.onMapDeleted.dispatch(springName);
         }
 
-        for (const [fileName, filePath] of onDisk) {
-            if (this.fileNameMapNameLookup[fileName] !== undefined) {
-                continue;
-            }
+        await this.mapNameCache.load();
+        const toIdentify = [...onDisk.entries()].filter(([fileName]) => this.fileNameMapNameLookup[fileName] === undefined);
+        const fileStats = await Promise.all(toIdentify.map(([, filePath]) => statMapFile(filePath)));
+
+        for (let i = 0; i < toIdentify.length; i++) {
+            const [fileName, filePath] = toIdentify[i];
+            const stats = fileStats[i];
+            const cachedName = stats ? this.mapNameCache.get(filePath, stats.size, stats.mtimeMs) : undefined;
 
             let springName: string;
-            try {
-                springName = await this.getMapNameFromFile(filePath);
-            } catch (err) {
-                // May be a download still being written - leave it for a later pass.
-                log.warn(`Could not identify ${filePath} yet: ${err}`);
-                continue;
+            if (cachedName !== undefined) {
+                springName = cachedName;
+            } else {
+                try {
+                    springName = await this.getMapNameFromFile(filePath);
+                } catch (err) {
+                    // May be a download still being written - leave it for a later pass.
+                    log.warn(`Could not identify ${filePath} yet: ${err}`);
+                    continue;
+                }
+                if (stats) {
+                    this.mapNameCache.set(filePath, stats.size, stats.mtimeMs, springName);
+                }
             }
 
             this.mapNameFileNameLookup[springName] = fileName;
@@ -124,6 +137,11 @@ export class MapProvider extends PrDownloaderAPI<string, MapData> {
             if (defaultEngine?.installed) {
                 calcChecksum(defaultEngine.id, springName);
             }
+        }
+
+        if (toIdentify.length > 0 || onDisk.size === 0) {
+            this.mapNameCache.prune(new Set(onDisk.values()));
+            await this.mapNameCache.flush();
         }
 
         log.info(`${Object.keys(this.mapNameFileNameLookup).length} maps installed`);
