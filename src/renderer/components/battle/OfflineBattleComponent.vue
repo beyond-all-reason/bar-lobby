@@ -134,7 +134,8 @@ import GameModeComponent from "@renderer/components/battle/GameModeComponent.vue
 import { GameStatus, gameStore } from "@renderer/store/game.store";
 import DownloadContentButton from "@renderer/components/controls/DownloadContentButton.vue";
 import { editionLogic } from "@renderer/logic/edition";
-import { enginesStore, installedEngineVersions, selectEngineVersion } from "@renderer/store/engine.store";
+import { selectEngineVersion } from "@renderer/logic/engine";
+import { enginesStore, installedEngineVersions } from "@renderer/store/engine.store";
 import TerrainIcon from "@renderer/components/maps/filters/TerrainIcon.vue";
 import personIcon from "@iconify-icons/mdi/person-multiple";
 import gridIcon from "@iconify-icons/mdi/grid";
