@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { net } from "electron";
 import { extract, FeedData, FeedEntry } from "@extractus/feed-extractor";
 import { FetchDevlogRssFeed, FetchNewsRssFeed } from "@main/services/type";
 import { logger } from "@main/utils/logger";
@@ -21,7 +22,7 @@ const log = logger("news.service.ts");
 
 export async function fetchImageToBase64(url: string) {
     try {
-        const response = await fetch(url);
+        const response = await net.fetch(url);
         if (!response.ok) {
             throw new Error(`Failed to fetch image: ${response.statusText}`);
         }

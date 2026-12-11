@@ -2,8 +2,11 @@
 //
 // SPDX-License-Identifier: MIT
 
-import axios from "axios";
+import { net } from "electron";
 import * as fs from "fs";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { removeFromArray } from "$/jaz-ts-utils/object";
 import * as path from "path";
 import { EngineAI, EngineVersion } from "@main/content/engine/engine-version";
@@ -12,7 +15,7 @@ import { parseLuaTable } from "@main/utils/parse-lua-table";
 import { parseLuaOptions } from "@main/utils/parse-lua-options";
 import { logger } from "@main/utils/logger";
 import { extract7z } from "@main/utils/extract-7z";
-import { getEngineReleaseInfo } from "@main/config/content-sources";
+import { getEngineReleaseInfo, type EngineReleaseInfo } from "@main/config/content-sources";
 import { AbstractContentAPI } from "@main/content/abstract-content";
 import { getEnginePath } from "@main/config/app";
 import { getDefaultEngineVersion } from "@main/config/install-defaults";
@@ -22,6 +25,8 @@ import { holdEngineDir } from "@main/content/engine/engine-dir-lock";
 import { getConfigVars, relistConfigVars } from "@main/game/engine-config/config-vars";
 
 const log = logger("engine-provider.ts");
+
+const PROGRESS_INTERVAL_MS = 250;
 
 export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
     protected get engineDirs() {
@@ -96,43 +101,40 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
 
     public async downloadEngine(version?: string) {
         const engineVersion = version || getDefaultEngineVersion();
+        const downloadInfo: DownloadInfo = {
+            type: "engine",
+            id: engineVersion,
+            name: engineVersion,
+            currentBytes: 0,
+            totalBytes: 1,
+            progress: 0,
+        };
         try {
             if (this.isVersionInstalled(engineVersion)) {
                 return;
             }
             const engineInfo = await getEngineReleaseInfo(engineVersion);
-            const downloadInfo: DownloadInfo = {
-                type: "engine",
-                id: engineVersion,
-                name: engineVersion,
-                currentBytes: 0,
-                totalBytes: 1,
-                progress: 0,
-            };
             this.currentDownloads.push(downloadInfo);
             this.downloadStarted(downloadInfo);
             log.info(`Downloading engine: ${engineVersion}`);
-            const downloadResponse = await axios({
-                url: engineInfo.mirrors[0],
-                method: "get",
-                responseType: "arraybuffer",
-                headers: { "Content-Type": "application/7z" },
-                onDownloadProgress: (progress) => {
-                    downloadInfo.currentBytes = progress.loaded;
-                    downloadInfo.totalBytes = progress.total || -1;
-                    this.downloadProgress(downloadInfo);
-                },
-            });
-            const engine7z = downloadResponse.data as ArrayBuffer;
             const downloadedFilePath = path.join(this.engineDirs, engineInfo.filename);
             const engineDestinationPath = path.join(this.engineDirs, engineVersion);
-            log.info(`Extracting <${engineInfo.filename}> to ${engineDestinationPath}`);
             await fs.promises.mkdir(this.engineDirs, { recursive: true });
-            await fs.promises.writeFile(downloadedFilePath, Buffer.from(engine7z), { encoding: "binary" });
-            downloadInfo.phase = "extracting";
-            this.downloadProgress(downloadInfo);
-            await extract7z(downloadedFilePath, engineDestinationPath);
-            await fs.promises.unlink(downloadedFilePath);
+            try {
+                await this.downloadFromMirrors(engineInfo, downloadedFilePath, downloadInfo);
+                log.info(`Extracting <${engineInfo.filename}> to ${engineDestinationPath}`);
+                downloadInfo.phase = "extracting";
+                this.downloadProgress(downloadInfo);
+                try {
+                    await extract7z(downloadedFilePath, engineDestinationPath);
+                } catch (err) {
+                    // A partial engine directory would be listed as an installed version on the next start.
+                    await fs.promises.rm(engineDestinationPath, { recursive: true, force: true }).catch(() => undefined);
+                    throw err;
+                }
+            } finally {
+                await fs.promises.rm(downloadedFilePath, { force: true }).catch(() => undefined);
+            }
             removeFromArray(this.currentDownloads, downloadInfo);
             log.info(`Extracted engine <${engineInfo.filename}>`);
             await this.downloadComplete(downloadInfo);
@@ -140,8 +142,62 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
             return engineVersion;
         } catch (err) {
             log.error(err);
+            if (this.currentDownloads.includes(downloadInfo)) {
+                removeFromArray(this.currentDownloads, downloadInfo);
+                this.downloadFailed(downloadInfo);
+            }
             throw new Error(`Failed to download engine version ${engineVersion}: ${err instanceof Error ? err.message : String(err)}`);
         }
+    }
+
+    protected async downloadFromMirrors(engineInfo: EngineReleaseInfo, filePath: string, downloadInfo: DownloadInfo) {
+        if (engineInfo.mirrors.length === 0) {
+            throw new Error("No download mirrors listed");
+        }
+        const failures: string[] = [];
+        for (const mirror of engineInfo.mirrors) {
+            try {
+                await this.downloadArchive(mirror, filePath, downloadInfo, engineInfo.size);
+                return;
+            } catch (err) {
+                const reason = err instanceof Error ? err.message : String(err);
+                log.warn(`Engine download from ${mirror} failed: ${reason}`);
+                failures.push(`${mirror}: ${reason}`);
+            }
+        }
+        throw new Error(failures.join("; "));
+    }
+
+    protected async downloadArchive(url: string, filePath: string, downloadInfo: DownloadInfo, fallbackSize: number) {
+        const response = await net.fetch(url);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status} ${response.statusText}`);
+        }
+        if (!response.body) {
+            throw new Error("Empty response body");
+        }
+        // With a content encoding, Content-Length counts the encoded bytes, while the stream yields decoded ones.
+        const encoding = response.headers.get("content-encoding");
+        const contentLength = encoding && encoding.toLowerCase() !== "identity" ? NaN : Number(response.headers.get("content-length"));
+        downloadInfo.totalBytes = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : fallbackSize || -1;
+        downloadInfo.currentBytes = 0;
+        let lastProgressAt = 0;
+        const progressTransform = new Transform({
+            transform: (chunk: Buffer, _encoding, callback) => {
+                downloadInfo.currentBytes += chunk.byteLength;
+                const now = Date.now();
+                if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
+                    lastProgressAt = now;
+                    this.downloadProgress(downloadInfo);
+                }
+                callback(null, chunk);
+            },
+            flush: (callback) => {
+                this.downloadProgress(downloadInfo);
+                callback();
+            },
+        });
+        await pipeline(Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>), progressTransform, fs.createWriteStream(filePath));
     }
 
     public async uninstallVersion(version: EngineVersion | string) {
