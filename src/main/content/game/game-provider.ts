@@ -226,18 +226,6 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
         return { luaOptionSections, ais };
     }
 
-    protected async getGameOptions(packageMd5: string): Promise<LuaOptionSection[]> {
-        const gameFiles = await getGameFiles(packageMd5, "modoptions.lua", true);
-        const modoptions = gameFiles[0].data;
-        return parseLuaOptions(modoptions);
-    }
-
-    protected async getAis(packageMd5: string): Promise<GameAI[]> {
-        const gameFiles = await getGameFiles(packageMd5, "luaai.lua", true);
-        const luaai = gameFiles[0].data;
-        return this.parseAis(luaai);
-    }
-
     public async uninstallVersionById(gameVersion: string | undefined) {
         if (!gameVersion) {
             throw new Error("Game Version is not specified");
