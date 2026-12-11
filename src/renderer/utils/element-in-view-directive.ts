@@ -15,27 +15,24 @@ const observees: Map<HTMLElement, ObserveeConfig> = new Map();
 
 const intersectionObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
-        for (const [element, config] of observees) {
-            if (!config.out && entry.isIntersecting) {
-                config.callback(element);
+        const config = observees.get(entry.target as HTMLElement);
+        if (!config) {
+            continue;
+        }
 
-                if (config.once) {
-                    unmounted(config.element);
-                }
-            } else if (config.out && !entry.isIntersecting) {
-                config.callback(element);
+        if ((!config.out && entry.isIntersecting) || (config.out && !entry.isIntersecting)) {
+            config.callback(config.element);
 
-                if (config.once) {
-                    unmounted(config.element);
-                }
+            if (config.once) {
+                unmounted(config.element);
             }
         }
     }
 });
 
 function mounted(el: HTMLElement, binding: DirectiveBinding) {
-    intersectionObserver.observe(el);
     setObservee(el, binding);
+    intersectionObserver.observe(el);
 }
 
 function unmounted(el: HTMLElement) {
