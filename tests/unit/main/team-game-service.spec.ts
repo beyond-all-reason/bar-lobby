@@ -4,15 +4,15 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { settings, gameRunning, updateTeamGame, rescanLocalGames } = vi.hoisted(() => ({
-    settings: { devMode: true },
-    gameRunning: { current: false },
+const { settings, gameBusy, updateTeamGame, rescanLocalGames } = vi.hoisted(() => ({
+    settings: { devMode: true, teamGameRepository: " https://github.com/example/game.git ", teamGameBranch: "team-release" },
+    gameBusy: { current: false },
     updateTeamGame: vi.fn(),
     rescanLocalGames: vi.fn(),
 }));
 
 vi.mock("@main/services/settings.service", () => ({ settingsService: { getSettings: () => settings } }));
-vi.mock("@main/game/game", () => ({ gameAPI: { isGameRunning: () => gameRunning.current } }));
+vi.mock("@main/game/game", () => ({ gameAPI: { isBusy: () => gameBusy.current } }));
 vi.mock("@main/content/content-api", () => ({ contentAPI: { rescanLocalGames } }));
 vi.mock("@main/typed-ipc", () => ({ ipcMain: { handle: vi.fn() } }));
 vi.mock("@main/team-game/team-game", () => ({
@@ -36,29 +36,25 @@ const result = { status: { present: true } };
 
 beforeEach(() => {
     settings.devMode = true;
-    gameRunning.current = false;
+    gameBusy.current = false;
     updateTeamGame.mockReset().mockResolvedValue(result);
     rescanLocalGames.mockReset();
 });
 
 describe("teamGameService.update", () => {
-    it("updates, then rescans the local games", async () => {
-        expect(await teamGameService.update(webContents, " https://github.com/example/game.git ", "team-release")).toBe(result);
+    it("updates from the saved repository and branch, then rescans the local games", async () => {
+        expect(await teamGameService.update(webContents)).toBe(result);
         expect(updateTeamGame).toHaveBeenCalledWith("https://github.com/example/game.git", "team-release", expect.any(Function));
         expect(rescanLocalGames).toHaveBeenCalledOnce();
     });
 
-    it("refuses outside dev mode, while a game runs, and while another update runs", async () => {
+    it("refuses outside dev mode, and while a game runs, starts or closes", async () => {
         settings.devMode = false;
-        await expect(teamGameService.update(webContents, "u", "b")).rejects.toMatchObject({ reason: "dev_mode_only" });
+        await expect(teamGameService.update(webContents)).rejects.toMatchObject({ reason: "dev_mode_only" });
 
         settings.devMode = true;
-        gameRunning.current = true;
-        await expect(teamGameService.update(webContents, "u", "b")).rejects.toMatchObject({ reason: "game_running" });
-
-        gameRunning.current = false;
-        updateTeamGame.mockReturnValueOnce(new Promise(() => {}));
-        void teamGameService.update(webContents, "u", "b");
-        await expect(teamGameService.update(webContents, "u", "b")).rejects.toMatchObject({ reason: "busy" });
+        gameBusy.current = true;
+        await expect(teamGameService.update(webContents)).rejects.toMatchObject({ reason: "game_running" });
+        expect(updateTeamGame).not.toHaveBeenCalled();
     });
 });

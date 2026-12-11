@@ -175,7 +175,7 @@ export type IPCCommands = {
     "tachyon:request": (...args: unknown[]) => Promise<TachyonResponse>;
     "tachyon:requestStructured": (...args: unknown[]) => Promise<TachyonResponse>;
     "teamGame:getStatus": () => IpcResult<TeamGameStatus>;
-    "teamGame:update": (repository: string, branch: string) => IpcResult<TeamGameUpdate>;
+    "teamGame:update": () => IpcResult<TeamGameUpdate>;
 };
 
 type Awaitable<T> = T | Promise<T>;

@@ -27,6 +27,11 @@ export class TeamGameError extends Error {
 
 const gameDir = () => path.join(getGamePaths()[0], TEAM_GAME_FOLDER);
 
+let updating = false;
+
+// The game's files are half replaced while this is true, so it must not be launched.
+export const isTeamGameUpdating = () => updating;
+
 // https only, and no sign-in inside the URL, which would be saved in the settings.
 export function validateRepository(url: string) {
     if (!/^https:\/\/[^/\s@]+\/\S+$/.test(url)) throw new TeamGameError("invalid_repository", `Not an https repository URL: ${url}`);
@@ -48,17 +53,30 @@ export async function readStatus(): Promise<TeamGameStatus> {
     return { present: true, commit: { hash, subject } };
 }
 
+// A missing or broken engine.json leaves the engine to the caller.
 export async function readEngine(): Promise<string | undefined> {
-    const text = await fs.promises.readFile(path.join(gameDir(), "engine.json"), "utf-8").catch(() => undefined);
-    const ref: unknown = text === undefined ? undefined : JSON.parse(text);
+    const ref: unknown = await fs.promises
+        .readFile(path.join(gameDir(), "engine.json"), "utf-8")
+        .then(JSON.parse)
+        .catch(() => undefined);
 
     return Value.Check(EngineRef, ref) ? ref.version : undefined;
 }
 
 // A shallow clone the first time, then fetch and a hard reset: local edits in the folder are dropped.
 export async function updateTeamGame(url: string, branch: string, onProgress: (progress: TeamGameProgress) => void): Promise<TeamGameUpdate> {
+    if (updating) throw new TeamGameError("busy", "An update is already running");
     validateRepository(url);
     validateBranch(branch);
+    updating = true;
+    try {
+        return await update(url, branch, onProgress);
+    } finally {
+        updating = false;
+    }
+}
+
+async function update(url: string, branch: string, onProgress: (progress: TeamGameProgress) => void): Promise<TeamGameUpdate> {
     const dir = gameDir();
     try {
         if (await fileExists(path.join(dir, ".git"))) {

@@ -5,7 +5,7 @@
 import { net } from "electron";
 import fs from "fs";
 import path from "path";
-import { Readable } from "stream";
+import { Readable, Transform } from "stream";
 import { pipeline } from "stream/promises";
 import type { ReadableStream as WebReadableStream } from "stream/web";
 import { Type, type Static } from "@sinclair/typebox";
@@ -40,9 +40,15 @@ async function githubToken() {
     return line.slice("password=".length);
 }
 
+const API_TIMEOUT_MS = 30_000;
+const STALL_TIMEOUT_MS = 60_000;
+
 async function downloadAsset(ref: TilesetRef, target: string) {
     const auth = { Authorization: `Bearer ${await githubToken()}`, "User-Agent": "bar-lobby" };
-    const releaseRes = await net.fetch(`https://api.github.com/repos/${ref.repository}/releases/tags/${ref.release}`, { headers: { ...auth, Accept: "application/vnd.github+json" } });
+    const releaseRes = await net.fetch(`https://api.github.com/repos/${ref.repository}/releases/tags/${ref.release}`, {
+        headers: { ...auth, Accept: "application/vnd.github+json" },
+        signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
     if (!releaseRes.ok) throw new Error(`GitHub refused ${ref.repository} ${ref.release} (${releaseRes.status})`);
     const name = `${ref.release}.7z`;
     const asset = ((await releaseRes.json()) as { assets?: { name: string; url: string; size: number }[] }).assets?.find((a) => a.name === name);
@@ -51,16 +57,38 @@ async function downloadAsset(ref: TilesetRef, target: string) {
     await assertFreeSpace(path.dirname(target), asset.size * 3);
 
     // Redirects to signed storage; the cross-origin redirect drops the Authorization header, as storage needs.
-    const res = await net.fetch(asset.url, { headers: { ...auth, Accept: "application/octet-stream" } });
-    if (!res.ok || !res.body) throw new Error(`Downloading ${name} failed (${res.status})`);
-    await pipeline(Readable.fromWeb(res.body as WebReadableStream), fs.createWriteStream(target));
+    const abort = new AbortController();
+    const stalled = setTimeout(() => abort.abort(new Error(`Downloading ${name} stalled`)), STALL_TIMEOUT_MS);
+    try {
+        const res = await net.fetch(asset.url, { headers: { ...auth, Accept: "application/octet-stream" }, signal: abort.signal });
+        if (!res.ok || !res.body) throw new Error(`Downloading ${name} failed (${res.status})`);
+        const watchdog = new Transform({
+            transform: (chunk, _encoding, callback) => {
+                stalled.refresh();
+                callback(null, chunk);
+            },
+        });
+        await pipeline(Readable.fromWeb(res.body as WebReadableStream), watchdog, fs.createWriteStream(target), { signal: abort.signal });
+    } finally {
+        clearTimeout(stalled);
+    }
 }
 
-// Unpacked once per release. A cached folder is complete, since it is renamed into place last.
+// Unpacked once per release; other releases are deleted. A cached folder is complete, since it is renamed
+// into place last.
 export async function ensureTileset(cacheRoot: string, ref: TilesetRef): Promise<string> {
-    const cache = path.join(cacheRoot, ref.release);
-    if (await fileExists(cache)) return cache;
+    const name = `${ref.repository.replace("/", "_")}_${ref.release}`;
+    const cache = path.join(cacheRoot, name);
+    if (!(await fileExists(cache))) await unpack(ref, cache);
+    for (const entry of await fs.promises.readdir(cacheRoot)) {
+        if (entry !== name) await fs.promises.rm(path.join(cacheRoot, entry), { recursive: true, force: true });
+    }
 
+    return cache;
+}
+
+async function unpack(ref: TilesetRef, cache: string) {
+    const cacheRoot = path.dirname(cache);
     const partial = `${cache}.partial`;
     const archive = `${cache}.7z`;
     await fs.promises.rm(partial, { recursive: true, force: true });
@@ -72,6 +100,4 @@ export async function ensureTileset(cacheRoot: string, ref: TilesetRef): Promise
         await fs.promises.rm(archive, { force: true });
     }
     await renameWithRetry(partial, cache);
-
-    return cache;
 }

@@ -22,14 +22,16 @@ beforeEach(() => {
 });
 
 describe("git", () => {
-    it("never waits for a sign-in, and returns stdout", async () => {
-        const run = git(["log"]);
+    it("never waits for a sign-in, names the folder with -C, and returns stdout", async () => {
+        const run = git(["log"], { cwd: "/games/BAR-team.sdd" });
         child.current!.stdout.emit("data", Buffer.from("abc\n"));
         child.current!.emit("close", 0);
 
         expect(await run).toBe("abc\n");
         const [, args, options] = spawn.mock.calls[0];
+        expect(args.slice(0, 2)).toEqual(["-C", "/games/BAR-team.sdd"]);
         expect(args.slice(-1)).toEqual(["log"]);
+        expect(options.cwd).toBeUndefined();
         expect(options.env).toMatchObject({ GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" });
     });
 

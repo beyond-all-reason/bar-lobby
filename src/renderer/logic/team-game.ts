@@ -7,7 +7,7 @@ import type { TranslationKey } from "@renderer/i18n";
 import { fromMain } from "@renderer/logic/from-main";
 import { gameStore, refreshGameStore } from "@renderer/store/game.store";
 import { teamGameActions, teamGameStore } from "@renderer/store/team-game.store";
-import type { TeamGameFailure } from "@shared/team-game";
+import type { TeamGameFailure, TeamGameStep } from "@shared/team-game";
 
 // Keyed on every reason main can give, so a new one does not compile until it has wording.
 const failureKeys: Record<TeamGameFailure, TranslationKey> = {
@@ -21,22 +21,36 @@ const failureKeys: Record<TeamGameFailure, TranslationKey> = {
     update_failed: "lobby.logic.teamGame.failures.updateFailed",
 };
 
+const stepKeys: Record<TeamGameStep, TranslationKey> = {
+    clone: "lobby.navbar.settings.teamGame.steps.clone",
+    fetch: "lobby.navbar.settings.teamGame.steps.fetch",
+    reset: "lobby.navbar.settings.teamGame.steps.reset",
+    tileset: "lobby.navbar.settings.teamGame.steps.tileset",
+    rescan: "lobby.navbar.settings.teamGame.steps.rescan",
+};
+
 async function loadStatus() {
     const loaded = await fromMain(() => teamGameApi.getStatus(), failureKeys, "update_failed");
     if ("data" in loaded) teamGameActions.statusLoaded(loaded.data);
 }
 
-async function update(repository: string, branch: string) {
+// Main reads the repository and branch from the settings.
+async function update() {
     if (teamGameStore.updating) return;
     teamGameActions.started();
     const stopProgress = teamGameApi.onProgress((progress) => teamGameActions.progressed(progress));
     try {
-        const updated = await fromMain(() => teamGameApi.update(repository, branch), failureKeys, "update_failed");
+        const updated = await fromMain(() => teamGameApi.update(), failureKeys, "update_failed");
         if ("reason" in updated) return teamGameActions.failed(updated.reason, updated.details);
         teamGameActions.finished(updated.data.status, updated.data.tilesetError);
-        // Refreshing the game list picks a default game; keep the one the player had.
+        // Refreshing the game list picks a default game; keep the one the player had. The update already
+        // happened, so a failed refresh is only logged.
         const selected = gameStore.selectedGameVersion?.gameVersion;
-        await refreshGameStore();
+        try {
+            await refreshGameStore();
+        } catch (err) {
+            console.error("Failed to refresh games after the team game update:", err);
+        }
         if (selected) gameStore.selectedGameVersion = gameStore.availableGameVersions.get(selected) ?? gameStore.selectedGameVersion;
     } finally {
         stopProgress();
@@ -47,4 +61,8 @@ function failureKey(reason: TeamGameFailure): TranslationKey {
     return failureKeys[reason];
 }
 
-export const teamGameLogic = { loadStatus, update, failureKey };
+function stepKey(step: TeamGameStep): TranslationKey {
+    return stepKeys[step];
+}
+
+export const teamGameLogic = { loadStatus, update, failureKey, stepKey };

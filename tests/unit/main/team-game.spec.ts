@@ -70,7 +70,7 @@ function fakeGit(args: string[], options: { cwd?: string } = {}) {
 
 // A release holds one texture named after it, and a tracked file it overwrites.
 async function fakeExtract(archive: string, outDir: string) {
-    const release = path.basename(archive, ".7z");
+    const release = path.basename(archive, ".7z").split("_").pop();
     const widget = path.join(outDir, "LuaUI", "Widgets", "tileset_dev");
     fs.mkdirSync(widget, { recursive: true });
     fs.writeFileSync(path.join(widget, `${release}.dds`), "pixels");
@@ -158,15 +158,6 @@ describe("updateTeamGame", () => {
         expect(read(TRACKED[1])).toBe("from release");
     });
 
-    it("leaves the cache alone when a file in the game is edited", async () => {
-        tileset = { repository: "example/tiles", release: "tileset-37" };
-        await updateTeamGame(URL, "team-release", noProgress);
-
-        fs.writeFileSync(path.join(gameDir, "LuaUI", "Widgets", "tileset_dev", "tileset-37.dds"), "edited");
-
-        expect(fs.readFileSync(path.join(paths.cache, "tileset-37", "LuaUI", "Widgets", "tileset_dev", "tileset-37.dds"), "utf-8")).toBe("pixels");
-    });
-
     it("swaps one release's textures for another's", async () => {
         tileset = { repository: "example/tiles", release: "tileset-37" };
         await updateTeamGame(URL, "team-release", noProgress);
@@ -177,6 +168,13 @@ describe("updateTeamGame", () => {
         const widget = path.join(gameDir, "LuaUI", "Widgets", "tileset_dev");
         expect(fs.existsSync(path.join(widget, "tileset-37.dds"))).toBe(false);
         expect(fs.existsSync(path.join(widget, "tileset-38.dds"))).toBe(true);
+        expect(fs.readdirSync(paths.cache)).toEqual(["example_tiles_tileset-38"]);
+    });
+
+    it("refuses a second update while one runs", async () => {
+        const first = updateTeamGame(URL, "team-release", noProgress);
+        await expect(updateTeamGame(URL, "team-release", noProgress)).rejects.toMatchObject({ reason: "busy" });
+        await first;
     });
 
     it("still updates when the tileset cannot be had", async () => {

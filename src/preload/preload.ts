@@ -255,7 +255,7 @@ contextBridge.exposeInMainWorld("steam", steamApi);
 // Dev mode only.
 const teamGameApi = {
     getStatus: (): Promise<IpcResult<TeamGameStatus>> => ipcRenderer.invoke("teamGame:getStatus"),
-    update: (repository: string, branch: string): Promise<IpcResult<TeamGameUpdate>> => ipcRenderer.invoke("teamGame:update", repository, branch),
+    update: (): Promise<IpcResult<TeamGameUpdate>> => ipcRenderer.invoke("teamGame:update"),
     onProgress: (callback: (progress: TeamGameProgress) => void) => subscribe("teamGame:progress", callback),
 };
 export type TeamGameApi = typeof teamGameApi;

@@ -25,7 +25,7 @@ SPDX-License-Identifier: MIT
     <Button
         class="slim"
         :disabled="teamGameStore.updating || !settingsStore.teamGameRepository || !settingsStore.teamGameBranch"
-        @click="teamGameLogic.update(settingsStore.teamGameRepository, settingsStore.teamGameBranch)"
+        @click="teamGameLogic.update()"
     >
         {{ teamGameStore.updating ? t("lobby.navbar.settings.teamGame.updating") : t("lobby.navbar.settings.teamGame.update") }}
     </Button>
@@ -45,7 +45,7 @@ SPDX-License-Identifier: MIT
 import { computed, onMounted } from "vue";
 import Button from "@renderer/components/controls/Button.vue";
 import Textbox from "@renderer/components/controls/Textbox.vue";
-import { useTypedI18n, type TranslationKey } from "@renderer/i18n";
+import { useTypedI18n } from "@renderer/i18n";
 import { settingsLogic } from "@renderer/logic/settings";
 import { teamGameLogic } from "@renderer/logic/team-game";
 import { settingsStore } from "@renderer/store/settings.store";
@@ -60,7 +60,7 @@ const failure = computed(() => teamGameStore.failure);
 const progressText = computed(() => {
     const progress = teamGameStore.progress;
     if (!teamGameStore.updating || !progress) return "";
-    const step = t(`lobby.navbar.settings.teamGame.steps.${progress.step}` as TranslationKey);
+    const step = t(teamGameLogic.stepKey(progress.step));
 
     return progress.line ? `${step}: ${progress.line}` : step;
 });
