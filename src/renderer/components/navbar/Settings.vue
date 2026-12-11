@@ -190,7 +190,9 @@ import OverlayPanel from "primevue/overlaypanel";
 import TabPanel from "primevue/tabpanel";
 import TabView from "@renderer/components/common/TabView.vue";
 import EngineSettingsSection from "@renderer/components/settings/EngineSettingsSection.vue";
+import { IpcCallError } from "@renderer/api/ipc-call";
 import { mainWindowApi } from "@renderer/api/main-window";
+import { pathsApi } from "@renderer/api/paths";
 import { settingsLogic } from "@renderer/logic/settings";
 import { settingsStore } from "@renderer/store/settings.store";
 import {
@@ -242,15 +244,15 @@ watch(
     async (isOpen) => {
         if (isOpen) {
             loadDisplays();
-            currentAssetsPath.value = await window.paths.getCurrentAssetsPath();
+            currentAssetsPath.value = await pathsApi.getCurrentAssetsPath();
         }
     }
 );
 
 onMounted(async () => {
     loadDisplays();
-    currentAssetsPath.value = await window.paths.getCurrentAssetsPath();
-    cleanupCopyProgress = window.paths.onCopyProgress((progress) => {
+    currentAssetsPath.value = await pathsApi.getCurrentAssetsPath();
+    cleanupCopyProgress = pathsApi.onCopyProgress((progress) => {
         copyProgress.value = progress;
     });
 });
@@ -260,7 +262,7 @@ onUnmounted(() => {
 });
 
 async function browseForNewAssetsPath() {
-    const chosen = await window.paths.selectFolder();
+    const chosen = await pathsApi.selectFolder();
     if (chosen) {
         pendingAssetsPath.value = chosen;
     }
@@ -273,21 +275,22 @@ async function applyPathChange() {
     try {
         if (changeMode.value === "change-only") {
             isChanging.value = true;
-            await window.paths.changePath(pendingAssetsPath.value);
+            await pathsApi.changePath(pendingAssetsPath.value);
         } else {
             isTransferring.value = true;
             copyProgress.value = { copied: 0, total: 0 };
             if (changeMode.value === "move") {
-                await window.paths.moveAndChangePath(pendingAssetsPath.value);
+                await pathsApi.moveAndChangePath(pendingAssetsPath.value);
             } else {
-                await window.paths.copyAndChangePath(pendingAssetsPath.value);
+                await pathsApi.copyAndChangePath(pendingAssetsPath.value);
             }
         }
         await Promise.all([refreshEnginesStore(), refreshGameStore(), refreshMapsStore()]);
-        currentAssetsPath.value = await window.paths.getCurrentAssetsPath();
+        currentAssetsPath.value = await pathsApi.getCurrentAssetsPath();
         pendingAssetsPath.value = null;
     } catch (err) {
-        pathError.value = err instanceof Error ? err.message : String(err);
+        const cause = err instanceof IpcCallError ? err.cause : err;
+        pathError.value = cause instanceof Error ? cause.message : String(cause);
     } finally {
         isTransferring.value = false;
         isChanging.value = false;
