@@ -9,10 +9,10 @@ SPDX-License-Identifier: MIT
     <div class="section-header">{{ t("lobby.navbar.settings.teamGame.title") }}</div>
 
     <div>{{ t("lobby.navbar.settings.teamGame.repository") }}</div>
-    <Textbox v-model="repository" :disabled="updating" />
+    <Textbox v-model="repository" class="field" :disabled="updating" />
 
     <div>{{ t("lobby.navbar.settings.teamGame.branch") }}</div>
-    <Textbox v-model="branch" :disabled="updating" />
+    <Textbox v-model="branch" class="field" :disabled="updating" />
 
     <Button class="slim" :disabled="updating || !repository || !branch" @click="update">{{
         updating ? t("lobby.navbar.settings.teamGame.updating") : t("lobby.navbar.settings.teamGame.update")
@@ -111,6 +111,9 @@ onUnmounted(() => stopProgress?.());
 }
 .error {
     color: #ff6b6b;
+}
+.field {
+    width: 100%;
 }
 .commit {
     font-family: monospace;
