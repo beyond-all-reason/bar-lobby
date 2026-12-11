@@ -90,6 +90,20 @@ describe("GameMetadataCache", () => {
         expect(reloaded.get("drop")).toBeUndefined();
     });
 
+    it("keeps entries set while an earlier flush is still writing", async () => {
+        const cache = new GameMetadataCache(cacheFile);
+        await cache.load();
+        cache.set("first", { luaOptionSections: [], ais: [] });
+        const firstFlush = cache.flush();
+        cache.set("second", { luaOptionSections: [], ais: [] });
+        await Promise.all([firstFlush, cache.flush()]);
+
+        const reloaded = new GameMetadataCache(cacheFile);
+        await reloaded.load();
+        expect(reloaded.get("first")).toBeDefined();
+        expect(reloaded.get("second")).toBeDefined();
+    });
+
     it("recovers cleanly from a corrupt cache file", async () => {
         await fsp.mkdir(path.dirname(cacheFile), { recursive: true });
         await fsp.writeFile(cacheFile, "{broken", "utf-8");

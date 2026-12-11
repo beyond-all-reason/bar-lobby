@@ -28,6 +28,7 @@ export class GameMetadataCache {
     private readonly entries = new Map<string, CachedGameMetadata>();
     private loaded = false;
     private dirty = false;
+    private flushing: Promise<void> = Promise.resolve();
 
     public constructor(private readonly cachePath?: string) {}
 
@@ -72,9 +73,16 @@ export class GameMetadataCache {
         }
     }
 
-    public async flush(): Promise<void> {
+    // Overlapping scans share the tmp file, so writes queue behind each other.
+    public flush(): Promise<void> {
+        this.flushing = this.flushing.then(() => this.write());
+        return this.flushing;
+    }
+
+    private async write(): Promise<void> {
         if (!this.dirty || !this.cachePath) return;
 
+        this.dirty = false;
         const payload: PersistedGameMetadataCache = {
             formatVersion: CACHE_FORMAT_VERSION,
             entries: Object.fromEntries(this.entries),
@@ -84,8 +92,8 @@ export class GameMetadataCache {
             await fsp.mkdir(path.dirname(this.cachePath), { recursive: true });
             await fsp.writeFile(tmpPath, JSON.stringify(payload), "utf-8");
             await fsp.rename(tmpPath, this.cachePath);
-            this.dirty = false;
         } catch (err) {
+            this.dirty = true;
             log.warn(`Could not write game metadata cache ${this.cachePath}: ${err}`);
             await fsp.rm(tmpPath, { force: true }).catch(() => undefined);
         }
