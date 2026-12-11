@@ -15,9 +15,10 @@ import assert from "assert";
 import { configService } from "@main/services/config.service";
 import { DownloadInfo } from "@main/content/downloads";
 import { getGameFiles } from "@main/content/game/game-files";
+import { GameMetadataCache } from "@main/content/game/game-metadata-cache";
 import { LuaOptionSection } from "@main/content/game/lua-options";
 import { PrDownloaderAPI } from "@main/content/pr-downloader";
-import { getRapidIndexPath, getPackagePath, getPoolPath, getGamePaths } from "@main/config/app";
+import { STATE_PATH, getRapidIndexPath, getPackagePath, getPoolPath, getGamePaths } from "@main/config/app";
 import { fileExists } from "@main/utils/file";
 import { engineProvider } from "@main/content/engine/engine-provider";
 import { calcChecksum } from "@main/utils/checksums";
@@ -27,9 +28,9 @@ const log = logger("game-provider.ts");
 export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
     public packageGameVersionLookup: { [md5: string]: string | undefined } = {};
     public gameVersionPackageLookup: { [gameVersion: string]: string | undefined } = {};
+    private readonly gameMetadataCache = new GameMetadataCache(STATE_PATH ? path.join(STATE_PATH, "cache", "game-metadata.json") : undefined);
 
     public override async init() {
-        await this.initLookupTables();
         await this.scanPackagesDir();
         await this.scanLocalGames();
 
@@ -75,6 +76,8 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
     }
 
     protected async scanPackagesDir() {
+        // Refresh lookup tables in case a new versions.gz file was downloaded.
+        await this.initLookupTables();
         const packagesDir = getPackagePath();
         let packages: string[];
         try {
@@ -82,8 +85,8 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
         } catch {
             return;
         }
-        // Refersh lookup tables in case new versions.gz file was downloaded.
-        await this.initLookupTables();
+        await this.gameMetadataCache.load();
+        const activeMd5s = new Set<string>();
         for (const packageFile of packages) {
             if (!packageFile.endsWith(".sdp")) {
                 // skip non-sdp files
@@ -92,15 +95,27 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
                 continue;
             }
             const packageMd5 = packageFile.split(".")[0];
+            // Pruning goes by what is on disk, so a missing or broken versions.gz can't empty the cache.
+            activeMd5s.add(packageMd5);
             const gameVersion = this.packageGameVersionLookup[packageMd5];
-            const luaOptionSections = await this.getGameOptions(packageMd5);
-            const ais = await this.getAis(packageMd5);
-            if (gameVersion) {
-                this.availableVersions.set(gameVersion, { gameVersion, packageMd5, luaOptionSections, ais });
-            } else {
+            if (!gameVersion) {
                 log.warn(`Not found matching game version for ${packageFile}`);
+                continue;
             }
+            let metadata = this.gameMetadataCache.get(packageMd5);
+            if (!metadata) {
+                try {
+                    metadata = await this.parsePackageMetadata(packageMd5);
+                } catch (err) {
+                    log.error(`Could not read game metadata from ${packageFile}: ${err}`);
+                    continue;
+                }
+                this.gameMetadataCache.set(packageMd5, metadata);
+            }
+            this.availableVersions.set(gameVersion, { gameVersion, packageMd5, luaOptionSections: metadata.luaOptionSections, ais: metadata.ais });
         }
+        this.gameMetadataCache.prune(activeMd5s);
+        await this.gameMetadataCache.flush();
         log.info(`Found ${this.availableVersions.size} installed game versions`);
         this.availableVersions.forEach((version) => {
             log.info(`-- ${version.gameVersion}`);
@@ -196,16 +211,19 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
         return this.availableVersions.values().find((version) => version.gameVersion === gameVersion);
     }
 
-    protected async getGameOptions(packageMd5: string): Promise<LuaOptionSection[]> {
-        const gameFiles = await getGameFiles(packageMd5, "modoptions.lua", true);
-        const modoptions = gameFiles[0].data;
-        return parseLuaOptions(modoptions);
-    }
-
-    protected async getAis(packageMd5: string): Promise<GameAI[]> {
-        const gameFiles = await getGameFiles(packageMd5, "luaai.lua", true);
-        const luaai = gameFiles[0].data;
-        return this.parseAis(luaai);
+    protected async parsePackageMetadata(packageMd5: string): Promise<{ luaOptionSections: LuaOptionSection[]; ais: GameAI[] }> {
+        const gameFiles = await getGameFiles(packageMd5, ["modoptions.lua", "luaai.lua"], true);
+        const modOptionsFile = gameFiles.find((file) => file.fileName === "modoptions.lua");
+        const luaAiFile = gameFiles.find((file) => file.fileName === "luaai.lua");
+        if (!modOptionsFile) {
+            throw new Error(`modoptions.lua not found in package ${packageMd5}`);
+        }
+        if (!luaAiFile) {
+            throw new Error(`luaai.lua not found in package ${packageMd5}`);
+        }
+        const luaOptionSections = parseLuaOptions(modOptionsFile.data);
+        const ais = await this.parseAis(luaAiFile.data);
+        return { luaOptionSections, ais };
     }
 
     public async uninstallVersionById(gameVersion: string | undefined) {
