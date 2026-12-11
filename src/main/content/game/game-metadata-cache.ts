@@ -10,6 +10,8 @@ import { logger } from "@main/utils/logger";
 
 const log = logger("game-metadata-cache.ts");
 
+// Bump when the cached shape or the parsers that fill it (parseLuaOptions, parseAis) change, or
+// installed packages keep their old parsed metadata.
 const CACHE_FORMAT_VERSION = 1;
 
 export interface CachedGameMetadata {
