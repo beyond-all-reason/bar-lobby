@@ -76,7 +76,7 @@ import Progress from "@renderer/components/common/Progress.vue";
 import PopOutPanel from "@renderer/components/navbar/PopOutPanel.vue";
 import { useTypedI18n } from "@renderer/i18n";
 import { DownloadView, MIN_DOWNLOAD_BYTES, useDownloadProgress } from "@renderer/composables/useDownloadProgress";
-import { clearFinishedDownloads, ensureContent } from "@renderer/store/contents.store";
+import { clearFinishedDownloads, ensureContent } from "@renderer/logic/contents";
 import { SettledOutcome } from "@main/content/content-progress";
 
 const { t } = useTypedI18n();

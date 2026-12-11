@@ -8,12 +8,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { onChanged, state } = vi.hoisted(() => ({ onChanged: vi.fn(), state: vi.fn() }));
 
 vi.mock("@renderer/i18n", () => ({ useTypedI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert: vi.fn() } }));
 vi.mock("@renderer/store/downloads.store", () => ({ downloadsStore: { updateDownloads: [] } }));
 vi.stubGlobal("window", Object.assign(window, { content: { state, onChanged, onPoolPrefetch: vi.fn() } }));
-
-import { useDownloadProgress } from "@renderer/composables/useDownloadProgress";
-import { clearFinishedDownloads, contentsStore, initContentsStore } from "@renderer/store/contents.store";
 
 function map(id: string, status: ContentStatus, currentBytes: number, totalBytes: number): ContentState {
     return { type: "map", id, status, currentBytes, totalBytes, progress: 0, attempts: 1 };
@@ -26,16 +22,23 @@ describe("aggregate download progress", () => {
     let push: (state: ContentState[]) => void;
     let percent: () => number;
     let failedPercent: () => number;
+    let clearFinishedDownloads: (typeof import("@renderer/logic/contents"))["clearFinishedDownloads"];
+    let contentsStore: (typeof import("@renderer/store/contents.store"))["contentsStore"];
 
     beforeEach(async () => {
+        vi.resetModules();
         state.mockResolvedValue([]);
         onChanged.mockReset();
-        contentsStore.isInitialized = false;
-        contentsStore.settledCount = 0;
-        contentsStore.inFlight = [];
-        contentsStore.poolPrefetch = null;
 
-        await initContentsStore();
+        const [{ useDownloadProgress }, contentsLogic, store] = await Promise.all([
+            import("@renderer/composables/useDownloadProgress"),
+            import("@renderer/logic/contents"),
+            import("@renderer/store/contents.store"),
+        ]);
+        clearFinishedDownloads = contentsLogic.clearFinishedDownloads;
+        contentsStore = store.contentsStore;
+
+        await contentsLogic.initContentsLogic();
         push = onChanged.mock.calls[0][0];
         percent = () => useDownloadProgress().totalDownloadPercent.value;
         failedPercent = () => useDownloadProgress().failedDownloadPercent.value;

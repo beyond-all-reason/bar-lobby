@@ -25,8 +25,6 @@ function collection(rows: () => Partial<MapData>[]) {
     return self;
 }
 
-vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert: vi.fn() } }));
-vi.mock("@renderer/store/contents.store", () => ({ onContentSettled: vi.fn() }));
 vi.mock("@renderer/store/infos.store", () => ({
     infosStore: {
         get features() {
@@ -43,7 +41,7 @@ vi.mock("@renderer/store/db", () => ({
     },
 }));
 
-import { getRandomMap } from "@renderer/store/maps.store";
+import { getRandomMap } from "@renderer/logic/maps";
 
 describe("getRandomMap", () => {
     beforeEach(() => {

@@ -10,8 +10,6 @@ const { listAvailableVersions } = vi.hoisted(() => ({
 }));
 const infos = vi.hoisted(() => ({ current: undefined as { installDefaults: { engine?: string; game?: string } | undefined } | undefined }));
 
-vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert: vi.fn() } }));
-vi.mock("@renderer/store/contents.store", () => ({ onContentSettled: vi.fn() }));
 vi.mock("@renderer/store/config.store", () => ({ configStore: { defaultEngineVersion: "2026.07.04" } }));
 vi.mock("@renderer/store/infos.store", async () => {
     const { reactive: vueReactive } = await import("vue");
@@ -21,7 +19,8 @@ vi.mock("@renderer/store/infos.store", async () => {
 });
 vi.stubGlobal("window", Object.assign(window, { engine: { listAvailableVersions } }));
 
-import { defaultEngineInstalled, enginesStore, refreshEnginesStore, selectEngineVersion } from "@renderer/store/engine.store";
+import { refreshEngines, selectEngineVersion } from "@renderer/logic/engine";
+import { defaultEngineInstalled, enginesStore } from "@renderer/store/engine.store";
 
 const OLDER = "2025.01.5";
 const NEWER = "2026.10.1";
@@ -47,7 +46,7 @@ describe("engine version selection", () => {
     it("prefers the default version once it is installed", async () => {
         available(engine(OLDER, true), engine(DEFAULT_ENGINE_VERSION, true), engine(NEWER, true));
 
-        await refreshEnginesStore();
+        await refreshEngines();
 
         expect(enginesStore.selectedEngineVersion?.id).toBe(DEFAULT_ENGINE_VERSION);
         expect(defaultEngineInstalled.value).toBe(true);
@@ -57,7 +56,7 @@ describe("engine version selection", () => {
     it("falls back to the newest installed engine when the default is not installed", async () => {
         available(engine(DEFAULT_ENGINE_VERSION, false), engine(OLDER, true));
 
-        await refreshEnginesStore();
+        await refreshEngines();
 
         expect(enginesStore.selectedEngineVersion?.id).toBe(OLDER);
         expect(defaultEngineInstalled.value).toBe(false);
@@ -66,18 +65,18 @@ describe("engine version selection", () => {
     // Selection has to follow the refreshed list, not hold an object from an earlier one.
     it("sees the default become installed without anything re-selecting it", async () => {
         available(engine(DEFAULT_ENGINE_VERSION, false));
-        await refreshEnginesStore();
+        await refreshEngines();
         expect(enginesStore.selectedEngineVersion?.installed).toBe(false);
 
         available(engine(DEFAULT_ENGINE_VERSION, true));
-        await refreshEnginesStore();
+        await refreshEngines();
 
         expect(enginesStore.selectedEngineVersion?.installed).toBe(true);
     });
 
     it("keeps an explicit choice ahead of the default", async () => {
         available(engine(OLDER, true), engine(DEFAULT_ENGINE_VERSION, true));
-        await refreshEnginesStore();
+        await refreshEngines();
 
         selectEngineVersion(engine(OLDER, true));
 
@@ -86,11 +85,11 @@ describe("engine version selection", () => {
 
     it("drops an explicit choice that is no longer installed", async () => {
         available(engine(OLDER, true), engine(DEFAULT_ENGINE_VERSION, true));
-        await refreshEnginesStore();
+        await refreshEngines();
         selectEngineVersion(engine(OLDER, true));
 
         available(engine(OLDER, false), engine(DEFAULT_ENGINE_VERSION, true));
-        await refreshEnginesStore();
+        await refreshEngines();
 
         expect(enginesStore.selectedEngineVersion?.id).toBe(DEFAULT_ENGINE_VERSION);
     });
@@ -100,7 +99,7 @@ describe("engine version selection", () => {
         infos.current!.installDefaults = { engine: OLDER };
         available(engine(OLDER, true), engine(DEFAULT_ENGINE_VERSION, true), engine(NEWER, true));
 
-        await refreshEnginesStore();
+        await refreshEngines();
 
         expect(enginesStore.selectedEngineVersion?.id).toBe(OLDER);
     });
@@ -109,7 +108,7 @@ describe("engine version selection", () => {
         infos.current!.installDefaults = { engine: OLDER };
         available(engine(DEFAULT_ENGINE_VERSION, false), engine(OLDER, true));
 
-        await refreshEnginesStore();
+        await refreshEngines();
 
         expect(defaultEngineInstalled.value).toBe(true);
     });
@@ -117,7 +116,7 @@ describe("engine version selection", () => {
     it("keeps an explicit choice ahead of the install's default engine", async () => {
         infos.current!.installDefaults = { engine: OLDER };
         available(engine(NEWER, true), engine(OLDER, true));
-        await refreshEnginesStore();
+        await refreshEngines();
 
         selectEngineVersion(engine(NEWER, true));
 
@@ -127,7 +126,7 @@ describe("engine version selection", () => {
     it("reports the default version even when nothing is installed", async () => {
         available(engine(DEFAULT_ENGINE_VERSION, false));
 
-        await refreshEnginesStore();
+        await refreshEngines();
 
         expect(enginesStore.selectedEngineVersion?.id).toBe(DEFAULT_ENGINE_VERSION);
     });

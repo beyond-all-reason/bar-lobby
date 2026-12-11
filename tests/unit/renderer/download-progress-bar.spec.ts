@@ -4,12 +4,11 @@
 
 import { ContentState, ContentStatus } from "@main/content/content-state";
 import DownloadProgress from "@renderer/components/common/DownloadProgress.vue";
-import { contentsStore } from "@renderer/store/contents.store";
+import { contentsActions } from "@renderer/store/contents.store";
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@renderer/i18n", () => ({ useTypedI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert: vi.fn() } }));
 
 const BATCH = 4;
 const names = Array.from({ length: 20 }, (_, index) => `map-${index}`);
@@ -43,12 +42,12 @@ function mountBar() {
 
 describe("DownloadProgress", () => {
     beforeEach(() => {
-        contentsStore.inFlight = [];
+        contentsActions.seed([], []);
     });
 
     it("reads as empty before anything has been picked up", async () => {
         const wrapper = mountBar();
-        contentsStore.inFlight = afterLanded(0, 0);
+        contentsActions.seed(afterLanded(0, 0), []);
         await wrapper.vm.$nextTick();
 
         expect(percentOf(wrapper)).toBeCloseTo(0);
@@ -59,11 +58,11 @@ describe("DownloadProgress", () => {
     it("does not fall back when a batch finishes", async () => {
         const wrapper = mountBar();
 
-        contentsStore.inFlight = afterLanded(0, 1);
+        contentsActions.seed(afterLanded(0, 1), []);
         await wrapper.vm.$nextTick();
         const beforeHandover = percentOf(wrapper);
 
-        contentsStore.inFlight = afterLanded(BATCH, 0);
+        contentsActions.seed(afterLanded(BATCH, 0), []);
         await wrapper.vm.$nextTick();
 
         expect(percentOf(wrapper)).toBeCloseTo(beforeHandover);
@@ -76,7 +75,7 @@ describe("DownloadProgress", () => {
 
         for (let landed = 0; landed < names.length; landed += BATCH) {
             for (const batchProgress of [0, 0.5, 1]) {
-                contentsStore.inFlight = afterLanded(landed, batchProgress);
+                contentsActions.seed(afterLanded(landed, batchProgress), []);
                 await wrapper.vm.$nextTick();
 
                 const current = percentOf(wrapper);
@@ -91,7 +90,8 @@ describe("DownloadProgress", () => {
     it("stays within bounds when a transfer reports more than its own total", async () => {
         const wrapper = mountBar();
         // pr-downloader reports file counts and bytes on the same channel, so a reading can exceed 100%.
-        contentsStore.inFlight = names.map((id, index) => (index < BATCH ? state(id, "acquiring", 3) : state(id, "queued", 0)));
+        const states = names.map((id, index) => (index < BATCH ? state(id, "acquiring", 3) : state(id, "queued", 0)));
+        contentsActions.seed(states, []);
         await wrapper.vm.$nextTick();
 
         expect(percentOf(wrapper)).toBeLessThanOrEqual(1);
@@ -105,10 +105,9 @@ describe("DownloadProgress", () => {
         const failedCount = 2;
         const outstanding = names.slice(failedCount);
 
-        contentsStore.inFlight = [
-            ...names.slice(0, failedCount).map((id) => state(id, "failed", 0)),
-            ...outstanding.map((id, index) => (index < BATCH ? state(id, "acquiring", 1) : state(id, "queued", 0))),
-        ];
+        const failed = names.slice(0, failedCount).map((id) => state(id, "failed", 0));
+        const active = outstanding.map((id, index) => (index < BATCH ? state(id, "acquiring", 1) : state(id, "queued", 0)));
+        contentsActions.seed([...failed, ...active], []);
         await wrapper.vm.$nextTick();
 
         // Four of the eighteen that can still arrive are done; the two dead ones count for nothing.
@@ -117,7 +116,7 @@ describe("DownloadProgress", () => {
 
     it("counts content that was already installed rather than showing it as outstanding", async () => {
         const wrapper = mountBar();
-        contentsStore.inFlight = afterLanded(names.length / 2, 0);
+        contentsActions.seed(afterLanded(names.length / 2, 0), []);
         await wrapper.vm.$nextTick();
 
         expect(percentOf(wrapper)).toBeCloseTo(0.5);
