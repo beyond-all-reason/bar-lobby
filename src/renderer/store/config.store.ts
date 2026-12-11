@@ -14,12 +14,9 @@ const state = reactive({
 // Config is static at runtime; expose a readonly view so the renderer cannot mutate it directly.
 export const configStore = readonly(state);
 
-export async function initConfigStore() {
-    if (state.isInitialized) {
-        console.warn("Config store is already initialized, skipping initialization.");
-        return;
-    }
-    const currentConfig = await window.config.getConfig();
-    Object.assign(state, currentConfig);
-    state.isInitialized = true;
-}
+export const configActions = {
+    set(config: Config) {
+        Object.assign(state, config);
+        state.isInitialized = true;
+    },
+};

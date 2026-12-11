@@ -85,7 +85,7 @@ import { fontFiles } from "@renderer/assets/assetFiles";
 import { brandingLogic } from "@renderer/logic/branding";
 import { currentBackground } from "@renderer/logic/background";
 import { fetchMissingMapImages, initMapsStore, syncMapsMetadata } from "@renderer/store/maps.store";
-import { initReplaysStore } from "@renderer/store/replays.store";
+import { initReplaysLogic } from "@renderer/logic/replays";
 import { db, initDb } from "@renderer/store/db";
 import { configStore } from "@renderer/store/config.store";
 import { initBattleStore } from "@renderer/store/battle.store";
@@ -307,7 +307,7 @@ const preloadSteps: [TranslationKey, () => Promise<unknown>][] = [
     ["lobby.components.misc.preloader.loadingFonts", loadAllFonts],
     ["lobby.components.misc.preloader.initializingIndexDB", initDb],
     ["lobby.components.misc.preloader.initializingMaps", initMapsStore],
-    ["lobby.components.misc.preloader.initializingReplays", initReplaysStore],
+    ["lobby.components.misc.preloader.initializingReplays", initReplaysLogic],
 ];
 
 const preloadStepWeight = PRELOAD_WEIGHT / preloadSteps.length;
