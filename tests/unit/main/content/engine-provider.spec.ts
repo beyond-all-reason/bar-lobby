@@ -192,6 +192,28 @@ describe("EngineProvider downloadEngine", () => {
         }
     });
 
+    it("removes the archive and the partial engine directory when extraction fails", async () => {
+        getEngineReleaseInfo.mockResolvedValue({
+            filename: "engine.7z",
+            size: 3,
+            mirrors: ["https://example.invalid/engine.7z"],
+        });
+        extract7z.mockImplementationOnce(async (_archivePath, destinationPath) => {
+            await fs.mkdir(path.join(destinationPath, "AI"), { recursive: true });
+            throw new Error("disk full");
+        });
+        vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(new Uint8Array([1, 2, 3]), { status: 200 })));
+
+        try {
+            const provider = new EngineProvider();
+            await expect(provider.downloadEngine("2026.09.03")).rejects.toThrow("disk full");
+            await expect(fs.access(path.join(state.dir, "engine.7z"))).rejects.toThrow();
+            await expect(fs.access(path.join(state.dir, "2026.09.03"))).rejects.toThrow();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it("drops a failed download from the current downloads and reports the failure", async () => {
         getEngineReleaseInfo.mockResolvedValue({
             filename: "engine.7z",

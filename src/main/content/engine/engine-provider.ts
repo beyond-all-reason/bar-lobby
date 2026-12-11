@@ -148,15 +148,19 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
             });
             try {
                 await pipeline(Readable.fromWeb(downloadResponse.body as NodeReadableStream<Uint8Array>), progressTransform, fs.createWriteStream(downloadedFilePath));
-            } catch (err) {
+                log.info(`Extracting <${engineInfo.filename}> to ${engineDestinationPath}`);
+                downloadInfo.phase = "extracting";
+                this.downloadProgress(downloadInfo);
+                try {
+                    await extract7z(downloadedFilePath, engineDestinationPath);
+                } catch (err) {
+                    // A partial engine directory would be listed as an installed version on the next start.
+                    await fs.promises.rm(engineDestinationPath, { recursive: true, force: true }).catch(() => undefined);
+                    throw err;
+                }
+            } finally {
                 await fs.promises.rm(downloadedFilePath, { force: true }).catch(() => undefined);
-                throw err;
             }
-            log.info(`Extracting <${engineInfo.filename}> to ${engineDestinationPath}`);
-            downloadInfo.phase = "extracting";
-            this.downloadProgress(downloadInfo);
-            await extract7z(downloadedFilePath, engineDestinationPath);
-            await fs.promises.unlink(downloadedFilePath);
             removeFromArray(this.currentDownloads, downloadInfo);
             log.info(`Extracted engine <${engineInfo.filename}>`);
             await this.downloadComplete(downloadInfo);
