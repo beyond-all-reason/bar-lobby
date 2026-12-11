@@ -181,10 +181,17 @@ describe("token error classification", () => {
         expect(await kindOfThrown(() => renewAccessToken("refresh-0"))).toBe("server");
     });
 
-    it("marks other rejections as protocol failures", async () => {
-        respondWith(json(metadata), json({ error: "invalid_request" }, 400));
+    it("marks other rejections by the token endpoint as rejected", async () => {
+        respondWith(json(metadata), json({ error: "invalid_request", error_description: "invalid request" }, 400));
 
-        expect(await kindOfThrown(() => renewAccessToken("refresh-0"))).toBe("protocol");
+        expect(await kindOfThrown(() => renewAccessToken("refresh-0"))).toBe("rejected");
+    });
+
+    // Being turned away for asking too often says nothing about the token.
+    it("marks a rate limited request as transient", async () => {
+        respondWith(json(metadata), json({ error: "slow_down" }, 429));
+
+        expect(await kindOfThrown(() => renewAccessToken("refresh-0"))).toBe("server");
     });
 
     it("copes with an error body that is not JSON", async () => {
