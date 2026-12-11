@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { net } from "electron";
 import { ipcMain } from "@main/typed-ipc";
 import { LOGS_PATH, WRITE_DATA_PATH } from "@main/config/app";
 import path from "path";
@@ -137,7 +138,7 @@ export async function uploadLogFiles() {
     const dataToUpload = await readFile(archivePath);
 
     try {
-        const response = await fetch(uploadUrl, {
+        const response = await net.fetch(uploadUrl, {
             method: "PUT",
             headers: {
                 "content-type": "application/zip",

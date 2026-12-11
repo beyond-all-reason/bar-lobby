@@ -14,6 +14,7 @@ const { state, getConfigVars, getEngineReleaseInfo, extract7z } = vi.hoisted(() 
     extract7z: vi.fn<(archivePath: string, destinationPath: string) => Promise<void>>(async () => undefined),
 }));
 
+vi.mock("electron", () => ({ net: { fetch: (...args: Parameters<typeof fetch>) => fetch(...args) } }));
 vi.mock("@main/utils/logger", () => ({ logger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 vi.mock("@main/config/app", () => ({ getEnginePath: () => state.dir }));
 vi.mock("@main/config/install-defaults", () => ({ getDefaultEngineVersion: () => "2026.07.04" }));

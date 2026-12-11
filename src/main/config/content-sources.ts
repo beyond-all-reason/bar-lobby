@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { net } from "electron";
 import { configService } from "@main/services/config.service";
 
 export interface EngineReleaseInfo {
@@ -27,7 +28,7 @@ const findEngineReleaseUrl = (engineVersion: string) => {
 
 export const getEngineReleaseInfo = async (engineVersion: string) => {
     const engineReleaseUrl = findEngineReleaseUrl(engineVersion);
-    const engineResponse = await fetch(engineReleaseUrl);
+    const engineResponse = await net.fetch(engineReleaseUrl.toString());
     if (!engineResponse.ok) {
         throw new Error(`Failed to fetch engine release info for ${engineVersion}: HTTP ${engineResponse.status} ${engineResponse.statusText}`);
     }

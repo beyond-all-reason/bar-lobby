@@ -6,7 +6,7 @@ import { OAUTH_CLIENT_ID, OAUTH_SCOPE, getOAuthAuthorizationServerURL, getOAuthW
 import { generatePKCE } from "@main/oauth2/pkce";
 import RedirectHandler from "@main/oauth2/redirect-handler";
 import { logger } from "@main/utils/logger";
-import { shell } from "electron";
+import { net, shell } from "electron";
 import { randomBytes } from "node:crypto";
 
 const log = logger("oauth2");
@@ -45,7 +45,7 @@ function isOnAuthorizationServer(url: string): boolean {
 
 async function request(url: string, init?: RequestInit): Promise<Response> {
     try {
-        return await fetch(url, init);
+        return await net.fetch(url, init);
     } catch (error) {
         throw new TokenRequestError("network", `Could not reach ${url}: ${describeError(error)}`);
     }

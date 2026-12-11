@@ -4,6 +4,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("electron", () => ({ net: { fetch: (...args: Parameters<typeof fetch>) => fetch(...args) } }));
 vi.mock("@main/services/config.service", () => ({
     configService: {
         getConfig: () => ({ engineReleaseUrl: "https://example.invalid/api/engine" }),
@@ -37,7 +38,7 @@ describe("getEngineReleaseInfo", () => {
 
         expect(result).toEqual(release);
         expect(fetchMock).toHaveBeenCalledTimes(1);
-        const calledUrl = fetchMock.mock.calls[0][0] as URL;
+        const calledUrl = new URL(fetchMock.mock.calls[0][0] as string);
         expect(calledUrl.searchParams.get("springname")).toBe("2026.09.03");
     });
 

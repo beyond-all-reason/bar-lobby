@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const dirs = vi.hoisted(() => ({ logsPath: "", writeDataPath: "" }));
 const packSpecificFiles = vi.hoisted(() => vi.fn<(outputPath: string, files: string[]) => Promise<void>>(async () => undefined));
 
+vi.mock("electron", () => ({ net: { fetch: (...args: Parameters<typeof fetch>) => fetch(...args) } }));
 vi.mock("@main/typed-ipc", () => ({ ipcMain: { handle: vi.fn() } }));
 vi.mock("@main/config/app", () => ({
     get LOGS_PATH() {

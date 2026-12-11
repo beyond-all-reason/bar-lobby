@@ -18,6 +18,7 @@ vi.mock("@main/typed-ipc", () => ({ ipcMain: { handle: vi.fn() } }));
 const electronMock = vi.hoisted(() => ({
     dialog: { showMessageBoxSync: vi.fn() },
     app: { exit: vi.fn() },
+    net: { fetch: (...args: Parameters<typeof fetch>) => fetch(...args) },
 }));
 vi.mock("electron", () => electronMock);
 const QUIT = 0;

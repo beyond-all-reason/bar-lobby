@@ -31,6 +31,7 @@ const apiReplay = {
     Spectators: [{ name: "Watcher", userId: 9012 }],
 };
 
+vi.mock("electron", () => ({ net: { fetch: (...args: Parameters<typeof fetch>) => fetch(...args) } }));
 vi.mock("@main/services/config.service", () => {
     return {
         configService: {

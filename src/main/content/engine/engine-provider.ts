@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { net } from "electron";
 import * as fs from "fs";
 import { glob } from "glob";
 import { Readable, Transform } from "node:stream";
@@ -117,7 +118,7 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
             this.currentDownloads.push(downloadInfo);
             this.downloadStarted(downloadInfo);
             log.info(`Downloading engine: ${engineVersion}`);
-            const downloadResponse = await fetch(engineInfo.mirrors[0]);
+            const downloadResponse = await net.fetch(engineInfo.mirrors[0]);
             if (!downloadResponse.ok) {
                 throw new Error(`HTTP ${downloadResponse.status} ${downloadResponse.statusText}`);
             }
