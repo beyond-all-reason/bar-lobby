@@ -66,13 +66,16 @@ async function loadStatus() {
 }
 
 async function update() {
-    settingsLogic.update({ teamGameRepository: repository.value, teamGameBranch: branch.value });
     updating.value = true;
     failure.value = "";
     tilesetError.value = "";
     progress.value = undefined;
     try {
         const result = await teamGameApi.update(repository.value, branch.value);
+        // Keep the last good values when the input itself is refused.
+        if (result.status === "success" || !result.reason.startsWith("invalid_")) {
+            settingsLogic.update({ teamGameRepository: repository.value, teamGameBranch: branch.value });
+        }
         if (result.status === "failed") {
             failure.value = failureText(result);
             return;
