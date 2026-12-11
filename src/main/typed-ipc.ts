@@ -31,6 +31,7 @@ import { ipcRenderer as electronIpcRenderer, ipcMain as electronIpcMain } from "
 import { Config } from "@main/services/config.service";
 import type { IpcResult } from "@shared/ipc-result";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
+import type { TeamGameProgress, TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
 import type { InsufficientSpace } from "@shared/disk-space";
 
 export type { IpcResult };
@@ -64,6 +65,7 @@ export type IPCEvents = {
     "singleplayer:saveChanged": (change: SaveChange) => void;
     "singleplayer:suspendedChanged": (change: SuspendedChange) => void;
     "engineSettings:changed": (view: EngineSettingsView) => void;
+    "teamGame:progress": (progress: TeamGameProgress) => void;
 };
 
 export type IPCCommands = {
@@ -172,6 +174,8 @@ export type IPCCommands = {
     "tachyon:sendEvent": (event: TachyonEvent) => void;
     "tachyon:request": (...args: unknown[]) => Promise<TachyonResponse>;
     "tachyon:requestStructured": (...args: unknown[]) => Promise<TachyonResponse>;
+    "teamGame:getStatus": () => IpcResult<TeamGameStatus>;
+    "teamGame:update": () => IpcResult<TeamGameUpdate>;
 };
 
 type Awaitable<T> = T | Promise<T>;

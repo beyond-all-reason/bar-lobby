@@ -1,6 +1,18 @@
 {
     "lobby": {
         "logic": {
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": "Dev mode olny.",
+                    "busy": "An upadte is adalrey rniunng.",
+                    "gameRunning": "Csole the gmae fisrt.",
+                    "invalidRepository": "The rospitroey must be an hptts URL whoutit a sign-in in it.",
+                    "invalidBranch": "That is not a bacnrh name.",
+                    "gitMissing": "Git is not inaellstd. Isnatll Git, then rsertat the cenlit.",
+                    "gitFailed": "Git failed: {details}",
+                    "updateFailed": "Uadpte failed: {details}"
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": "In-gmae seinttgs can't be cngeahd: a seinttgs flie can't be raed. The log has the daleits.",
@@ -604,6 +616,23 @@
                 "cancel": "Ceancl",
                 "tabClient": "Clneit seinttgs",
                 "tabGame": "Gmae seinttgs",
+                "teamGame": {
+                    "title": "Team gmae",
+                    "repository": "Roistorpey",
+                    "branch": "Bacnrh",
+                    "update": "Uadpte",
+                    "updating": "Uintpdag...",
+                    "notInstalled": "Not dodolnwaed yet",
+                    "replacesEdits": "Uadpte rlaceeps any lcoal cngaehs in {folder}. Pick it in Simksirh's Gmae seclet.",
+                    "tilesetMissing": "Tesielt tueetxrs not added: {details}. The gmae rnus; the teeilst shdaer lakcs tueetxrs.",
+                    "steps": {
+                        "clone": "Doanondlwig",
+                        "fetch": "Ftehcnig",
+                        "reset": "Uintpdag fleis",
+                        "tileset": "Tesielt tueetxrs",
+                        "rescan": "Rsannnecig geams"
+                    }
+                },
                 "engine": {
                     "resetToDefault": "Reest to dfauelt",
                     "advanced": "Acnveadd",

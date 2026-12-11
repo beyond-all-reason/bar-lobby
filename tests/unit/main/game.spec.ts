@@ -9,10 +9,11 @@ import type { Replay } from "@main/replays/replay";
 import { EditionRefusalError } from "@shared/edition";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { ensure, spawn, session, beginSession, engineLog } = vi.hoisted(() => {
+const { ensure, spawn, session, beginSession, engineLog, teamGame } = vi.hoisted(() => {
     const session = { started: vi.fn(), end: vi.fn(async () => undefined) };
     const engineLog = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-    return { ensure: vi.fn(), spawn: vi.fn(), session, beginSession: vi.fn(async () => session), engineLog };
+    const teamGame = { engine: undefined as string | undefined, updating: false };
+    return { ensure: vi.fn(), spawn: vi.fn(), session, beginSession: vi.fn(async () => session), engineLog, teamGame };
 });
 
 vi.mock("child_process", () => ({ spawn }));
@@ -23,6 +24,7 @@ vi.mock("@main/utils/start-script-converter", () => ({ startScriptConverter: { g
 vi.mock("@main/utils/logger", () => ({
     logger: (name: string) => (name === "[RECOIL ENGINE]" ? engineLog : { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }));
+vi.mock("@main/team-game/team-game", () => ({ readEngine: async () => teamGame.engine, isTeamGameUpdating: () => teamGame.updating }));
 vi.mock("@main/config/app", () => ({
     WRITE_DATA_PATH: "/state/data",
     REPLAYS_PATH: "/state/data/demos",
@@ -61,6 +63,18 @@ describe("GameAPI launch", () => {
             { type: "game", id: "Beyond All Reason test-1-abc" },
             { type: "map", id: "Quicksilver 1.2" },
         ]);
+    });
+
+    it("runs a team game script on the engine the team game names, and not while it updates", async () => {
+        const teamScript = script.replace("gametype=Beyond All Reason test-1-abc;", "gametype=BAR-team.sdd;");
+        teamGame.engine = "2026.11.08";
+        await expect(game.launchScript({ engineVersion: "2025.01.3", gameVersion: "byar:test", script: teamScript })).rejects.toThrow("spawned");
+        expect(ensure).toHaveBeenCalledWith(expect.arrayContaining([{ type: "engine", id: "2026.11.08" }]));
+
+        teamGame.updating = true;
+        await expect(game.launchScript({ engineVersion: "2025.01.3", gameVersion: "byar:test", script: teamScript })).rejects.toThrow("The team game is updating");
+        teamGame.engine = undefined;
+        teamGame.updating = false;
     });
 
     // Which content is refused is up to ensure, which is mocked here, so one refusal stands for all of them.

@@ -22,6 +22,7 @@ import type {
     ConfigApi,
     ShellApi,
     SteamApi,
+    TeamGameApi,
     TachyonApi,
     PathsApi,
 } from "@preload/preload";
@@ -46,6 +47,7 @@ declare global {
         engineSettings: EngineSettingsApi;
         steam: SteamApi;
         tachyon: TachyonApi;
+        teamGame: TeamGameApi;
         log: LogApi;
         autoUpdater: AutoUpdaterApi;
         barNavigation: BarNavigationApi;

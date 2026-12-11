@@ -1984,6 +1984,18 @@
     },
     "lobby": {
         "logic": {
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": null,
+                    "busy": null,
+                    "gameRunning": null,
+                    "invalidRepository": null,
+                    "invalidBranch": null,
+                    "gitMissing": null,
+                    "gitFailed": null,
+                    "updateFailed": null
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": null,
@@ -2587,6 +2599,23 @@
                 "cancel": null,
                 "tabClient": null,
                 "tabGame": null,
+                "teamGame": {
+                    "title": null,
+                    "repository": null,
+                    "branch": null,
+                    "update": null,
+                    "updating": null,
+                    "notInstalled": null,
+                    "replacesEdits": null,
+                    "tilesetMissing": null,
+                    "steps": {
+                        "clone": null,
+                        "fetch": null,
+                        "reset": null,
+                        "tileset": null,
+                        "rescan": null
+                    }
+                },
                 "engine": {
                     "resetToDefault": null,
                     "advanced": null,

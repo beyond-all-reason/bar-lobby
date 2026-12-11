@@ -1832,6 +1832,18 @@
     },
     "lobby": {
         "logic": {
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": "Dev mode only.",
+                    "busy": "An update is already running.",
+                    "gameRunning": "Close the game first.",
+                    "invalidRepository": "The repository must be an https URL without a sign-in in it.",
+                    "invalidBranch": "That is not a branch name.",
+                    "gitMissing": "Git is not installed. Install Git, then restart the client.",
+                    "gitFailed": "Git failed: {details}",
+                    "updateFailed": "Update failed: {details}"
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": "In-game settings can't be changed: a settings file can't be read. The log has the details.",
@@ -2435,6 +2447,23 @@
                 "cancel": "Cancel",
                 "tabClient": "Client settings",
                 "tabGame": "Game settings",
+                "teamGame": {
+                    "title": "Team game",
+                    "repository": "Repository",
+                    "branch": "Branch",
+                    "update": "Update",
+                    "updating": "Updating...",
+                    "notInstalled": "Not downloaded yet",
+                    "replacesEdits": "Update replaces any local changes in {folder}. Pick it in Skirmish's Game select.",
+                    "tilesetMissing": "Tileset textures not added: {details}. The game runs; the tileset shader lacks textures.",
+                    "steps": {
+                        "clone": "Downloading",
+                        "fetch": "Fetching",
+                        "reset": "Updating files",
+                        "tileset": "Tileset textures",
+                        "rescan": "Rescanning games"
+                    }
+                },
                 "engine": {
                     "resetToDefault": "Reset to default",
                     "advanced": "Advanced",

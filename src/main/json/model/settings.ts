@@ -24,4 +24,7 @@ export const settingsSchema = Type.Object({
     endedNormallyFilter: Type.Union([Type.Literal("true"), Type.Literal("false"), Type.Literal("null")], { default: "null" }),
     assetsPath: Type.String({ default: "" }),
     language: Type.Union([Type.String(), Type.Null()], { default: null }),
+    // Dev mode: the git repository and branch the team game folder follows.
+    teamGameRepository: Type.String({ default: "" }),
+    teamGameBranch: Type.String({ default: "team-release" }),
 });
