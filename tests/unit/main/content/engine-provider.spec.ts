@@ -45,4 +45,35 @@ describe("EngineProvider init", () => {
 
         expect(getConfigVars).not.toHaveBeenCalled();
     });
+
+    it("parses nested AIInfo.lua and AIOptions.lua definitions for installed engines", async () => {
+        const aiDir = path.join(state.dir, "2026.07.04", "AI", "Skirmish", "TestAI", "0.1");
+        await fs.mkdir(aiDir, { recursive: true });
+        await fs.writeFile(
+            path.join(aiDir, "AIInfo.lua"),
+            `return {
+                { key = "shortName", value = "TestAI" },
+                { key = "name", value = "Test AI" },
+                { key = "description", value = "A test AI" },
+                { key = "version", value = "0.1" },
+            }`
+        );
+        await fs.writeFile(
+            path.join(aiDir, "AIOptions.lua"),
+            `return {
+                { key = "difficulty", name = "Difficulty", desc = "AI difficulty", type = "number", def = 1, min = 1, max = 3, step = 1 },
+            }`
+        );
+
+        const provider = await new EngineProvider().init();
+        const engine = provider.availableVersions.get("2026.07.04");
+
+        expect(engine?.ais).toHaveLength(1);
+        expect(engine?.ais[0]).toMatchObject({
+            shortName: "TestAI",
+            name: "Test AI",
+            description: "A test AI",
+            version: "0.1",
+        });
+    });
 });

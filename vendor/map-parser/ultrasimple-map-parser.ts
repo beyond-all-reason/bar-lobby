@@ -5,7 +5,6 @@
 // SPDX-FileAttributionText: Original code from https://github.com/beyond-all-reason/map-parser, heavily rewritten here
 
 import { promises as fs } from "fs";
-import { glob } from "glob";
 import * as path from "path";
 import { readSpecificFile } from "@main/utils/extract-7z";
 import { springNameFromMapInfo } from "$/map-parser/map-name";
@@ -37,9 +36,8 @@ export class UltraSimpleMapParser {
     }
 
     protected async extractArchiveFiles(outPath: string) {
-        const files = glob.sync(`${outPath}/**/*`, {
-            windowsPathsNoEscape: true,
-        });
+        const matches = await Array.fromAsync(fs.glob("**/*", { cwd: outPath }));
+        const files = matches.map((entry) => path.join(outPath, entry));
         const smfPath = files.find((filePath) => filePath.match(/.*\.smf/))!;
         const mapInfoPath = files.find((filePath) => path.resolve(filePath) === path.join(outPath, "/", "mapinfo.lua"));
         const smfName = smfPath ? path.parse(smfPath).name : undefined;

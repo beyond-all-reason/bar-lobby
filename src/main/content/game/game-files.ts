@@ -7,7 +7,6 @@ import { SdpFile, SdpFileMeta } from "@main/content/game/sdp";
 import { BufferStream } from "@main/utils/buffer-stream";
 import { fileExists } from "@main/utils/file";
 import * as fs from "fs";
-import { glob } from "glob";
 import { Minimatch } from "minimatch";
 import * as path from "path";
 import util from "util";
@@ -56,11 +55,9 @@ export async function getGameFiles(packageMd5: string, filePattern: string | str
             }
             throw new Error(`Custom game directory not found for: ${gameDirName}`);
         })();
-        const patterns = Array.isArray(filePattern) ? filePattern : [filePattern];
-        const files = await glob(
-            patterns.map((pattern) => path.join(customGameDir, pattern)),
-            { windowsPathsNoEscape: true }
-        );
+        const patterns = (Array.isArray(filePattern) ? filePattern : [filePattern]).map((pattern) => pattern.replaceAll("\\", "/"));
+        const matches = await Array.fromAsync(fs.promises.glob(patterns, { cwd: customGameDir }));
+        const files = matches.map((entry) => path.join(customGameDir, entry));
         for (const file of files) {
             const sdpData = {
                 archivePath: file,
