@@ -24,7 +24,7 @@ Object.defineProperty(window, "auth", { value: { onChanged: vi.fn() }, writable:
 const { lobbyStore, initLobbyStore } = await import("@renderer/store/lobby.store");
 const { onWentOffline } = await import("@renderer/utils/offline-signal");
 const { createLocalLobbyListSource, AUTO_REFRESH_THROTTLE_MS } = await import("@renderer/composables/useLobbyList");
-const { reconcileTagsServer } = await import("@renderer/store/custom-lobbies.store");
+const { reconcileTagsServer } = await import("@renderer/logic/custom-lobbies");
 const { lobbyFilters, matchesFilters, activeFilters, removeDisabledFilters } = await import("@renderer/logic/lobby-list/filters");
 const { compareLobbies } = await import("@renderer/logic/lobby-list/sorts");
 const { formatRange, lobbyFilterChipDefs, lobbyFilterChips } = await import("@renderer/components/lobbies/list/lobby-filter-chips");

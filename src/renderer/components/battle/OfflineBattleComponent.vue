@@ -55,9 +55,9 @@ SPDX-License-Identifier: MIT
                         :map="battleStore.battleOptions.map"
                         :map-options="battleStore.battleOptions.mapOptions"
                         :teams="battleStore.teams"
-                        @update:map-options="battleStore.battleOptions.mapOptions = $event"
-                        @add-team="battleActions.addTeam"
-                        @remove-team="battleActions.removeTeam"
+                        @update:map-options="battleLogic.setMapOptions($event)"
+                        @add-team="battleLogic.addTeam"
+                        @remove-team="battleLogic.removeTeam"
                     />
                 </div>
                 <GameModeComponent />
@@ -98,7 +98,7 @@ SPDX-License-Identifier: MIT
                             :maps="[map.springName]"
                             :engines="battleStore.battleOptions.engineVersion ? [battleStore.battleOptions.engineVersion] : []"
                             :games="battleStore.battleOptions.gameVersion ? [battleStore.battleOptions.gameVersion] : []"
-                            @click="battleActions.startBattle"
+                            @click="battleLogic.startBattle"
                             >{{ t("lobby.components.battle.offlineBattleComponent.startTheGame") }}</DownloadContentButton
                         >
                     </div>
@@ -119,7 +119,8 @@ import Select from "@renderer/components/controls/Select.vue";
 import { Icon } from "@iconify/vue";
 import MapListModal from "@renderer/components/battle/MapListModal.vue";
 import MapOptionsModal from "@renderer/components/battle/MapOptionsModal.vue";
-import { battleActions, battleStore } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
+import { battleStore } from "@renderer/store/battle.store";
 import Button from "@renderer/components/controls/Button.vue";
 
 const { t } = useTypedI18n();
@@ -131,10 +132,12 @@ import MapBattlePreview from "@renderer/components/maps/MapBattlePreview.vue";
 import { MapData } from "@main/content/maps/map-data";
 import { settingsStore } from "@renderer/store/settings.store";
 import GameModeComponent from "@renderer/components/battle/GameModeComponent.vue";
+import { selectGameVersion } from "@renderer/logic/game";
 import { GameStatus, gameStore } from "@renderer/store/game.store";
 import DownloadContentButton from "@renderer/components/controls/DownloadContentButton.vue";
 import { editionLogic } from "@renderer/logic/edition";
-import { enginesStore, installedEngineVersions, selectEngineVersion } from "@renderer/store/engine.store";
+import { selectEngineVersion } from "@renderer/logic/engine";
+import { enginesStore, installedEngineVersions } from "@renderer/store/engine.store";
 import TerrainIcon from "@renderer/components/maps/filters/TerrainIcon.vue";
 import personIcon from "@iconify-icons/mdi/person-multiple";
 import gridIcon from "@iconify-icons/mdi/grid";
@@ -163,11 +166,11 @@ function openMapOptions() {
 
 function onGameSelected(gameVersion: string) {
     // battle.store mirrors the selection into battleOptions.gameVersion.
-    gameStore.selectedGameVersion = gameStore.availableGameVersions.get(gameVersion);
+    selectGameVersion(gameVersion);
 }
 
 function onMapSelected(map: MapData) {
-    battleStore.battleOptions.map = map;
+    battleLogic.setMap(map);
     mapListOpen.value = false;
 }
 </script>

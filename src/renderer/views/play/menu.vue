@@ -67,7 +67,7 @@ SPDX-License-Identifier: MIT
 import { useRouter } from "vue-router";
 import Panel from "@renderer/components/common/Panel.vue";
 import { settingsStore } from "@renderer/store/settings.store";
-import { battleStore } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
 import { useTypedI18n } from "@renderer/i18n";
 const { t } = useTypedI18n();
 
@@ -76,7 +76,7 @@ const router = useRouter();
 // Game mode handlers
 const startSkirmish = () => {
     //router.push("/play/skirmishVsAi");
-    battleStore.isSelectingGameMode = true;
+    battleLogic.setSelectingGameMode(true);
 };
 
 const startCampaign = () => {

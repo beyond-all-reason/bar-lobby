@@ -9,9 +9,9 @@ import type { GameVersion } from "@main/content/game/game-version";
 import { t } from "@renderer/i18n";
 import { editionLogic } from "@renderer/logic/edition";
 import { infosActions } from "@renderer/store/infos.store";
-import { mapsStore } from "@renderer/store/maps.store";
+import { mapsActions } from "@renderer/store/maps.store";
 import { enginesStore } from "@renderer/store/engine.store";
-import { gameStore } from "@renderer/store/game.store";
+import { gameActions } from "@renderer/store/game.store";
 import { Edition, editionFeatures } from "@shared/edition";
 
 function asEdition(edition: Edition) {
@@ -38,9 +38,10 @@ describe("editionLogic.refusalMessageKey", () => {
 
 describe("editionLogic.isUnavailable", () => {
     beforeEach(() => {
-        mapsStore.availableMapNames = new Set(["Quicksilver 1.2"]);
+        mapsActions.setAvailable(new Set(["Quicksilver 1.2"]));
         enginesStore.availableEngineVersions = [{ id: "2025.01.3", installed: true } as EngineVersion, { id: "2099.12.1", installed: false } as EngineVersion];
-        gameStore.availableGameVersions = new Map([["Beyond All Reason test-1-abc", {} as GameVersion]]);
+        gameActions.clearVersions();
+        gameActions.addVersions([{ gameVersion: "Beyond All Reason test-1-abc" } as GameVersion]);
     });
 
     it("finds missing content unavailable where it cannot be acquired", () => {

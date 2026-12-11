@@ -12,6 +12,16 @@ const battleStore = vi.hoisted(() => ({
 }));
 
 vi.mock("@renderer/store/battle.store", () => ({ battleStore }));
+vi.mock("@renderer/logic/battle", () => ({
+    battleLogic: {
+        setSelectingGameMode: (selecting: boolean) => {
+            battleStore.isSelectingGameMode = selecting;
+        },
+        setLobbyOpened: (opened: boolean) => {
+            battleStore.isLobbyOpened = opened;
+        },
+    },
+}));
 
 vi.mock("@renderer/components/misc/GameModeSelector.vue", () => ({
     default: {

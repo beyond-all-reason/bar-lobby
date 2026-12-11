@@ -84,13 +84,14 @@ import { audioApi } from "@renderer/audio/audio";
 import { fontFiles } from "@renderer/assets/assetFiles";
 import { brandingLogic } from "@renderer/logic/branding";
 import { currentBackground } from "@renderer/logic/background";
-import { fetchMissingMapImages, initMapsStore, syncMapsMetadata } from "@renderer/store/maps.store";
-import { initReplaysStore } from "@renderer/store/replays.store";
+import { fetchMissingMapImages, initMapsLogic, syncMapsMetadata } from "@renderer/logic/maps";
+import { initReplaysLogic } from "@renderer/logic/replays";
 import { db, initDb } from "@renderer/store/db";
 import { configStore } from "@renderer/store/config.store";
-import { initBattleStore } from "@renderer/store/battle.store";
+import { initBattleLogic } from "@renderer/logic/battle";
 import { defaultEngineInstalled, installedEngineVersions } from "@renderer/store/engine.store";
-import { downloadGame, gameStore } from "@renderer/store/game.store";
+import { downloadGame } from "@renderer/logic/game";
+import { gameStore } from "@renderer/store/game.store";
 import { contentsStore } from "@renderer/store/contents.store";
 import { isInProgress } from "@main/content/content-state";
 import { useDownloadProgress } from "@renderer/composables/useDownloadProgress";
@@ -306,8 +307,8 @@ currentBackground.value = randomFromArray([...brandingLogic.backgroundPool()]);
 const preloadSteps: [TranslationKey, () => Promise<unknown>][] = [
     ["lobby.components.misc.preloader.loadingFonts", loadAllFonts],
     ["lobby.components.misc.preloader.initializingIndexDB", initDb],
-    ["lobby.components.misc.preloader.initializingMaps", initMapsStore],
-    ["lobby.components.misc.preloader.initializingReplays", initReplaysStore],
+    ["lobby.components.misc.preloader.initializingMaps", initMapsLogic],
+    ["lobby.components.misc.preloader.initializingReplays", initReplaysLogic],
 ];
 
 const preloadStepWeight = PRELOAD_WEIGHT / preloadSteps.length;
@@ -550,7 +551,7 @@ onMounted(async () => {
     // Holding the user on a finished progress bar is worse than entering with a battle store that has
     // to recover on its own, and this screen has no way back once every stage has run.
     try {
-        await initBattleStore();
+        initBattleLogic();
     } catch (error) {
         console.error("Battle store failed to initialise", error);
     }

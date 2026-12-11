@@ -86,7 +86,8 @@ import AddBotModal from "@renderer/components/battle/AddBotModal.vue";
 import TeamComponent from "@renderer/components/battle/TeamComponent.vue";
 import { EngineAI } from "@main/content/engine/engine-version";
 import { Bot, isBot, isRaptor, isScavenger, Player } from "@main/game/battle/battle-types";
-import { battleWithMetadataStore, battleStore, battleActions } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
+import { battleStore, battleWithMetadataStore } from "@renderer/store/battle.store";
 import SpectatorsComponent from "@renderer/components/battle/SpectatorsComponent.vue";
 import { GameAI } from "@main/content/game/game-version";
 import { lobbyStore, lobby } from "@renderer/store/lobby.store";
@@ -110,7 +111,7 @@ function onBotSelected(bot: EngineAI | GameAI, teamId: string) {
             shortName: bot.shortName,
         });
     } else {
-        battleActions.addBot(bot, teamId);
+        battleLogic.addBot(bot, teamId);
     }
     botListOpen.value = false;
 }
@@ -119,7 +120,7 @@ function joinTeam(teamId: string) {
     if (battleStore.isOnline) {
         lobby.requestJoinAllyTeam(teamId);
     } else {
-        if (battleStore.me) battleActions.movePlayerToTeam(battleStore.me, teamId);
+        if (battleStore.me) battleLogic.movePlayerToTeam(battleStore.me, teamId);
     }
 }
 
@@ -132,7 +133,7 @@ function joinSpectators() {
     if (battleStore.isOnline) {
         lobby.requestSpectate();
     } else {
-        if (battleStore.me) battleActions.movePlayerToSpectators(battleStore.me);
+        if (battleStore.me) battleLogic.movePlayerToSpectators(battleStore.me);
     }
 }
 
@@ -219,11 +220,11 @@ function onDropTeam(event: DragEvent, teamId: string) {
         if ((isRaptor(draggedBot.value) || isScavenger(draggedBot.value)) && battleStore.teams[teamId].participants.length != 0) {
             draggedBot.value = null;
         } else {
-            battleActions.moveBotToTeam(draggedBot.value, teamId);
+            battleLogic.moveBotToTeam(draggedBot.value, teamId);
         }
     }
     if (draggedPlayer.value) {
-        battleActions.movePlayerToTeam(draggedPlayer.value, teamId);
+        battleLogic.movePlayerToTeam(draggedPlayer.value, teamId);
     }
 }
 
@@ -236,7 +237,7 @@ function onDropSpectators(event: DragEvent) {
         }
         return;
     }
-    battleActions.movePlayerToSpectators(draggedPlayer.value);
+    battleLogic.movePlayerToSpectators(draggedPlayer.value);
 }
 </script>
 

@@ -32,7 +32,8 @@ import { Lobby } from "@renderer/model/lobby";
 import { t } from "@renderer/i18n";
 import { subsManager } from "@renderer/store/users.store";
 import { db } from "@renderer/store/db";
-import { battleStore, battleActions } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
+import { battleStore } from "@renderer/store/battle.store";
 import { router } from "@renderer/router";
 import { onWentOffline } from "@renderer/utils/offline-signal";
 import { onTachyonConnected } from "@renderer/utils/connection-signal";
@@ -148,7 +149,7 @@ async function requestUnsubscribeList() {
  */
 async function requestCreateLobby(data: LobbyCreateRequestData) {
     try {
-        battleActions.resetToDefaultBattle(undefined, undefined, undefined, true);
+        battleLogic.resetToDefaultBattle(undefined, undefined, undefined, true);
         const response = await tachyonRequest("lobby/create", data);
         console.log("Tachyon: lobby/create:", response.status, response.data);
         parseLobbyResponseData(response.data, false);
@@ -172,7 +173,7 @@ async function requestCreateLobby(data: LobbyCreateRequestData) {
  */
 async function requestJoinLobby({ id, pushLobbyView }: { id: string; pushLobbyView: boolean }) {
     try {
-        battleActions.resetToDefaultBattle(undefined, undefined, undefined, true);
+        battleLogic.resetToDefaultBattle(undefined, undefined, undefined, true);
         const response = await tachyonRequest("lobby/join", { id: id });
         console.log("Tachyon: lobby/join:", response.status, response.data);
         parseLobbyResponseData(response.data, false);
@@ -377,7 +378,7 @@ async function requestLeaveLobby() {
         // Can't rejoin a battle tied to a lobby we're no longer in.
         tachyonStore.springConnectionDetails = undefined;
         tachyonStore.rejoinModalOpen = false;
-        battleActions.resetToDefaultBattle();
+        battleLogic.resetToDefaultBattle();
     }
 }
 
@@ -481,7 +482,7 @@ function onLobbyLeftEvent(data: LobbyLeftEventData) {
     if (!lobbyStore.activeLobby || lobbyStore.activeLobby.id != data.id) return;
     clearUserSubscriptions();
     lobbyStore.activeLobby = undefined;
-    battleActions.resetToDefaultBattle();
+    battleLogic.resetToDefaultBattle();
     // Can't rejoin a battle tied to a lobby we've been removed from (e.g. kick/ban).
     tachyonStore.springConnectionDetails = undefined;
     tachyonStore.rejoinModalOpen = false;

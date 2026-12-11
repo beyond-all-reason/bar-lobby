@@ -9,6 +9,7 @@ vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert: vi.fn
 
 const { router } = await import("@renderer/router");
 const { notificationsApi } = await import("@renderer/api/notifications");
+const { t } = await import("@renderer/i18n");
 const { appUi } = await import("@renderer/ui");
 
 describe("appUi", () => {
@@ -51,5 +52,51 @@ describe("appUi", () => {
         appUi.friendListFailed();
 
         expect(notificationsApi.alert).toHaveBeenCalledWith({ severity: "error", text: "Failed to fetch friend list." });
+    });
+
+    it("alerts when a content download fails", () => {
+        appUi.contentDownloadFailed();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: "Content download failed.", severity: "error" });
+    });
+
+    it("alerts when content removal fails", () => {
+        appUi.contentRemovalFailed();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: "Content removal failed.", severity: "error" });
+    });
+
+    it("alerts when a game download fails", () => {
+        appUi.gameDownloadFailed();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: "Game download failed.", severity: "error" });
+    });
+
+    it.each([
+        ["startBattle", "startBattle failed"],
+        ["launchScript", "launchScript failed"],
+        ["watchReplay", "watchReplay failed"],
+    ] as const)("alerts when %s fails", (action, expectedText) => {
+        appUi.gameLaunchFailed(action);
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: expectedText, severity: "error" });
+    });
+
+    it("alerts when a map download fails", () => {
+        appUi.mapDownloadFailed();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: "Map download failed.", severity: "error" });
+    });
+
+    it("warns when bot options could not be applied", () => {
+        appUi.botOptionsNotApplied();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: t("lobby.components.battle.botParticipant.optionsNotApplied"), severity: "warning" });
+    });
+
+    it("alerts when required battle content is missing", () => {
+        appUi.battleContentRequired();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: t("lobby.components.misc.initialSetup.contentRequired"), severity: "error" });
     });
 });

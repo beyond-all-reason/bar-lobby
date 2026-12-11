@@ -20,8 +20,8 @@ Object.assign(window.tachyon, {
 Object.defineProperty(window, "auth", { value: { onChanged: vi.fn() }, writable: true });
 
 const { lobby, lobbyStore } = await import("@renderer/store/lobby.store");
-const { mapsStore } = await import("@renderer/store/maps.store");
-const { gameStore } = await import("@renderer/store/game.store");
+const { mapsActions } = await import("@renderer/store/maps.store");
+const { gameActions } = await import("@renderer/store/game.store");
 const { enginesStore } = await import("@renderer/store/engine.store");
 const { meActions } = await import("@renderer/store/me.store");
 const { useLobbyContentReadiness } = await import("@renderer/composables/useLobbyContentReadiness");
@@ -37,8 +37,9 @@ const lobbyWith = (content: Partial<Pick<Lobby, "mapName" | "gameVersion" | "eng
 const engine = (id: string, installed: boolean) => ({ id, installed }) as EngineVersion;
 
 function installEverything() {
-    mapsStore.availableMapNames = new Set(["Map A"]);
-    gameStore.availableGameVersions = new Map([["game-1", { gameVersion: "game-1" } as GameVersion]]);
+    mapsActions.setAvailable(new Set(["Map A"]));
+    gameActions.clearVersions();
+    gameActions.addVersions([{ gameVersion: "game-1" } as GameVersion]);
     enginesStore.availableEngineVersions = [engine("engine-1", true)];
 }
 
@@ -55,8 +56,8 @@ describe("useLobbyContentReadiness", () => {
         scope = effectScope();
         meActions.assign({ userId: ME });
         lobbyStore.activeLobby = undefined;
-        mapsStore.availableMapNames = new Set();
-        gameStore.availableGameVersions = new Map();
+        mapsActions.setAvailable(new Set());
+        gameActions.clearVersions();
         enginesStore.availableEngineVersions = [];
     });
 
@@ -84,8 +85,8 @@ describe("useLobbyContentReadiness", () => {
     });
 
     it.each([
-        ["map", () => (mapsStore.availableMapNames = new Set())],
-        ["game", () => (gameStore.availableGameVersions = new Map())],
+        ["map", () => mapsActions.setAvailable(new Set())],
+        ["game", () => gameActions.clearVersions()],
         ["engine", () => (enginesStore.availableEngineVersions = [])],
         ["engine (listed but not installed)", () => (enginesStore.availableEngineVersions = [engine("engine-1", false)])],
     ])("is not ready when the %s is missing", (_name, removeContent) => {
@@ -100,24 +101,24 @@ describe("useLobbyContentReadiness", () => {
 
     it("only flags the map as needed when the map is the missing piece", () => {
         installEverything();
-        mapsStore.availableMapNames = new Set();
+        mapsActions.setAvailable(new Set());
         lobbyStore.activeLobby = lobbyWith();
         const { isMapNeeded } = mount();
         expect(isMapNeeded.value).toBe(true);
 
-        mapsStore.availableMapNames = new Set(["Map A"]);
-        gameStore.availableGameVersions = new Map();
+        mapsActions.setAvailable(new Set(["Map A"]));
+        gameActions.clearVersions();
         expect(isMapNeeded.value).toBe(false);
     });
 
     it("becomes ready once the missing content finishes installing", async () => {
         installEverything();
-        gameStore.availableGameVersions = new Map();
+        gameActions.clearVersions();
         lobbyStore.activeLobby = lobbyWith();
         mount();
         expect(requestStatus).toHaveBeenLastCalledWith({ isReady: false });
 
-        gameStore.availableGameVersions = new Map([["game-1", { gameVersion: "game-1" } as GameVersion]]);
+        gameActions.addVersions([{ gameVersion: "game-1" } as GameVersion]);
         await nextTick();
 
         expect(requestStatus).toHaveBeenLastCalledWith({ isReady: true });
@@ -141,7 +142,7 @@ describe("useLobbyContentReadiness", () => {
         lobbyStore.activeLobby = lobbyWith();
         mount();
 
-        mapsStore.availableMapNames = new Set(["Map A", "Map B"]);
+        mapsActions.setAvailable(new Set(["Map A", "Map B"]));
         lobbyStore.activeLobby = lobbyWith({ mapName: "Map B" });
         await nextTick();
 

@@ -2,11 +2,11 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { DownloadInfo } from "@main/content/downloads";
-import { reactive } from "vue";
+import type { DownloadInfo } from "@main/content/downloads";
+import { reactive, readonly } from "vue";
 
 // App updates only.
-export const downloadsStore: {
+const state: {
     isInitialized: boolean;
     updateDownloads: DownloadInfo[];
 } = reactive({
@@ -14,14 +14,13 @@ export const downloadsStore: {
     updateDownloads: [],
 });
 
-export function initDownloadsStore() {
-    if (downloadsStore.isInitialized) {
-        console.warn("Downloads store is already initialized. Skipping initialization.");
-        return;
-    }
-    window.autoUpdater.onDownloadUpdateProgress((downloadInfo) => {
-        downloadsStore.updateDownloads = downloadInfo ? [downloadInfo] : [];
-    });
+export const downloadsStore = readonly(state);
 
-    downloadsStore.isInitialized = true;
-}
+export const downloadsActions = {
+    setUpdateDownloads(downloads: DownloadInfo[]) {
+        state.updateDownloads = downloads;
+    },
+    initialized() {
+        state.isInitialized = true;
+    },
+};
