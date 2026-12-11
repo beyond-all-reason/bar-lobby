@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { net } from "electron";
 import { MapData, MapDownloadData } from "@main/content/maps/map-data";
 import { contentAPI } from "@main/content/content-api";
 import { ipcMain, BarIpcWebContents } from "@main/typed-ipc";
@@ -12,7 +13,7 @@ import { configService } from "@main/services/config.service";
 const FETCH_MAPS_TIMEOUT_MS = 15_000;
 
 async function fetchAllMaps(): Promise<[MapData[], MapDownloadData[]]> {
-    const maps = await fetch(configService.getConfig().mapsMetadataUrl, {
+    const maps = await net.fetch(configService.getConfig().mapsMetadataUrl, {
         signal: AbortSignal.timeout(FETCH_MAPS_TIMEOUT_MS),
     });
     const mapsAsObject = await maps.json();

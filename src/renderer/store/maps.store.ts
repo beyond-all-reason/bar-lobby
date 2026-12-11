@@ -64,34 +64,61 @@ async function init() {
             }
         }
     });
-    const liveMaps = await db.maps.toArray();
-    const nonLiveMaps = await db.nonLiveMaps.toArray();
-
-    for (const map of liveMaps) {
-        if (map.isInstalled) mapsStore.availableMapNames.add(map.springName);
-    }
-
-    for (const map of nonLiveMaps) {
-        if (map.isInstalled) mapsStore.availableMapNames.add(map.springName);
-    }
-
+    let installedOnDisk: string[] | undefined;
     try {
-        await refreshMapsStore();
+        installedOnDisk = await window.maps.getInstalledMapNames();
     } catch (error) {
-        console.warn("Failed to reconcile map install state from disk", error);
+        console.warn("Failed to read installed maps from disk, using cached install state", error);
+        const [liveMaps, nonLiveMaps] = await Promise.all([db.maps.toArray(), db.nonLiveMaps.toArray()]);
+        for (const map of liveMaps) {
+            if (map.isInstalled) mapsStore.availableMapNames.add(map.springName);
+        }
+        for (const map of nonLiveMaps) {
+            if (map.isInstalled) mapsStore.availableMapNames.add(map.springName);
+        }
+    }
+
+    // The disk is the truth once read: a failed write leaves the db stale, not the store.
+    if (installedOnDisk) {
+        try {
+            await applyInstalledMapNames(installedOnDisk);
+        } catch (error) {
+            console.warn("Failed to reconcile map install state from disk", error);
+        }
     }
 
     mapsStore.isInitialized = true;
 }
 
 export async function refreshMapsStore() {
-    const installedOnDisk = new Set(await window.maps.getInstalledMapNames());
+    await applyInstalledMapNames(await window.maps.getInstalledMapNames());
+}
+
+async function applyInstalledMapNames(names: string[]) {
+    const installedOnDisk = new Set(names);
     mapsStore.availableMapNames = installedOnDisk;
-    await db.maps.toCollection().modify((map) => {
-        map.isInstalled = installedOnDisk.has(map.springName);
-    });
-    await db.nonLiveMaps.toCollection().modify((map) => {
-        map.isInstalled = installedOnDisk.has(map.springName);
+    await db.transaction("rw", db.maps, db.nonLiveMaps, async () => {
+        const [liveMaps, nonLiveMaps] = await Promise.all([db.maps.toArray(), db.nonLiveMaps.toArray()]);
+
+        const changedLive = liveMaps
+            .filter((map) => Boolean(map.isInstalled) !== installedOnDisk.has(map.springName))
+            .map((map) => ({
+                ...map,
+                isInstalled: installedOnDisk.has(map.springName),
+            }));
+        if (changedLive.length > 0) {
+            await db.maps.bulkPut(changedLive);
+        }
+
+        const changedNonLive = nonLiveMaps
+            .filter((map) => Boolean(map.isInstalled) !== installedOnDisk.has(map.springName))
+            .map((map) => ({
+                ...map,
+                isInstalled: installedOnDisk.has(map.springName),
+            }));
+        if (changedNonLive.length > 0) {
+            await db.nonLiveMaps.bulkPut(changedNonLive);
+        }
     });
 }
 
