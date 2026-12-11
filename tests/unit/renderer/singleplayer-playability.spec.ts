@@ -26,9 +26,9 @@ const api = vi.hoisted(() => ({
 vi.mock("@renderer/api/singleplayer", () => ({ singleplayerApi: api }));
 
 const { infosActions } = await import("@renderer/store/infos.store");
-const { mapsStore } = await import("@renderer/store/maps.store");
+const { mapsActions } = await import("@renderer/store/maps.store");
 const { enginesStore } = await import("@renderer/store/engine.store");
-const { gameStore } = await import("@renderer/store/game.store");
+const { gameActions } = await import("@renderer/store/game.store");
 const { singleplayerActions } = await import("@renderer/store/singleplayer.store");
 const { initSingleplayerLogic, singleplayerLogic } = await import("@renderer/logic/singleplayer");
 
@@ -77,9 +77,10 @@ function campaign(missions: SingleplayerMission[], { compatibility = PLAYS_HERE,
 }
 
 beforeEach(() => {
-    mapsStore.availableMapNames = new Set([INSTALLED_MAP]);
+    mapsActions.setAvailable(new Set([INSTALLED_MAP]));
     enginesStore.availableEngineVersions = [{ id: ENGINE, installed: true } as EngineVersion];
-    gameStore.availableGameVersions = new Map([[GAME, {} as GameVersion]]);
+    gameActions.clearVersions();
+    gameActions.addVersions([{ gameVersion: GAME } as GameVersion]);
     asEdition("steam", { engine: ENGINE, game: GAME });
 });
 
@@ -109,10 +110,8 @@ describe("an item's engine and game", () => {
     // The install's default pair is only what skirmish uses.
     it("may use any installed engine and game, not only the install's default pair", () => {
         enginesStore.availableEngineVersions = [{ id: ENGINE, installed: true } as EngineVersion, { id: "2025.06.01", installed: true } as EngineVersion];
-        gameStore.availableGameVersions = new Map([
-            [GAME, {} as GameVersion],
-            [OTHER_GAME, {} as GameVersion],
-        ]);
+        gameActions.clearVersions();
+        gameActions.addVersions([{ gameVersion: GAME } as GameVersion, { gameVersion: OTHER_GAME } as GameVersion]);
 
         expect(singleplayerLogic.itemUnplayable(scenario(INSTALLED_MAP, { compatibility: PLAYS_ELSEWHERE }))).toBeUndefined();
         expect(singleplayerLogic.itemUnplayable(scenario(INSTALLED_MAP, { compatibility: [{ engineVersion: "2025.06.01", gameVersions: [GAME] }] }))).toBeUndefined();
@@ -218,7 +217,7 @@ describe("the log", () => {
             `Tutorial unavailable: river-crossing "Mission river-crossing" needs engine ${ENGINE} with game ${OTHER_GAME}, which this install does not have`,
         ]);
 
-        mapsStore.availableMapNames = new Set([INSTALLED_MAP, "Unrelated 1.0"]);
+        mapsActions.setAvailable(new Set([INSTALLED_MAP, "Unrelated 1.0"]));
         await nextTick();
         expect(warn).toHaveBeenCalledTimes(5);
 
@@ -229,12 +228,12 @@ describe("the log", () => {
 
     // The installed maps can arrive after the content.
     it("logs an item once it can't be played, not only when the content arrives", async () => {
-        mapsStore.availableMapNames = new Set([MISSING_MAP]);
+        mapsActions.setAvailable(new Set([MISSING_MAP]));
         load([scenario(MISSING_MAP)]);
         await nextTick();
         expect(warn).not.toHaveBeenCalled();
 
-        mapsStore.availableMapNames = new Set();
+        mapsActions.setAvailable(new Set());
         await nextTick();
         expect(warn).toHaveBeenCalledTimes(1);
     });

@@ -4,7 +4,7 @@
 
 import { ContentRef } from "@main/content/content-ref";
 import DownloadContentButton from "@renderer/components/controls/DownloadContentButton.vue";
-import { contentsStore } from "@renderer/store/contents.store";
+import { contentsActions } from "@renderer/store/contents.store";
 import type { EditionFeatures } from "@shared/edition";
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,8 +39,8 @@ vi.mock("@renderer/i18n", () => ({
 }));
 vi.mock("@renderer/router", () => ({ router: { push: vi.fn() } }));
 
-vi.mock("@renderer/api/notifications", () => ({
-    notificationsApi: { alert: vi.fn() },
+vi.mock("@renderer/logic/ui", () => ({
+    ui: { contentDownloadFailed: vi.fn() },
 }));
 // Cuts off the chat -> lobby -> battle store chain pulled in transitively, which this component has nothing to do with.
 vi.mock("@renderer/store/lobby.store", () => ({ lobbyStore: { activeLobby: undefined } }));
@@ -73,8 +73,7 @@ describe("DownloadContentButton", () => {
     beforeEach(() => {
         missing.mockReset().mockResolvedValue([]);
         ensure.mockReset().mockResolvedValue(undefined);
-        contentsStore.inFlight = [];
-        contentsStore.revision = 0;
+        contentsActions.seed([], []);
         edition.features = standalone;
     });
 
@@ -89,7 +88,7 @@ describe("DownloadContentButton", () => {
         expect(wrapper.find(".quick-download-button").exists()).toBe(true);
 
         missing.mockResolvedValue([]);
-        contentsStore.revision++;
+        contentsActions.applyChanged([], [], 0);
         await flushPromises();
 
         expect(wrapper.get(".quick-play-button").attributes("disabled")).toBeUndefined();
@@ -105,7 +104,7 @@ describe("DownloadContentButton", () => {
         await flushPromises();
         const stale = deferred.length - 1;
 
-        contentsStore.revision++;
+        contentsActions.applyChanged([], [], 0);
         await flushPromises();
 
         expect(deferred.length).toBeGreaterThan(stale + 1);
@@ -167,7 +166,7 @@ describe("DownloadContentButton", () => {
         const wrapper = mountButton();
         await flushPromises();
 
-        contentsStore.inFlight = [{ type: "map", id: "Quicksilver", status: "acquiring", currentBytes: 1, totalBytes: 2, progress: 0.5, attempts: 1 }];
+        contentsActions.seed([{ type: "map", id: "Quicksilver", status: "acquiring", currentBytes: 1, totalBytes: 2, progress: 0.5, attempts: 1 }], []);
         await flushPromises();
 
         expect(wrapper.text()).toContain("downloading");

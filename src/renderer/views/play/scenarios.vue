@@ -86,7 +86,8 @@ import { useDexieLiveQueryWithDeps } from "@renderer/composables/useDexieLiveQue
 import Markdown from "@renderer/components/misc/Markdown.vue";
 import DownloadContentButton from "@renderer/components/controls/DownloadContentButton.vue";
 import { gameApi } from "@renderer/api/game";
-import { GameStatus, gameStore, launchScript } from "@renderer/store/game.store";
+import { launchScript } from "@renderer/logic/game";
+import { GameStatus, gameStore } from "@renderer/store/game.store";
 import { useTypedI18n } from "@renderer/i18n";
 import { editionLogic } from "@renderer/logic/edition";
 

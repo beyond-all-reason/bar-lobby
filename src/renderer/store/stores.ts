@@ -2,13 +2,13 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { initContentsStore } from "@renderer/store/contents.store";
-import { initGameStore } from "@renderer/store/game.store";
 import { connectionLogic, initConnectionLogic } from "@renderer/logic/connection";
 import { initConfigLogic } from "@renderer/logic/config";
+import { initContentsLogic } from "@renderer/logic/contents";
 import { initCustomLobbiesLogic } from "@renderer/logic/custom-lobbies";
 import { initDownloadsLogic } from "@renderer/logic/downloads";
 import { initEnginesLogic } from "@renderer/logic/engine";
+import { initGameLogic } from "@renderer/logic/game";
 import { initInfosLogic } from "@renderer/logic/infos";
 import { initMatchmakingLogic } from "@renderer/logic/matchmaking";
 import { initMeLogic } from "@renderer/logic/me";
@@ -28,8 +28,8 @@ export async function initPreMountStores() {
         initInfosLogic(),
         initSingleplayerLogic(),
         initEngineSettingsLogic(),
-        initGameStore(),
-        initContentsStore(),
+        initGameLogic(),
+        initContentsLogic(),
         initDownloadsLogic(),
         initEnginesLogic(),
         Promise.all([initConnectionLogic(), initTachyonStore()]).then(() =>

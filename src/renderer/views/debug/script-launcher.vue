@@ -18,7 +18,8 @@ SPDX-License-Identifier: MIT
 <script lang="ts" setup>
 import { computed, ref, watch } from "vue";
 import { configStore } from "@renderer/store/config.store";
-import { gameStore, launchScript } from "@renderer/store/game.store";
+import { launchScript } from "@renderer/logic/game";
+import { gameStore } from "@renderer/store/game.store";
 import { enginesStore } from "@renderer/store/engine.store";
 import { mapsStore } from "@renderer/store/maps.store";
 import Button from "@renderer/components/controls/Button.vue";

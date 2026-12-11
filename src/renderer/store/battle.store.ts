@@ -8,14 +8,14 @@ import { MapData } from "@main/content/maps/map-data";
 import { Battle, BattleWithMetadata, Bot, isBot, isPlayer, isRaptor, isScavenger, isScavengerOrRaptor, Player, StartPosType, Team, GameModeID } from "@main/game/battle/battle-types";
 import { enginesStore } from "@renderer/store/engine.store";
 import { gameStore } from "@renderer/store/game.store";
-import { getRandomMap } from "@renderer/store/maps.store";
+import { getRandomMap } from "@renderer/logic/maps";
 import { me, meActions } from "@renderer/store/me.store";
 import { deepToRaw } from "@renderer/utils/deep-toraw";
 import { eastVsWestStartBoxes, getCurrentStartBoxes as getCurrentStartBoxesFromOptions } from "@renderer/utils/battle-map-options";
 import { notificationsApi } from "@renderer/api/notifications";
 import { StartBox } from "tachyon-protocol/types";
 import { reactive, readonly, watch } from "vue";
-import { startBattle as startGame } from "@renderer/store/game.store";
+import { startBattle as startGame } from "@renderer/logic/game";
 import { t, type TranslationKey } from "@renderer/i18n";
 import { Faction } from "@shared/battle-types";
 

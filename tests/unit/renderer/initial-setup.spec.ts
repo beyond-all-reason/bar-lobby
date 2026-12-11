@@ -81,8 +81,8 @@ vi.mock("@renderer/composables/useDownloadProgress", async () => {
 });
 vi.mock("@renderer/audio/audio", () => ({ audioApi: { load: vi.fn() } }));
 vi.mock("@renderer/assets/assetFiles", () => ({ backgroundImages: { only: "background.png" }, fontFiles: {} }));
-vi.mock("@renderer/store/maps.store", () => ({
-    initMapsStore: vi.fn(),
+vi.mock("@renderer/logic/maps", () => ({
+    initMapsLogic: vi.fn(),
     syncMapsMetadata: async () => waitFor("sync"),
     fetchMissingMapImages: vi.fn(),
 }));
@@ -106,8 +106,8 @@ vi.mock("@renderer/store/engine.store", () => ({
         },
     },
 }));
+vi.mock("@renderer/logic/game", () => ({ downloadGame: vi.fn() }));
 vi.mock("@renderer/store/game.store", () => ({
-    downloadGame: vi.fn(),
     gameStore: {
         get availableGameVersions() {
             return setup.hasGame ? new Map([["byar:test", {}]]) : new Map();

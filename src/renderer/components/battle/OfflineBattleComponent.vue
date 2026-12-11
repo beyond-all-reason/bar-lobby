@@ -131,6 +131,7 @@ import MapBattlePreview from "@renderer/components/maps/MapBattlePreview.vue";
 import { MapData } from "@main/content/maps/map-data";
 import { settingsStore } from "@renderer/store/settings.store";
 import GameModeComponent from "@renderer/components/battle/GameModeComponent.vue";
+import { selectGameVersion } from "@renderer/logic/game";
 import { GameStatus, gameStore } from "@renderer/store/game.store";
 import DownloadContentButton from "@renderer/components/controls/DownloadContentButton.vue";
 import { editionLogic } from "@renderer/logic/edition";
@@ -164,7 +165,7 @@ function openMapOptions() {
 
 function onGameSelected(gameVersion: string) {
     // battle.store mirrors the selection into battleOptions.gameVersion.
-    gameStore.selectedGameVersion = gameStore.availableGameVersions.get(gameVersion);
+    selectGameVersion(gameVersion);
 }
 
 function onMapSelected(map: MapData) {

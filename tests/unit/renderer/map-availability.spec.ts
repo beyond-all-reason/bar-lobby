@@ -39,7 +39,6 @@ const { settledListeners, mapAddedListeners, mapDeletedListeners, installedOnDis
     };
 });
 
-vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert: vi.fn() } }));
 vi.mock("@renderer/store/db", () => ({
     db: {
         transaction: async (_mode: string, _t1: unknown, _t2: unknown, cb: () => Promise<unknown>) => await cb(),
@@ -57,8 +56,8 @@ vi.mock("@renderer/store/db", () => ({
         },
     },
 }));
-vi.mock("@renderer/store/contents.store", () => ({
-    onContentSettled: (callback: (refs: ContentPresence[]) => void) => settledListeners.push(callback),
+vi.mock("@renderer/api/content", () => ({
+    contentApi: { onSettled: (callback: (refs: ContentPresence[]) => void) => settledListeners.push(callback) },
 }));
 vi.stubGlobal(
     "window",
@@ -75,27 +74,35 @@ vi.stubGlobal(
     })
 );
 
-import { initMapsStore, mapsStore, refreshMapsStore } from "@renderer/store/maps.store";
-
 const map = (id: string, present: boolean): ContentPresence => ({ type: "map", id, present });
 
 describe("map availability", () => {
     let settled: (refs: ContentPresence[]) => void;
+    let initMapsLogic: (typeof import("@renderer/logic/maps"))["initMapsLogic"];
+    let refreshMaps: (typeof import("@renderer/logic/maps"))["refreshMaps"];
+    let mapsStore: (typeof import("@renderer/store/maps.store"))["mapsStore"];
 
-    beforeEach(async () => {
+    async function loadFreshMaps() {
+        vi.resetModules();
         settledListeners.length = 0;
         mapAddedListeners.length = 0;
         mapDeletedListeners.length = 0;
+        const [logic, store] = await Promise.all([import("@renderer/logic/maps"), import("@renderer/store/maps.store")]);
+        initMapsLogic = logic.initMapsLogic;
+        refreshMaps = logic.refreshMaps;
+        mapsStore = store.mapsStore;
+    }
+
+    beforeEach(async () => {
         installedOnDisk.names = [];
         liveRows.length = 0;
         nonLiveRows.length = 0;
         liveBulkPut.mockClear();
         nonLiveBulkPut.mockClear();
         getInstalledError.current = null;
-        mapsStore.isInitialized = false;
-        mapsStore.availableMapNames = new Set();
+        await loadFreshMaps();
 
-        await initMapsStore();
+        await initMapsLogic();
         settled = settledListeners[0];
     });
 
@@ -133,39 +140,39 @@ describe("map availability", () => {
         liveRows.push({ springName: "AlreadyInstalled", isInstalled: true }, { springName: "NewlyInstalled", isInstalled: false });
         installedOnDisk.names = ["AlreadyInstalled", "NewlyInstalled"];
 
-        await refreshMapsStore();
+        await refreshMaps();
 
         expect(liveBulkPut).toHaveBeenCalledOnce();
         expect(liveBulkPut).toHaveBeenCalledWith([{ springName: "NewlyInstalled", isInstalled: true }]);
 
         liveBulkPut.mockClear();
-        await refreshMapsStore();
+        await refreshMaps();
 
         expect(liveBulkPut).not.toHaveBeenCalled();
     });
 
     it("falls back to cached IndexedDB install state when reading disk fails", async () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        mapsStore.isInitialized = false;
-        mapsStore.availableMapNames = new Set();
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        await loadFreshMaps();
         liveRows.push({ springName: "CachedMap", isInstalled: true });
         getInstalledError.current = new Error("disk unavailable");
 
-        await initMapsStore();
+        await initMapsLogic();
 
         expect(mapsStore.availableMapNames.has("CachedMap")).toBe(true);
+        error.mockRestore();
         warn.mockRestore();
     });
 
     it("keeps the disk's word when writing install state to IndexedDB fails", async () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        mapsStore.isInitialized = false;
-        mapsStore.availableMapNames = new Set();
+        await loadFreshMaps();
         liveRows.push({ springName: "DeletedMap", isInstalled: true });
         installedOnDisk.names = ["OnDisk"];
         liveBulkPut.mockRejectedValueOnce(new Error("quota exceeded"));
 
-        await initMapsStore();
+        await initMapsLogic();
 
         expect([...mapsStore.availableMapNames]).toEqual(["OnDisk"]);
         expect(mapsStore.isInitialized).toBe(true);

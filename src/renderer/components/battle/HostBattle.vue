@@ -186,7 +186,7 @@ import Select from "@renderer/components/controls/Select.vue";
 import Flag from "@renderer/components/misc/Flag.vue";
 import { lobby } from "@renderer/store/lobby.store";
 import { rand } from "@vueuse/core";
-import { getRandomMap } from "@renderer/store/maps.store";
+import { getRandomMap } from "@renderer/logic/maps";
 import { MapData } from "@main/content/maps/map-data";
 import { Lobby } from "@renderer/model/lobby";
 import Textbox from "@renderer/components/controls/Textbox.vue";
