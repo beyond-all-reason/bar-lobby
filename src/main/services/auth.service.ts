@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { getLobbyServer } from "@main/config/server";
-import { authenticate, renewAccessToken, TokenRequestError, TokenResponse } from "@main/oauth2/oauth2";
+import { authenticate, type AuthorizationBrowserLaunch, renewAccessToken, TokenRequestError, TokenResponse } from "@main/oauth2/oauth2";
 import { Signal } from "$/jaz-ts-utils/signal";
 import type { StoredIdentity } from "@main/model/user";
 import { accountService } from "@main/services/account.service";
@@ -18,6 +18,8 @@ export interface AuthState {
     authenticated: boolean;
     reason?: AuthLossReason;
 }
+
+export type AuthBrowserLaunch = AuthorizationBrowserLaunch;
 
 const RENEW_AT_FRACTION_OF_LIFETIME = 0.5;
 const TRANSIENT_RETRY_MS = 60 * 1000;
@@ -34,6 +36,7 @@ let session = 0;
 // that telling the renderer is one subscriber rather than the only way anything
 // hears about it.
 const onChanged = new Signal<AuthState>();
+const onBrowserLaunch = new Signal<AuthBrowserLaunch | null>();
 
 function describeError(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
@@ -132,12 +135,12 @@ async function onRenewalFailed(error: unknown) {
     setAuthenticated(false, "error");
 }
 
-async function acquireTokens(interactive: boolean): Promise<TokenResponse> {
+async function acquireTokens(interactive: boolean, reportBrowserLaunch: (launch: AuthBrowserLaunch) => void): Promise<TokenResponse> {
     const refreshToken = await accountService.getRefreshToken();
     if (!refreshToken) {
         if (!interactive) throw new TokenRequestError("invalid_grant", "No stored credentials");
 
-        return authenticate();
+        return authenticate(reportBrowserLaunch);
     }
 
     try {
@@ -158,15 +161,21 @@ async function acquireTokens(interactive: boolean): Promise<TokenResponse> {
         // token always fails and the user has to click again.
         log.info(`Stored refresh token was rejected (${kind}), falling back to interactive sign in`);
 
-        return authenticate();
+        return authenticate(reportBrowserLaunch);
     }
 }
 
 async function signIn(interactive: boolean) {
     const startedIn = session;
     const server = getLobbyServer();
+    let launchedBrowser = false;
+    const reportBrowserLaunch = (launch: AuthBrowserLaunch) => {
+        if (startedIn !== session) return;
+        launchedBrowser = true;
+        onBrowserLaunch.dispatch(launch);
+    };
     try {
-        const tokens = await acquireTokens(interactive);
+        const tokens = await acquireTokens(interactive, reportBrowserLaunch);
         // Sign out doesn't wait for the browser, so the session this was for may be gone.
         if (startedIn !== session) {
             log.info("Discarding a sign in that finished after sign out");
@@ -186,6 +195,10 @@ async function signIn(interactive: boolean) {
         setAuthenticated(false, kind === "invalid_grant" ? "expired" : "error");
 
         throw error;
+    } finally {
+        if (launchedBrowser && startedIn === session) {
+            onBrowserLaunch.dispatch(null);
+        }
     }
 }
 
@@ -195,6 +208,7 @@ async function signIn(interactive: boolean) {
 async function signOut() {
     session++;
     stopRenewal();
+    onBrowserLaunch.dispatch(null);
     await accountService.wipe();
     setAuthenticated(false, "signed-out");
 }
@@ -243,6 +257,7 @@ async function init() {
 
 function registerIpcHandlers(webContents: BarIpcWebContents) {
     onChanged.add((next) => webContents.send("auth:changed", next));
+    onBrowserLaunch.add((launch) => webContents.send("auth:browserLaunch", launch));
 
     ipcMain.handle("auth:login", (_event, interactive) => signIn(interactive ?? true));
     ipcMain.handle("auth:logout", () => signOut());
@@ -257,4 +272,5 @@ export const authService = {
     getAccessToken,
     setIdentity,
     onChanged,
+    onBrowserLaunch,
 };

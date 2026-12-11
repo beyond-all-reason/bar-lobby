@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-import type { AuthState } from "@main/services/auth.service";
+import type { AuthBrowserLaunch, AuthState } from "@main/services/auth.service";
 import type { StoredIdentity } from "@main/model/user";
 import type { BattleWithMetadata } from "@main/game/battle/battle-types";
 import type { BattleStartRequestData } from "tachyon-protocol/types";
@@ -61,6 +61,7 @@ export type IPCEvents = {
     "tachyon:disconnected": () => void;
     "tachyon:event": (event: TachyonEvent) => void;
     "auth:changed": (state: AuthState) => void;
+    "auth:browserLaunch": (launch: AuthBrowserLaunch | null) => void;
     "singleplayer:saveChanged": (change: SaveChange) => void;
     "singleplayer:suspendedChanged": (change: SuspendedChange) => void;
     "engineSettings:changed": (view: EngineSettingsView) => void;

@@ -181,7 +181,12 @@
                 "changeAccount": "Canghe anccout",
                 "playOffline": "Paly Oniflfe",
                 "needToLogIn": "log in?",
-                "needToLogInToAccess": "You need to log in to acsces oninle feteruas."
+                "needToLogInToAccess": "You need to log in to acsces oninle feteruas.",
+                "browserOpenFailed": "Culod not oepn your web bwerosr alutcaltiaomy. Oepn tihs lnik maulnlay to sign in:",
+                "browserDidNotOpen": "Web bwerosr didn't oepn?",
+                "openLinkManually": "Oepn tihs lnik in your web bwerosr to sign in:",
+                "copyLink": "Copy lnik",
+                "linkCopied": "Cpieod!"
             }
         },
         "library": {

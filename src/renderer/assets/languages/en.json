@@ -2012,7 +2012,12 @@
                 "changeAccount": "Change account",
                 "playOffline": "Play Offline",
                 "needToLogIn": "log in?",
-                "needToLogInToAccess": "You need to log in to access online features."
+                "needToLogInToAccess": "You need to log in to access online features.",
+                "browserOpenFailed": "Could not open your web browser automatically. Open this link manually to sign in:",
+                "browserDidNotOpen": "Web browser didn't open?",
+                "openLinkManually": "Open this link in your web browser to sign in:",
+                "copyLink": "Copy link",
+                "linkCopied": "Copied!"
             }
         },
         "library": {
