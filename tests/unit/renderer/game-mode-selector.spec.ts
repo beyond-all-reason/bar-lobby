@@ -9,8 +9,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const loadGameMode = vi.hoisted(() => vi.fn());
 
-vi.mock("@renderer/store/battle.store", () => ({
-    battleActions: { loadGameMode },
+vi.mock("@renderer/logic/battle", () => ({
+    battleLogic: { loadGameMode },
 }));
 
 vi.mock("@renderer/i18n", () => ({

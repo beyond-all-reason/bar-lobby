@@ -43,7 +43,8 @@ import { type GameModeWithOptions, GameModeID } from "@main/game/battle/battle-t
 import LuaOptionsModal from "@renderer/components/battle/LuaOptionsModal.vue";
 import Button from "@renderer/components/controls/Button.vue";
 import Select from "@renderer/components/controls/Select.vue";
-import { battleActions, battleStore, getTranslatedGameMode } from "@renderer/store/battle.store";
+import { battleLogic, getTranslatedGameMode } from "@renderer/logic/battle";
+import { battleStore } from "@renderer/store/battle.store";
 import { gameStore } from "@renderer/store/game.store";
 import { ref, watch } from "vue";
 import { useTypedI18n } from "@renderer/i18n";
@@ -84,11 +85,11 @@ async function openGameOptions() {
 }
 
 async function onGameModeSelected(gameMode: GameModeWithOptions) {
-    await battleActions.loadGameMode(gameMode.id);
+    await battleLogic.loadGameMode(gameMode.id);
 }
 
 function onOptionsChanged(options: Record<string, boolean | string | number>) {
-    battleStore.battleOptions.gameMode.options = options;
+    battleLogic.setGameModeOptions(options);
 }
 </script>
 

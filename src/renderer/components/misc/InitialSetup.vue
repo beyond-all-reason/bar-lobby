@@ -88,7 +88,7 @@ import { fetchMissingMapImages, initMapsLogic, syncMapsMetadata } from "@rendere
 import { initReplaysLogic } from "@renderer/logic/replays";
 import { db, initDb } from "@renderer/store/db";
 import { configStore } from "@renderer/store/config.store";
-import { initBattleStore } from "@renderer/store/battle.store";
+import { initBattleLogic } from "@renderer/logic/battle";
 import { defaultEngineInstalled, installedEngineVersions } from "@renderer/store/engine.store";
 import { downloadGame } from "@renderer/logic/game";
 import { gameStore } from "@renderer/store/game.store";
@@ -551,7 +551,7 @@ onMounted(async () => {
     // Holding the user on a finished progress bar is worse than entering with a battle store that has
     // to recover on its own, and this screen has no way back once every stage has run.
     try {
-        await initBattleStore();
+        initBattleLogic();
     } catch (error) {
         console.error("Battle store failed to initialise", error);
     }

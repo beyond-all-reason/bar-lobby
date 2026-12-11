@@ -92,7 +92,7 @@ vi.mock("@renderer/store/db", () => ({
     db: { maps: { filter: () => ({ count: async () => setup.installedMaps }) } },
 }));
 vi.mock("@renderer/store/config.store", () => ({ configStore: { defaultMaps: ["Quicksilver"], latestGameVersion: "byar:test", defaultEngineVersion: "2025.01.3" } }));
-vi.mock("@renderer/store/battle.store", () => ({ initBattleStore: vi.fn() }));
+vi.mock("@renderer/logic/battle", () => ({ initBattleLogic: vi.fn() }));
 // Getters rather than computeds, which would cache whatever the first test installed.
 vi.mock("@renderer/store/engine.store", () => ({
     defaultEngineInstalled: {

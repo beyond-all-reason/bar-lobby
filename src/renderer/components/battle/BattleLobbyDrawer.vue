@@ -10,12 +10,13 @@ SPDX-License-Identifier: MIT
             <OfflineBattleComponent />
         </Panel>
     </div>
-    <div class="backdrop" @click="battleStore.isLobbyOpened = false" v-if="battleStore.isLobbyOpened"></div>
+    <div class="backdrop" @click="battleLogic.setLobbyOpened(false)" v-if="battleStore.isLobbyOpened"></div>
 </template>
 
 <script lang="ts" setup>
 import OfflineBattleComponent from "@renderer/components/battle/OfflineBattleComponent.vue";
 import Panel from "@renderer/components/common/Panel.vue";
+import { battleLogic } from "@renderer/logic/battle";
 import { battleStore } from "@renderer/store/battle.store";
 import { onKeyDown } from "@vueuse/core";
 import { isAnyModalOpen } from "@renderer/composables/useModalStack";
@@ -26,7 +27,7 @@ import { useRoute } from "vue-router";
 const route = useRoute();
 watch(
     () => route.path,
-    () => (battleStore.isLobbyOpened = false)
+    () => battleLogic.setLobbyOpened(false)
 );
 
 onKeyDown(
@@ -36,7 +37,7 @@ onKeyDown(
         if (battleStore.isLobbyOpened && !isAnyModalOpen.value) {
             e.preventDefault();
             e.stopPropagation();
-            battleStore.isLobbyOpened = false;
+            battleLogic.setLobbyOpened(false);
         }
     },
     { target: document }

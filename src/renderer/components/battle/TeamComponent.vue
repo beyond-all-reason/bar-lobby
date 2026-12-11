@@ -61,7 +61,8 @@ import BotParticipant from "@renderer/components/battle/BotParticipant.vue";
 import PlayerParticipant from "@renderer/components/battle/PlayerParticipant.vue";
 import Button from "@renderer/components/controls/Button.vue";
 import { Bot, isBot, isPlayer, isRaptor, isScavenger, Player } from "@main/game/battle/battle-types";
-import { battleActions, battleWithMetadataStore } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
+import { battleWithMetadataStore } from "@renderer/store/battle.store";
 
 const { t } = useTypedI18n();
 
@@ -83,7 +84,7 @@ const memberCount = computed(() => {
 
 const maxPlayersPerTeam = computed(() => {
     if (!battleWithMetadataStore.battleOptions.map) return 1;
-    return battleActions.getMaxPlayersPerTeam();
+    return battleLogic.getMaxPlayersPerTeam();
 });
 
 function isRaptorTeam(teamId: string) {

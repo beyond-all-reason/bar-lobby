@@ -18,14 +18,14 @@ SPDX-License-Identifier: MIT
 <script lang="ts" setup>
 import { onActivated } from "vue";
 import { useRouter } from "vue-router";
-import { battleStore } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
 import Button from "@renderer/components/controls/Button.vue";
 
 const router = useRouter();
 const route = router.currentRoute.value;
 
 function openGameModeSelector() {
-    battleStore.isSelectingGameMode = true;
+    battleLogic.setSelectingGameMode(true);
 }
 
 onActivated(openGameModeSelector);

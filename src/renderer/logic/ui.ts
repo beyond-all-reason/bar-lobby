@@ -17,6 +17,8 @@ export interface Ui {
     gameDownloadFailed(): void;
     gameLaunchFailed(action: GameLaunchAction): void;
     mapDownloadFailed(): void;
+    botOptionsNotApplied(): void;
+    battleContentRequired(): void;
 }
 
 let implementation: Ui | undefined;
@@ -45,4 +47,6 @@ export const ui: Ui = {
     gameDownloadFailed: () => provided()?.gameDownloadFailed(),
     gameLaunchFailed: (action) => provided()?.gameLaunchFailed(action),
     mapDownloadFailed: () => provided()?.mapDownloadFailed(),
+    botOptionsNotApplied: () => provided()?.botOptionsNotApplied(),
+    battleContentRequired: () => provided()?.battleContentRequired(),
 };

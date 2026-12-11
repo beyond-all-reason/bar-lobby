@@ -34,6 +34,8 @@ const ui = {
     gameDownloadFailed: vi.fn(),
     gameLaunchFailed: vi.fn(),
     mapDownloadFailed: vi.fn(),
+    botOptionsNotApplied: vi.fn(),
+    battleContentRequired: vi.fn(),
 };
 const list = Symbol("test");
 

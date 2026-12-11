@@ -14,10 +14,20 @@ import { battleStore } from "@renderer/store/battle.store";
 vi.mock("@renderer/audio/audio", () => ({
     audioApi: { play: vi.fn() },
 }));
+const mockedBattleState = vi.hoisted(() => ({ current: { isLobbyOpened: false } }));
+
 vi.mock("@renderer/store/battle.store", async () => {
     const { reactive } = await import("vue");
-    return { battleStore: reactive({ isLobbyOpened: false }) };
+    mockedBattleState.current = reactive({ isLobbyOpened: false });
+    return { battleStore: mockedBattleState.current };
 });
+vi.mock("@renderer/logic/battle", () => ({
+    battleLogic: {
+        setLobbyOpened: (opened: boolean) => {
+            mockedBattleState.current.isLobbyOpened = opened;
+        },
+    },
+}));
 vi.mock("vue-router", () => ({ useRoute: () => ({ path: "/" }) }));
 vi.mock("@renderer/components/battle/OfflineBattleComponent.vue", () => ({ default: { name: "OfflineBattleComponent", template: "<div />" } }));
 
@@ -116,7 +126,7 @@ describe("Battle lobby drawer Escape", () => {
         );
         await nextTick();
 
-        battleStore.isLobbyOpened = true;
+        mockedBattleState.current.isLobbyOpened = true;
         modalOpen.value = true;
         await nextTick();
     });
@@ -124,7 +134,7 @@ describe("Battle lobby drawer Escape", () => {
     afterEach(() => {
         wrapper.unmount();
         document.body.innerHTML = "";
-        battleStore.isLobbyOpened = false;
+        mockedBattleState.current.isLobbyOpened = false;
         modalOpen.value = false;
     });
 

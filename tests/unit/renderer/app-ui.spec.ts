@@ -9,6 +9,7 @@ vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert: vi.fn
 
 const { router } = await import("@renderer/router");
 const { notificationsApi } = await import("@renderer/api/notifications");
+const { t } = await import("@renderer/i18n");
 const { appUi } = await import("@renderer/ui");
 
 describe("appUi", () => {
@@ -85,5 +86,17 @@ describe("appUi", () => {
         appUi.mapDownloadFailed();
 
         expect(notificationsApi.alert).toHaveBeenCalledWith({ text: "Map download failed.", severity: "error" });
+    });
+
+    it("warns when bot options could not be applied", () => {
+        appUi.botOptionsNotApplied();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: t("lobby.components.battle.botParticipant.optionsNotApplied"), severity: "warning" });
+    });
+
+    it("alerts when required battle content is missing", () => {
+        appUi.battleContentRequired();
+
+        expect(notificationsApi.alert).toHaveBeenCalledWith({ text: t("lobby.components.misc.initialSetup.contentRequired"), severity: "error" });
     });
 });

@@ -101,7 +101,7 @@ SPDX-License-Identifier: MIT
  */
 import Button from "@renderer/components/controls/Button.vue";
 import { db } from "@renderer/store/db";
-import { battleActions, battleStore } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
 import { useRouter } from "vue-router";
 import { enginesStore } from "@renderer/store/engine.store";
 import { gameStore } from "@renderer/store/game.store";
@@ -130,8 +130,8 @@ const { id } = defineProps<{
 const map = useDexieLiveQueryWithDeps([() => id], () => db.maps.get(id));
 
 async function play() {
-    battleActions.resetToDefaultBattle(enginesStore.selectedEngineVersion, gameStore.selectedGameVersion, map.value);
-    battleStore.isSelectingGameMode = true;
+    battleLogic.resetToDefaultBattle(enginesStore.selectedEngineVersion, gameStore.selectedGameVersion, map.value);
+    battleLogic.setSelectingGameMode(true);
 }
 
 function toggleMapFavorite() {

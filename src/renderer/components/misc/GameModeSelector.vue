@@ -26,7 +26,7 @@ SPDX-License-Identifier: MIT
 </template>
 <script lang="ts" setup>
 import { GameModeID } from "@main/game/battle/battle-types";
-import { battleActions } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
 import { useTypedI18n } from "@renderer/i18n";
 
 const { t } = useTypedI18n();
@@ -35,7 +35,7 @@ const emit = defineEmits<{
 }>();
 
 async function selectGameMode(gameMode: GameModeID) {
-    await battleActions.loadGameMode(gameMode);
+    await battleLogic.loadGameMode(gameMode);
     emit("selected");
 }
 </script>

@@ -43,6 +43,8 @@ const ui = {
     gameDownloadFailed: vi.fn(),
     gameLaunchFailed: vi.fn(),
     mapDownloadFailed: vi.fn(),
+    botOptionsNotApplied: vi.fn(),
+    battleContentRequired: vi.fn(),
 };
 
 const emit = (commandId: string, data?: unknown) => api.handlers.get(commandId)?.(data);
