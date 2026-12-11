@@ -91,21 +91,24 @@ useInfiniteScroll(
     { distance: 300, interval: 550 }
 );
 
-function filteredMaps() {
+function filteredMaps(sortKey?: string) {
     const filters = props.filters;
     const { terrain, gameType } = filters;
-    const terrainFilters = new Set([...(<Terrain[]>Object.keys(terrain)).filter((key) => !!terrain[key]).map((k) => k)]);
-    const gameTypeFilters = new Set([...(<GameType[]>Object.keys(gameType)).filter((key) => gameType[key]).map((k) => k)]);
+    const terrainFilters = (Object.keys(terrain) as Terrain[]).filter((key) => Boolean(terrain[key]));
+    const gameTypeFilters = (Object.keys(gameType) as GameType[]).filter((key) => Boolean(gameType[key]));
+    const search = searchVal.value.toLocaleLowerCase();
+    const canAcquireMap = editionLogic.canAcquire("map");
 
-    return db.maps.filter((map) => {
+    const source = sortKey ? db.maps.orderBy(sortKey) : db.maps;
+    return source.filter((map) => {
         const favorites = !filters.favoritesOnly || map.isFavorite;
-        const downloaded = (!filters.downloadedOnly && editionLogic.canAcquire("map")) || map.isInstalled;
+        const downloaded = (!filters.downloadedOnly && canAcquireMap) || map.isInstalled;
         return Boolean(
-            map.displayName.toLocaleLowerCase().includes(searchVal.value.toLocaleLowerCase()) &&
+            map.displayName.toLocaleLowerCase().includes(search) &&
                 filters.minPlayers <= map.playerCountMax &&
                 filters.maxPlayers >= map.playerCountMax &&
-                (terrainFilters.size === 0 || terrainFilters.isSubsetOf(new Set([...map.terrain]))) &&
-                (gameTypeFilters.size === 0 || !gameTypeFilters.isDisjointFrom(new Set([...map.tags]))) &&
+                (terrainFilters.length === 0 || terrainFilters.every((t) => map.terrain.includes(t))) &&
+                (gameTypeFilters.length === 0 || gameTypeFilters.some((g) => map.tags.includes(g))) &&
                 favorites &&
                 downloaded
         );
@@ -113,9 +116,9 @@ function filteredMaps() {
 }
 
 const maps = useDexieLiveQueryWithDeps([searchVal, sortMethod, limit, () => props.filters], () =>
-    filteredMaps()
+    filteredMaps(sortMethod.value?.dbKey || "displayName")
         .limit(limit.value)
-        .sortBy(sortMethod.value?.dbKey || "")
+        .toArray()
 );
 
 defineExpose({
