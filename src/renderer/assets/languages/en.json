@@ -1832,6 +1832,18 @@
     },
     "lobby": {
         "logic": {
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": "Dev mode only.",
+                    "busy": "An update is already running.",
+                    "gameRunning": "Close the game first.",
+                    "invalidRepository": "The repository must be an https URL without a sign-in in it.",
+                    "invalidBranch": "That is not a branch name.",
+                    "gitMissing": "Git is not installed. Install Git, then restart the client.",
+                    "gitFailed": "Git failed: {details}",
+                    "updateFailed": "Update failed: {details}"
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": "In-game settings can't be changed: a settings file can't be read. The log has the details.",
@@ -2450,16 +2462,6 @@
                         "reset": "Updating files",
                         "tileset": "Tileset textures",
                         "rescan": "Rescanning games"
-                    },
-                    "failures": {
-                        "dev_mode_only": "Dev mode only.",
-                        "busy": "An update is already running.",
-                        "game_running": "Close the game first.",
-                        "invalid_repository": "The repository must be an https URL.",
-                        "invalid_branch": "That is not a branch name.",
-                        "git_missing": "Git is not installed. Install Git for Windows, then restart the client.",
-                        "git_failed": "Git failed: {details}",
-                        "update_failed": "Update failed: {details}"
                     }
                 },
                 "engine": {

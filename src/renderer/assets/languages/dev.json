@@ -1,6 +1,18 @@
 {
     "lobby": {
         "logic": {
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": "Dev mode olny.",
+                    "busy": "An upadte is adalrey rniunng.",
+                    "gameRunning": "Csole the gmae fisrt.",
+                    "invalidRepository": "The rospitroey must be an hptts URL whoutit a sign-in in it.",
+                    "invalidBranch": "That is not a bacnrh name.",
+                    "gitMissing": "Git is not inaellstd. Isnatll Git, then rsertat the cenlit.",
+                    "gitFailed": "Git failed: {details}",
+                    "updateFailed": "Uadpte failed: {details}"
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": "In-gmae seinttgs can't be cngeahd: a seinttgs flie can't be raed. The log has the daleits.",
@@ -619,16 +631,6 @@
                         "reset": "Uintpdag fleis",
                         "tileset": "Tesielt tueetxrs",
                         "rescan": "Rsannnecig geams"
-                    },
-                    "failures": {
-                        "dev_mode_only": "Dev mode olny.",
-                        "busy": "An upadte is adalrey rniunng.",
-                        "game_running": "Csole the gmae fisrt.",
-                        "invalid_repository": "The rospitroey must be an hptts URL.",
-                        "invalid_branch": "That is not a bacnrh name.",
-                        "git_missing": "Git is not inaellstd. Isnatll Git for Wndowis, then rsertat the cenlit.",
-                        "git_failed": "Git failed: {details}",
-                        "update_failed": "Uadpte failed: {details}"
                     }
                 },
                 "engine": {

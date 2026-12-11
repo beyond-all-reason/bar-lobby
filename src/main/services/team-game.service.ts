@@ -2,21 +2,17 @@
 //
 // SPDX-License-Identifier: MIT
 
-import * as path from "path";
-import { WRITE_DATA_PATH } from "@main/config/app";
 import { contentAPI } from "@main/content/content-api";
 import { gameAPI } from "@main/game/game";
 import { settingsService } from "@main/services/settings.service";
-import { systemGit } from "@main/team-game/git";
 import { readStatus, TeamGameError, updateTeamGame } from "@main/team-game/team-game";
 import { ipcMain, type BarIpcWebContents } from "@main/typed-ipc";
-import { extract7z } from "@main/utils/extract-7z";
 import { overIpc } from "@main/utils/over-ipc";
 import type { TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
 
-const gamesDir = () => path.join(WRITE_DATA_PATH, "games");
+const PROGRESS_INTERVAL_MS = 250;
 
-let running: Promise<TeamGameUpdate> | undefined;
+let busy = false;
 
 function requireDevMode() {
     if (!settingsService.getSettings().devMode) throw new TeamGameError("dev_mode_only", "Team game is dev mode only");
@@ -25,31 +21,28 @@ function requireDevMode() {
 async function getStatus(): Promise<TeamGameStatus> {
     requireDevMode();
 
-    return readStatus({ git: systemGit, gamesDir: gamesDir() });
+    return readStatus();
 }
 
 async function update(webContents: BarIpcWebContents, repository: string, branch: string): Promise<TeamGameUpdate> {
     requireDevMode();
-    if (running) throw new TeamGameError("busy", "An update is already running");
+    if (busy) throw new TeamGameError("busy", "An update is already running");
     if (gameAPI.isGameRunning()) throw new TeamGameError("game_running", "Close the game before updating it");
-
-    running = (async () => {
-        const result = await updateTeamGame(repository.trim(), branch.trim(), {
-            git: systemGit,
-            gamesDir: gamesDir(),
-            tilesetCache: path.join(WRITE_DATA_PATH, "tilesets"),
-            extract: extract7z,
-            onProgress: (progress) => webContents.send("teamGame:progress", progress),
+    busy = true;
+    try {
+        let sentAt = 0;
+        const result = await updateTeamGame(repository.trim(), branch.trim(), (progress) => {
+            // Git reports progress many times a second; each new step is always sent.
+            if (progress.line && Date.now() - sentAt < PROGRESS_INTERVAL_MS) return;
+            sentAt = Date.now();
+            webContents.send("teamGame:progress", progress);
         });
         webContents.send("teamGame:progress", { step: "rescan" });
         await contentAPI.rescanLocalGames();
 
         return result;
-    })();
-    try {
-        return await running;
     } finally {
-        running = undefined;
+        busy = false;
     }
 }
 

@@ -46,8 +46,8 @@ declare global {
         singleplayer: SingleplayerApi;
         engineSettings: EngineSettingsApi;
         steam: SteamApi;
-        teamGame: TeamGameApi;
         tachyon: TachyonApi;
+        teamGame: TeamGameApi;
         log: LogApi;
         autoUpdater: AutoUpdaterApi;
         barNavigation: BarNavigationApi;

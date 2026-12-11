@@ -1984,6 +1984,18 @@
     },
     "lobby": {
         "logic": {
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": null,
+                    "busy": null,
+                    "gameRunning": null,
+                    "invalidRepository": null,
+                    "invalidBranch": null,
+                    "gitMissing": null,
+                    "gitFailed": null,
+                    "updateFailed": null
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": null,
@@ -2602,16 +2614,6 @@
                         "reset": null,
                         "tileset": null,
                         "rescan": null
-                    },
-                    "failures": {
-                        "dev_mode_only": null,
-                        "busy": null,
-                        "game_running": null,
-                        "invalid_repository": null,
-                        "invalid_branch": null,
-                        "git_missing": null,
-                        "git_failed": null,
-                        "update_failed": null
                     }
                 },
                 "engine": {

@@ -2,34 +2,49 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { GitError, GitMissingError, type Git, type GitOptions } from "@main/team-game/git";
-import { ENGINE_FILE, readStatus, updateTeamGame, validateBranch, validateRepository, type TeamGameDeps } from "@main/team-game/team-game";
+const { paths, git, fetch, extract7z } = vi.hoisted(() => ({
+    paths: { games: "", cache: "" },
+    git: vi.fn(),
+    fetch: vi.fn(),
+    extract7z: vi.fn(),
+}));
+
+vi.mock("@main/config/app", () => ({
+    getGamePaths: () => [paths.games],
+    get TEAM_TILESET_CACHE_PATH() {
+        return paths.cache;
+    },
+}));
+vi.mock("@main/team-game/git", async (importOriginal) => ({ ...(await importOriginal<typeof import("@main/team-game/git")>()), git }));
+vi.mock("electron", () => ({ net: { fetch } }));
+vi.mock("@main/utils/extract-7z", () => ({ extract7z }));
+vi.mock("@main/utils/disk-space", () => ({ assertFreeSpace: vi.fn() }));
+
+import { GitError, GitMissingError } from "@main/team-game/git";
+import { readEngine, readStatus, updateTeamGame, validateBranch, validateRepository } from "@main/team-game/team-game";
 import { TEAM_GAME_FOLDER } from "@shared/team-game";
 
 const URL = "https://github.com/example/game.git";
+const TRACKED = ["tileset.json", path.join("LuaUI", "Widgets", "tileset_dev", "tracked.lua")];
 
 let root: string;
-let gamesDir: string;
 let gameDir: string;
-let calls: { args: string[]; cwd?: string }[];
 let tileset: object | undefined;
+const noProgress = () => {};
+const read = (...parts: string[]) => fs.readFileSync(path.join(gameDir, ...parts), "utf-8");
 
-// Stands in for git: clone and reset write the working tree, credential gives a token.
-const fakeGit: Git = async (args: string[], options: GitOptions = {}) => {
-    calls.push({ args, cwd: options.cwd });
+// Stands in for git on a real folder: clone and reset write the tracked files, clean removes the rest.
+function fakeGit(args: string[], options: { cwd?: string } = {}) {
     const writeTree = (dir: string) => {
         fs.mkdirSync(path.join(dir, ".git"), { recursive: true });
         fs.mkdirSync(path.join(dir, "LuaUI", "Widgets", "tileset_dev"), { recursive: true });
-        // Git replaces files rather than writing into them.
-        const tracked = path.join(dir, "LuaUI", "Widgets", "tileset_dev", "tracked.lua");
-        fs.rmSync(tracked, { force: true });
-        fs.writeFileSync(tracked, "from git");
-        if (tileset) fs.writeFileSync(path.join(dir, "tileset.json"), JSON.stringify(tileset));
+        fs.writeFileSync(path.join(dir, TRACKED[1]), "from git");
+        if (tileset) fs.writeFileSync(path.join(dir, TRACKED[0]), JSON.stringify(tileset));
     };
     switch (args[0]) {
         case "clone":
@@ -38,52 +53,48 @@ const fakeGit: Git = async (args: string[], options: GitOptions = {}) => {
         case "reset":
             writeTree(options.cwd!);
             break;
+        case "clean":
+            for (const file of fs.readdirSync(options.cwd!, { recursive: true, withFileTypes: true })) {
+                const rel = path.relative(options.cwd!, path.join(file.parentPath, file.name));
+                if (file.isFile() && !rel.startsWith(".git") && !TRACKED.includes(rel)) fs.rmSync(path.join(file.parentPath, file.name));
+            }
+            break;
         case "log":
-            return { stdout: "abc1234\0Release 12\n", stderr: "" };
+            return Promise.resolve("abc1234\0Release 12\n");
         case "credential":
-            return { stdout: "protocol=https\nhost=github.com\nusername=x\npassword=secret-token\n", stderr: "" };
+            return Promise.resolve("protocol=https\nhost=github.com\nusername=x\npassword=secret-token\n");
     }
 
-    return { stdout: "", stderr: "" };
-};
-
-// Unpacks a release laid out like the game: one texture, and a tracked file it overwrites.
-const fakeExtract = vi.fn(async (_archive: string, outDir: string) => {
-    const widget = path.join(outDir, "LuaUI", "Widgets", "tileset_dev");
-    fs.mkdirSync(widget, { recursive: true });
-    fs.writeFileSync(path.join(widget, "texture.dds"), "pixels");
-    fs.writeFileSync(path.join(widget, "tracked.lua"), "from release");
-});
-
-function fakeGithub() {
-    return vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-        const u = String(url);
-        if (u.startsWith("https://api.github.com/repos/example/tiles/releases/tags/")) {
-            return new Response(JSON.stringify({ assets: [{ name: "tileset-37.7z", url: "https://api.github.com/assets/1" }] }));
-        }
-        if (u === "https://api.github.com/assets/1") {
-            expect(init?.redirect).toBe("manual");
-            return new Response(null, { status: 302, headers: { location: "https://storage.example/signed" } });
-        }
-        if (u === "https://storage.example/signed") {
-            expect(init?.headers).toBeUndefined();
-            return new Response("archive bytes");
-        }
-        return new Response(null, { status: 404 });
-    });
+    return Promise.resolve("");
 }
 
-function deps(extra: Partial<TeamGameDeps> = {}): TeamGameDeps {
-    return { git: fakeGit, gamesDir, tilesetCache: path.join(root, "tilesets"), extract: fakeExtract, ...extra };
+// A release holds one texture named after it, and a tracked file it overwrites.
+async function fakeExtract(archive: string, outDir: string) {
+    const release = path.basename(archive, ".7z");
+    const widget = path.join(outDir, "LuaUI", "Widgets", "tileset_dev");
+    fs.mkdirSync(widget, { recursive: true });
+    fs.writeFileSync(path.join(widget, `${release}.dds`), "pixels");
+    fs.writeFileSync(path.join(widget, "tracked.lua"), "from release");
+}
+
+// GitHub's release API; the asset URL answers with the archive once net.fetch has followed its redirect.
+async function fakeGithub(url: string) {
+    const tag = /\/releases\/tags\/(.+)$/.exec(url)?.[1];
+    if (tag) return new Response(JSON.stringify({ assets: tag === "missing" ? [] : [{ name: `${tag}.7z`, url: `https://api.github.com/assets/${tag}`, size: 10 }] }));
+    if (url.startsWith("https://api.github.com/assets/")) return new Response("archive bytes");
+
+    return new Response(null, { status: 404 });
 }
 
 beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), "team-game-"));
-    gamesDir = path.join(root, "games");
-    gameDir = path.join(gamesDir, TEAM_GAME_FOLDER);
-    calls = [];
+    paths.games = path.join(root, "games");
+    paths.cache = path.join(root, "tilesets");
+    gameDir = path.join(paths.games, TEAM_GAME_FOLDER);
     tileset = undefined;
-    fakeExtract.mockClear();
+    git.mockReset().mockImplementation(fakeGit);
+    fetch.mockReset().mockImplementation(fakeGithub);
+    extract7z.mockReset().mockImplementation(fakeExtract);
 });
 
 afterEach(() => {
@@ -91,13 +102,14 @@ afterEach(() => {
 });
 
 describe("validation", () => {
-    it("takes https URLs only", () => {
+    it("takes https URLs without a sign-in in them", () => {
         expect(() => validateRepository(URL)).not.toThrow();
-        expect(() => validateRepository("--upload-pack=evil")).toThrow(expect.objectContaining({ reason: "invalid_repository" }));
-        expect(() => validateRepository("file:///c/repo")).toThrow(expect.objectContaining({ reason: "invalid_repository" }));
+        for (const url of ["--upload-pack=evil", "file:///c/repo", "https://user:token@github.com/example/game.git"]) {
+            expect(() => validateRepository(url)).toThrow(expect.objectContaining({ reason: "invalid_repository" }));
+        }
     });
 
-    it("refuses names git would read as options or ranges", () => {
+    it("refuses branch names git would read as options or ranges", () => {
         expect(() => validateBranch("team-release")).not.toThrow();
         expect(() => validateBranch("-c")).toThrow(expect.objectContaining({ reason: "invalid_branch" }));
         expect(() => validateBranch("a..b")).toThrow(expect.objectContaining({ reason: "invalid_branch" }));
@@ -106,105 +118,90 @@ describe("validation", () => {
 
 describe("updateTeamGame", () => {
     it("clones shallow into a partial folder, then names it", async () => {
-        const result = await updateTeamGame(URL, "team-release", deps());
+        const result = await updateTeamGame(URL, "team-release", noProgress);
 
-        const clone = calls.find((c) => c.args[0] === "clone")!;
-        expect(clone.args).toEqual(["clone", "--progress", "--depth", "1", "--single-branch", "--branch", "team-release", "--", URL, `${gameDir}.partial`]);
-        expect(fs.existsSync(path.join(gameDir, ".git"))).toBe(true);
+        expect(git).toHaveBeenCalledWith(["clone", "--progress", "--depth", "1", "--single-branch", "--branch", "team-release", "--", URL, `${gameDir}.partial`], expect.anything());
         expect(fs.existsSync(`${gameDir}.partial`)).toBe(false);
-        expect(result).toEqual({ status: { present: true, commit: { hash: "abc1234", subject: "Release 12" }, tileset: undefined }, tilesetError: undefined });
+        expect(result).toEqual({ status: { present: true, commit: { hash: "abc1234", subject: "Release 12" } }, tilesetError: undefined });
     });
 
-    it("fetches and resets a game already there", async () => {
+    it("fetches, resets and cleans a game already there", async () => {
         fs.mkdirSync(path.join(gameDir, ".git"), { recursive: true });
 
-        await updateTeamGame(URL, "team-release", deps());
+        await updateTeamGame(URL, "team-release", noProgress);
 
-        expect(calls.map((c) => c.args[0])).toEqual(["--version", "remote", "fetch", "reset", "log"]);
-        expect(calls.find((c) => c.args[0] === "fetch")).toEqual({ args: ["fetch", "--progress", "--depth", "1", "origin", "team-release"], cwd: gameDir });
-        expect(calls.find((c) => c.args[0] === "reset")!.args).toEqual(["reset", "--hard", "FETCH_HEAD"]);
+        expect(git.mock.calls.map(([args]) => args.join(" "))).toEqual([
+            `remote set-url origin ${URL}`,
+            "fetch --progress --depth 1 origin team-release",
+            "reset --hard FETCH_HEAD",
+            "clean -fdx",
+            "log -1 --format=%h%x00%s",
+        ]);
     });
 
-    it("names a missing git", async () => {
-        const git: Git = async () => {
-            throw new GitMissingError(new Error("ENOENT"));
-        };
+    it("words a missing or failing git as its own reason", async () => {
+        git.mockRejectedValueOnce(new GitMissingError("git not found"));
+        await expect(updateTeamGame(URL, "team-release", noProgress)).rejects.toMatchObject({ reason: "git_missing" });
 
-        await expect(updateTeamGame(URL, "team-release", deps({ git }))).rejects.toMatchObject({ reason: "git_missing" });
-    });
-
-    it("reports a git failure", async () => {
-        const git: Git = async (args) => {
-            if (args[0] === "clone") throw new GitError("git clone exited with 128", 128, "Repository not found");
-            return { stdout: "", stderr: "" };
-        };
-
-        await expect(updateTeamGame(URL, "team-release", deps({ git }))).rejects.toMatchObject({ reason: "git_failed" });
+        git.mockRejectedValueOnce(new GitError("git clone exited with 128: Repository not found"));
+        await expect(updateTeamGame(URL, "team-release", noProgress)).rejects.toMatchObject({ reason: "git_failed" });
     });
 
     it("adds the tileset the game names, downloading it once", async () => {
         tileset = { repository: "example/tiles", release: "tileset-37" };
-        const fetchFn = fakeGithub();
 
-        const first = await updateTeamGame(URL, "team-release", deps({ fetchFn: fetchFn as unknown as typeof fetch }));
+        expect((await updateTeamGame(URL, "team-release", noProgress)).tilesetError).toBeUndefined();
+        await updateTeamGame(URL, "team-release", noProgress);
+
+        expect(extract7z).toHaveBeenCalledOnce();
+        expect(read("LuaUI", "Widgets", "tileset_dev", "tileset-37.dds")).toBe("pixels");
+        expect(read(TRACKED[1])).toBe("from release");
+    });
+
+    it("leaves the cache alone when a file in the game is edited", async () => {
+        tileset = { repository: "example/tiles", release: "tileset-37" };
+        await updateTeamGame(URL, "team-release", noProgress);
+
+        fs.writeFileSync(path.join(gameDir, "LuaUI", "Widgets", "tileset_dev", "tileset-37.dds"), "edited");
+
+        expect(fs.readFileSync(path.join(paths.cache, "tileset-37", "LuaUI", "Widgets", "tileset_dev", "tileset-37.dds"), "utf-8")).toBe("pixels");
+    });
+
+    it("swaps one release's textures for another's", async () => {
+        tileset = { repository: "example/tiles", release: "tileset-37" };
+        await updateTeamGame(URL, "team-release", noProgress);
+
+        tileset = { repository: "example/tiles", release: "tileset-38" };
+        await updateTeamGame(URL, "team-release", noProgress);
+
         const widget = path.join(gameDir, "LuaUI", "Widgets", "tileset_dev");
-        expect(first.tilesetError).toBeUndefined();
-        expect(first.status.tileset).toBe("tileset-37");
-        expect(fs.readFileSync(path.join(widget, "texture.dds"), "utf-8")).toBe("pixels");
-        expect(fs.readFileSync(path.join(widget, "tracked.lua"), "utf-8")).toBe("from release");
-
-        await updateTeamGame(URL, "team-release", deps({ fetchFn: fetchFn as unknown as typeof fetch }));
-        expect(fakeExtract).toHaveBeenCalledOnce();
-        expect(fs.readFileSync(path.join(widget, "tracked.lua"), "utf-8")).toBe("from release");
-        // The cached copy survives the reset that rewrote the game's file.
-        expect(fs.readFileSync(path.join(root, "tilesets", "tileset-37", "LuaUI", "Widgets", "tileset_dev", "tracked.lua"), "utf-8")).toBe("from release");
-    });
-
-    it("copies files the game already has, so editing them leaves the cache alone", async () => {
-        tileset = { repository: "example/tiles", release: "tileset-37" };
-
-        await updateTeamGame(URL, "team-release", deps({ fetchFn: fakeGithub() as unknown as typeof fetch }));
-        fs.writeFileSync(path.join(gameDir, "LuaUI", "Widgets", "tileset_dev", "tracked.lua"), "edited in place");
-
-        expect(fs.readFileSync(path.join(root, "tilesets", "tileset-37", "LuaUI", "Widgets", "tileset_dev", "tracked.lua"), "utf-8")).toBe("from release");
-    });
-
-    it("cleans untracked files when the release changes, not otherwise", async () => {
-        tileset = { repository: "example/tiles", release: "tileset-37" };
-        const fetchFn = fakeGithub() as unknown as typeof fetch;
-
-        await updateTeamGame(URL, "team-release", deps({ fetchFn }));
-        await updateTeamGame(URL, "team-release", deps({ fetchFn }));
-        expect(calls.some((c) => c.args[0] === "clean")).toBe(false);
-
-        tileset = undefined;
-        fs.rmSync(path.join(gameDir, "tileset.json"));
-        await updateTeamGame(URL, "team-release", deps({ fetchFn }));
-        expect(calls.filter((c) => c.args[0] === "clean")).toEqual([{ args: ["clean", "-fdx"], cwd: gameDir }]);
+        expect(fs.existsSync(path.join(widget, "tileset-37.dds"))).toBe(false);
+        expect(fs.existsSync(path.join(widget, "tileset-38.dds"))).toBe(true);
     });
 
     it("still updates when the tileset cannot be had", async () => {
-        tileset = { repository: "example/tiles", release: "tileset-99" };
-        const fetchFn = fakeGithub();
+        tileset = { repository: "example/tiles", release: "missing" };
 
-        const result = await updateTeamGame(URL, "team-release", deps({ fetchFn: fetchFn as unknown as typeof fetch }));
+        const result = await updateTeamGame(URL, "team-release", noProgress);
 
-        expect(result.tilesetError).toBe("example/tiles tileset-99 has no tileset-99.7z");
-        expect(result.status).toMatchObject({ present: true, tileset: undefined });
+        expect(result.tilesetError).toBe("example/tiles missing has no missing.7z");
+        expect(result.status.present).toBe(true);
     });
 });
 
-describe("readStatus", () => {
+describe("readStatus and readEngine", () => {
     it("reports a missing game", async () => {
-        expect(await readStatus({ git: fakeGit, gamesDir })).toEqual({ present: false });
+        expect(await readStatus()).toEqual({ present: false });
     });
 
-    it("reports the engine the game names, and ignores one that is not a version", async () => {
-        fs.mkdirSync(path.join(gameDir, ".git"), { recursive: true });
-        fs.writeFileSync(path.join(gameDir, ENGINE_FILE), JSON.stringify({ version: "2026.11.08" }));
-        expect((await readStatus({ git: fakeGit, gamesDir })).engine).toBe("2026.11.08");
+    it("reads the engine the game names, and ignores one that is not a version", async () => {
+        fs.mkdirSync(gameDir, { recursive: true });
+        expect(await readEngine()).toBeUndefined();
 
-        fs.writeFileSync(path.join(gameDir, ENGINE_FILE), JSON.stringify({ version: "../2026.11.08" }));
-        expect((await readStatus({ git: fakeGit, gamesDir })).engine).toBeUndefined();
+        fs.writeFileSync(path.join(gameDir, "engine.json"), JSON.stringify({ version: "2026.11.08" }));
+        expect(await readEngine()).toBe("2026.11.08");
+
+        fs.writeFileSync(path.join(gameDir, "engine.json"), JSON.stringify({ version: "../2026.11.08" }));
+        expect(await readEngine()).toBeUndefined();
     });
 });

@@ -2,18 +2,19 @@
 //
 // SPDX-License-Identifier: MIT
 
-import * as fs from "fs";
-import * as path from "path";
-import { GitError, GitMissingError, type Git } from "@main/team-game/git";
-import { ensureTileset, overlay, readTilesetRef, renameWithRetry } from "@main/team-game/tileset";
+import fs from "fs";
+import path from "path";
+import { Type } from "@sinclair/typebox";
+import { Value } from "@sinclair/typebox/value";
+import { getGamePaths, TEAM_TILESET_CACHE_PATH } from "@main/config/app";
+import { versionPattern } from "@main/content/engine/engine-version-order";
+import { git, GitError, GitMissingError } from "@main/team-game/git";
+import { ensureTileset, readTilesetRef } from "@main/team-game/tileset";
+import { fileExists, renameWithRetry } from "@main/utils/file";
 import { TEAM_GAME_FOLDER, type TeamGameFailure, type TeamGameProgress, type TeamGameStatus, type TeamGameUpdate } from "@shared/team-game";
 
-// Records which tileset release was last copied over the game. Untracked, so a reset leaves it.
-const TILESET_MARKER = ".tileset";
-
-// Names the engine the game runs on: { "version": "2026.11.08" }.
-export const ENGINE_FILE = "engine.json";
-const ENGINE_VERSION = /^\d{4}\.\d{2}\.\d{1,2}(?:-rc\d+)?$/;
+// engine.json names the engine the game runs on.
+const EngineRef = Type.Object({ version: Type.String({ pattern: versionPattern.source }) });
 
 export class TeamGameError extends Error {
     constructor(
@@ -21,89 +22,60 @@ export class TeamGameError extends Error {
         message: string
     ) {
         super(message);
-        this.name = "TeamGameError";
     }
 }
 
-export type TeamGameDeps = {
-    git: Git;
-    gamesDir: string;
-    tilesetCache: string;
-    extract: (archive: string, outDir: string) => Promise<void>;
-    fetchFn?: typeof fetch;
-    onProgress?: (progress: TeamGameProgress) => void;
-};
+const gameDir = () => path.join(getGamePaths()[0], TEAM_GAME_FOLDER);
 
+// https only, and no sign-in inside the URL, which would be saved in the settings.
 export function validateRepository(url: string) {
-    if (!/^https:\/\/[^\s]+$/.test(url)) throw new TeamGameError("invalid_repository", `Not an https repository URL: ${url}`);
+    if (!/^https:\/\/[^/\s@]+\/\S+$/.test(url)) throw new TeamGameError("invalid_repository", `Not an https repository URL: ${url}`);
 }
 
 export function validateBranch(branch: string) {
-    if (!/^[A-Za-z0-9._/-]+$/.test(branch) || branch.startsWith("-") || branch.includes("..")) {
+    if (!/^[\w./-]+$/.test(branch) || branch.startsWith("-") || branch.includes("..")) {
         throw new TeamGameError("invalid_branch", `Not a branch name: ${branch}`);
     }
 }
 
-async function exists(p: string) {
-    return fs.promises.access(p).then(
-        () => true,
-        () => false
-    );
+export async function readStatus(): Promise<TeamGameStatus> {
+    const dir = gameDir();
+    if (!(await fileExists(path.join(dir, ".git")))) return { present: false };
+    const stdout = await git(["log", "-1", "--format=%h%x00%s"], { cwd: dir }).catch(() => undefined);
+    if (stdout === undefined) return { present: true };
+    const [hash, subject = ""] = stdout.trim().split("\0");
+
+    return { present: true, commit: { hash, subject } };
 }
 
-export async function readStatus(deps: Pick<TeamGameDeps, "git" | "gamesDir">): Promise<TeamGameStatus> {
-    const dir = path.join(deps.gamesDir, TEAM_GAME_FOLDER);
-    if (!(await exists(path.join(dir, ".git")))) return { present: false };
+export async function readEngine(): Promise<string | undefined> {
+    const text = await fs.promises.readFile(path.join(gameDir(), "engine.json"), "utf-8").catch(() => undefined);
+    const ref: unknown = text === undefined ? undefined : JSON.parse(text);
 
-    const tileset = await fs.promises.readFile(path.join(dir, TILESET_MARKER), "utf-8").then(
-        (t) => t.trim() || undefined,
-        () => undefined
-    );
-    const engine = await readEngine(dir);
-    try {
-        const { stdout } = await deps.git(["log", "-1", "--format=%h%x00%s"], { cwd: dir });
-        const [hash, subject] = stdout.trim().split("\0");
-
-        return { present: true, commit: { hash, subject: subject ?? "" }, tileset, engine };
-    } catch {
-        return { present: true, tileset, engine };
-    }
-}
-
-// An engine.json that is missing or names no usable version is ignored.
-async function readEngine(dir: string): Promise<string | undefined> {
-    try {
-        const { version } = JSON.parse(await fs.promises.readFile(path.join(dir, ENGINE_FILE), "utf-8"));
-        return typeof version === "string" && ENGINE_VERSION.test(version) ? version : undefined;
-    } catch {
-        return undefined;
-    }
+    return Value.Check(EngineRef, ref) ? ref.version : undefined;
 }
 
 // A shallow clone the first time, then fetch and a hard reset: local edits in the folder are dropped.
-export async function updateTeamGame(url: string, branch: string, deps: TeamGameDeps): Promise<TeamGameUpdate> {
+export async function updateTeamGame(url: string, branch: string, onProgress: (progress: TeamGameProgress) => void): Promise<TeamGameUpdate> {
     validateRepository(url);
     validateBranch(branch);
-    const { git, onProgress } = deps;
-    const dir = path.join(deps.gamesDir, TEAM_GAME_FOLDER);
-
+    const dir = gameDir();
     try {
-        await git(["--version"]);
-        if (await exists(path.join(dir, ".git"))) {
-            onProgress?.({ step: "fetch" });
+        if (await fileExists(path.join(dir, ".git"))) {
+            onProgress({ step: "fetch" });
             await git(["remote", "set-url", "origin", url], { cwd: dir });
-            await git(["fetch", "--progress", "--depth", "1", "origin", branch], { cwd: dir, onLine: (line) => onProgress?.({ step: "fetch", line }) });
-            onProgress?.({ step: "reset" });
+            await git(["fetch", "--progress", "--depth", "1", "origin", branch], { cwd: dir, onLine: (line) => onProgress({ step: "fetch", line }) });
+            onProgress({ step: "reset" });
             await git(["reset", "--hard", "FETCH_HEAD"], { cwd: dir });
+            // Untracked files are the last tileset's; the current one is copied back below.
+            await git(["clean", "-fdx"], { cwd: dir });
         } else {
-            // Cloned beside the games, named so the scan skips it until it is complete.
+            // Named so the game scan skips it until it is complete.
             const partial = `${dir}.partial`;
-            await fs.promises.mkdir(deps.gamesDir, { recursive: true });
             await fs.promises.rm(partial, { recursive: true, force: true });
-            onProgress?.({ step: "clone" });
-            await git(["clone", "--progress", "--depth", "1", "--single-branch", "--branch", branch, "--", url, partial], {
-                onLine: (line) => onProgress?.({ step: "clone", line }),
-            });
+            await fs.promises.mkdir(path.dirname(dir), { recursive: true });
+            onProgress({ step: "clone" });
+            await git(["clone", "--progress", "--depth", "1", "--single-branch", "--branch", branch, "--", url, partial], { onLine: (line) => onProgress({ step: "clone", line }) });
             await fs.promises.rm(dir, { recursive: true, force: true });
             await renameWithRetry(partial, dir);
         }
@@ -113,34 +85,19 @@ export async function updateTeamGame(url: string, branch: string, deps: TeamGame
         throw err;
     }
 
-    const tilesetError = await addTileset(dir, deps);
-
-    return { status: await readStatus(deps), tilesetError };
+    return { status: await readStatus(), tilesetError: await addTileset(dir, onProgress) };
 }
 
-async function addTileset(dir: string, deps: TeamGameDeps): Promise<string | undefined> {
-    const marker = path.join(dir, TILESET_MARKER);
+// The game runs without its tileset textures, so a failure here is reported, not thrown.
+async function addTileset(dir: string, onProgress: (progress: TeamGameProgress) => void): Promise<string | undefined> {
     try {
         const ref = await readTilesetRef(dir);
-        const previous = await fs.promises.readFile(marker, "utf-8").then(
-            (t) => t.trim(),
-            () => undefined
-        );
-        // A reset keeps untracked files, so the old release's textures go before another's arrive.
-        if (previous !== undefined && previous !== ref?.release) {
-            await deps.git(["clean", "-fdx"], { cwd: dir });
-        }
         if (!ref) return undefined;
-        deps.onProgress?.({ step: "tileset", line: ref.release });
-        const source = await ensureTileset(deps.tilesetCache, ref, deps);
-        // Every time: a reset puts back the tracked files the release overwrites.
-        await overlay(source, dir);
-        await fs.promises.writeFile(marker, ref.release);
+        onProgress({ step: "tileset", line: ref.release });
+        await fs.promises.cp(await ensureTileset(TEAM_TILESET_CACHE_PATH, ref), dir, { recursive: true });
 
         return undefined;
     } catch (err) {
-        await fs.promises.rm(marker, { force: true });
-
         return err instanceof Error ? err.message : String(err);
     }
 }

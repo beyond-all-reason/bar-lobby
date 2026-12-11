@@ -97,7 +97,10 @@ SPDX-License-Identifier: MIT
                     </OverlayPanel>
                     <Button :disabled="isUploadingLogs" @click="uploadLogsCommand">{{ t("lobby.navbar.settings.uploadLogs") }}</Button>
 
-                    <TeamGameSection v-if="settingsStore.devMode" />
+                    <template v-if="settingsStore.devMode">
+                        <div class="section-header">{{ t("lobby.navbar.settings.teamGame.title") }}</div>
+                        <TeamGameSection />
+                    </template>
 
                     <div class="section-header">{{ t("lobby.navbar.settings.storage") }}</div>
 

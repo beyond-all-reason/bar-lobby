@@ -126,6 +126,7 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
     public async rescanLocalGames() {
         const found = await this.scanLocalGames();
         for (const [gameVersion, version] of this.availableVersions) {
+            // A local game's packageMd5 is its folder name.
             if (version.packageMd5.endsWith(".sdd") && !found.has(gameVersion)) this.availableVersions.delete(gameVersion);
         }
     }

@@ -1,0 +1,50 @@
+// SPDX-FileCopyrightText: 2026 The BAR Lobby Authors
+//
+// SPDX-License-Identifier: MIT
+
+import { teamGameApi } from "@renderer/api/team-game";
+import type { TranslationKey } from "@renderer/i18n";
+import { fromMain } from "@renderer/logic/from-main";
+import { gameStore, refreshGameStore } from "@renderer/store/game.store";
+import { teamGameActions, teamGameStore } from "@renderer/store/team-game.store";
+import type { TeamGameFailure } from "@shared/team-game";
+
+// Keyed on every reason main can give, so a new one does not compile until it has wording.
+const failureKeys: Record<TeamGameFailure, TranslationKey> = {
+    dev_mode_only: "lobby.logic.teamGame.failures.devModeOnly",
+    busy: "lobby.logic.teamGame.failures.busy",
+    game_running: "lobby.logic.teamGame.failures.gameRunning",
+    invalid_repository: "lobby.logic.teamGame.failures.invalidRepository",
+    invalid_branch: "lobby.logic.teamGame.failures.invalidBranch",
+    git_missing: "lobby.logic.teamGame.failures.gitMissing",
+    git_failed: "lobby.logic.teamGame.failures.gitFailed",
+    update_failed: "lobby.logic.teamGame.failures.updateFailed",
+};
+
+async function loadStatus() {
+    const loaded = await fromMain(() => teamGameApi.getStatus(), failureKeys, "update_failed");
+    if ("data" in loaded) teamGameActions.statusLoaded(loaded.data);
+}
+
+async function update(repository: string, branch: string) {
+    if (teamGameStore.updating) return;
+    teamGameActions.started();
+    const stopProgress = teamGameApi.onProgress((progress) => teamGameActions.progressed(progress));
+    try {
+        const updated = await fromMain(() => teamGameApi.update(repository, branch), failureKeys, "update_failed");
+        if ("reason" in updated) return teamGameActions.failed(updated.reason, updated.details);
+        teamGameActions.finished(updated.data.status, updated.data.tilesetError);
+        // Refreshing the game list picks a default game; keep the one the player had.
+        const selected = gameStore.selectedGameVersion?.gameVersion;
+        await refreshGameStore();
+        if (selected) gameStore.selectedGameVersion = gameStore.availableGameVersions.get(selected) ?? gameStore.selectedGameVersion;
+    } finally {
+        stopProgress();
+    }
+}
+
+function failureKey(reason: TeamGameFailure): TranslationKey {
+    return failureKeys[reason];
+}
+
+export const teamGameLogic = { loadStatus, update, failureKey };

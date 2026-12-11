@@ -167,8 +167,6 @@ export type IPCCommands = {
     "shell:showReplayInFolder": (fileName: string) => IpcResult;
     "steam:getStatus": () => SteamStatus;
     "steam:checkWebApiTicket": () => IpcResult<SteamTicketCheck>;
-    "teamGame:getStatus": () => IpcResult<TeamGameStatus>;
-    "teamGame:update": (repository: string, branch: string) => IpcResult<TeamGameUpdate>;
     "tachyon:connect": () => void;
     "tachyon:disconnect": () => void;
     "tachyon:dropConnection": () => void;
@@ -176,6 +174,8 @@ export type IPCCommands = {
     "tachyon:sendEvent": (event: TachyonEvent) => void;
     "tachyon:request": (...args: unknown[]) => Promise<TachyonResponse>;
     "tachyon:requestStructured": (...args: unknown[]) => Promise<TachyonResponse>;
+    "teamGame:getStatus": () => IpcResult<TeamGameStatus>;
+    "teamGame:update": (repository: string, branch: string) => IpcResult<TeamGameUpdate>;
 };
 
 type Awaitable<T> = T | Promise<T>;
