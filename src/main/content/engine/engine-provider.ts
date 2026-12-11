@@ -2,9 +2,11 @@
 //
 // SPDX-License-Identifier: MIT
 
-import axios from "axios";
 import * as fs from "fs";
 import { glob } from "glob";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { removeFromArray } from "$/jaz-ts-utils/object";
 import * as path from "path";
 import { EngineAI, EngineVersion } from "@main/content/engine/engine-version";
@@ -113,23 +115,32 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
             this.currentDownloads.push(downloadInfo);
             this.downloadStarted(downloadInfo);
             log.info(`Downloading engine: ${engineVersion}`);
-            const downloadResponse = await axios({
-                url: engineInfo.mirrors[0],
-                method: "get",
-                responseType: "arraybuffer",
-                headers: { "Content-Type": "application/7z" },
-                onDownloadProgress: (progress) => {
-                    downloadInfo.currentBytes = progress.loaded;
-                    downloadInfo.totalBytes = progress.total || -1;
-                    this.downloadProgress(downloadInfo);
-                },
-            });
-            const engine7z = downloadResponse.data as ArrayBuffer;
+            const downloadResponse = await fetch(engineInfo.mirrors[0]);
+            if (!downloadResponse.ok) {
+                throw new Error(`HTTP ${downloadResponse.status} ${downloadResponse.statusText}`);
+            }
+            if (!downloadResponse.body) {
+                throw new Error("Empty response body");
+            }
+            const contentLength = Number(downloadResponse.headers.get("content-length"));
+            downloadInfo.totalBytes = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : engineInfo.size || -1;
             const downloadedFilePath = path.join(this.engineDirs, engineInfo.filename);
             const engineDestinationPath = path.join(this.engineDirs, engineVersion);
-            log.info(`Extracting <${engineInfo.filename}> to ${engineDestinationPath}`);
             await fs.promises.mkdir(this.engineDirs, { recursive: true });
-            await fs.promises.writeFile(downloadedFilePath, Buffer.from(engine7z), { encoding: "binary" });
+            const progressTransform = new Transform({
+                transform: (chunk: Buffer, _encoding, callback) => {
+                    downloadInfo.currentBytes += chunk.byteLength;
+                    this.downloadProgress(downloadInfo);
+                    callback(null, chunk);
+                },
+            });
+            try {
+                await pipeline(Readable.fromWeb(downloadResponse.body as NodeReadableStream<Uint8Array>), progressTransform, fs.createWriteStream(downloadedFilePath));
+            } catch (err) {
+                await fs.promises.rm(downloadedFilePath, { force: true }).catch(() => undefined);
+                throw err;
+            }
+            log.info(`Extracting <${engineInfo.filename}> to ${engineDestinationPath}`);
             downloadInfo.phase = "extracting";
             this.downloadProgress(downloadInfo);
             await extract7z(downloadedFilePath, engineDestinationPath);

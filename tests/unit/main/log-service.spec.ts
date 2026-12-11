@@ -23,7 +23,7 @@ vi.mock("@main/utils/pack-7z", () => ({ packSpecificFiles }));
 vi.mock("@main/utils/logger", () => ({ logger: () => ({ debug: vi.fn(), info: vi.fn(), error: vi.fn(), fatal: vi.fn() }) }));
 vi.mock("@main/services/config.service", () => ({ configService: { getConfig: () => ({ logUploadUrl: "https://example.invalid/" }) } }));
 
-const { packLogFiles, purgeLogFiles } = await import("@main/services/log.service");
+const { packLogFiles, purgeLogFiles, uploadLogFiles } = await import("@main/services/log.service");
 
 describe("log service packing", () => {
     let tempRoot = "";
@@ -73,5 +73,45 @@ describe("log service packing", () => {
         await purgeLogFiles();
 
         await expect(access(path.join(dirs.logsPath, "infolog.txt"))).rejects.toThrow();
+    });
+
+    it("uploads the packed archive with PUT and removes it on success", async () => {
+        await writeFile(path.join(dirs.logsPath, "lobby-20261209T120000.log"), "lobby log\n");
+        let createdArchive = "";
+        packSpecificFiles.mockImplementationOnce(async (outputPath) => {
+            createdArchive = outputPath;
+            await writeFile(outputPath, Buffer.from("PK-zip-bytes"));
+        });
+        const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 200 }));
+        vi.stubGlobal("fetch", fetchMock);
+
+        try {
+            const url = await uploadLogFiles();
+
+            expect(url).toBe(`https://example.invalid/${path.basename(createdArchive)}`);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            const [calledUrl, init] = fetchMock.mock.calls[0];
+            expect(calledUrl).toBe(url);
+            expect(init?.method).toBe("PUT");
+            expect(init?.headers).toEqual({ "content-type": "application/zip" });
+            expect(Buffer.from(init?.body as Uint8Array).toString()).toBe("PK-zip-bytes");
+            await expect(access(createdArchive)).rejects.toThrow();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it("throws on non-OK HTTP response when uploading logs", async () => {
+        await writeFile(path.join(dirs.logsPath, "lobby-20261209T120000.log"), "lobby log\n");
+        packSpecificFiles.mockImplementationOnce(async (outputPath) => {
+            await writeFile(outputPath, Buffer.from("PK-zip-bytes"));
+        });
+        vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 500, statusText: "Internal Server Error" })));
+
+        try {
+            await expect(uploadLogFiles()).rejects.toThrow("Could not upload log file.");
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });

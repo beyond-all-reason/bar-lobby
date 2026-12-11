@@ -2,7 +2,6 @@
 //
 // SPDX-License-Identifier: MIT
 
-import axios from "axios";
 import { configService } from "@main/services/config.service";
 
 export interface EngineReleaseInfo {
@@ -28,7 +27,13 @@ const findEngineReleaseUrl = (engineVersion: string) => {
 
 export const getEngineReleaseInfo = async (engineVersion: string) => {
     const engineReleaseUrl = findEngineReleaseUrl(engineVersion);
-    const engineResponse = await axios.get(engineReleaseUrl.toString());
-    const engineInfo: EngineReleaseInfo = engineResponse.data[0];
-    return engineInfo;
+    const engineResponse = await fetch(engineReleaseUrl);
+    if (!engineResponse.ok) {
+        throw new Error(`Failed to fetch engine release info for ${engineVersion}: HTTP ${engineResponse.status} ${engineResponse.statusText}`);
+    }
+    const releases = (await engineResponse.json()) as EngineReleaseInfo[];
+    if (!releases.length) {
+        throw new Error(`No engine release found for ${engineVersion}`);
+    }
+    return releases[0];
 };

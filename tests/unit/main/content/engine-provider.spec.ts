@@ -7,19 +7,27 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { state, getConfigVars } = vi.hoisted(() => ({ state: { dir: "" }, getConfigVars: vi.fn<(version: string) => Promise<undefined>>(async () => undefined) }));
+const { state, getConfigVars, getEngineReleaseInfo, extract7z } = vi.hoisted(() => ({
+    state: { dir: "" },
+    getConfigVars: vi.fn<(version: string) => Promise<undefined>>(async () => undefined),
+    getEngineReleaseInfo: vi.fn(),
+    extract7z: vi.fn<(archivePath: string, destinationPath: string) => Promise<void>>(async () => undefined),
+}));
 
 vi.mock("@main/utils/logger", () => ({ logger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 vi.mock("@main/config/app", () => ({ getEnginePath: () => state.dir }));
 vi.mock("@main/config/install-defaults", () => ({ getDefaultEngineVersion: () => "2026.07.04" }));
-vi.mock("@main/game/engine-config/config-vars", () => ({ getConfigVars }));
-vi.mock("@main/config/content-sources", () => ({ getEngineReleaseInfo: vi.fn() }));
+vi.mock("@main/game/engine-config/config-vars", () => ({ getConfigVars, relistConfigVars: vi.fn(async () => undefined) }));
+vi.mock("@main/config/content-sources", () => ({ getEngineReleaseInfo }));
+vi.mock("@main/utils/extract-7z", () => ({ extract7z }));
 
 import { EngineProvider } from "@main/content/engine/engine-provider";
 
 beforeEach(async () => {
     state.dir = await fs.mkdtemp(path.join(os.tmpdir(), "bar-engines-"));
     getConfigVars.mockClear();
+    getEngineReleaseInfo.mockReset();
+    extract7z.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -44,5 +52,101 @@ describe("EngineProvider init", () => {
         await new EngineProvider().init();
 
         expect(getConfigVars).not.toHaveBeenCalled();
+    });
+});
+
+describe("EngineProvider downloadEngine", () => {
+    it("streams the archive to disk while reporting progress and extracts it", async () => {
+        const chunkA = new Uint8Array([1, 2, 3, 4]);
+        const chunkB = new Uint8Array([5, 6, 7]);
+        const totalSize = chunkA.byteLength + chunkB.byteLength;
+        getEngineReleaseInfo.mockResolvedValue({
+            filename: "engine.7z",
+            size: totalSize,
+            mirrors: ["https://example.invalid/engine.7z"],
+        });
+
+        let downloadedBytes: Buffer | undefined;
+        extract7z.mockImplementationOnce(async (archivePath, destinationPath) => {
+            downloadedBytes = await fs.readFile(archivePath);
+            await fs.mkdir(path.join(destinationPath, "AI", "Skirmish"), { recursive: true });
+        });
+
+        const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+                controller.enqueue(chunkA);
+                controller.enqueue(chunkB);
+                controller.close();
+            },
+        });
+        vi.stubGlobal(
+            "fetch",
+            vi.fn<typeof fetch>().mockResolvedValue(
+                new Response(body, {
+                    status: 200,
+                    headers: { "content-length": String(totalSize) },
+                })
+            )
+        );
+
+        try {
+            const provider = new EngineProvider();
+            const progressUpdates: Array<{ currentBytes: number; totalBytes: number; phase?: string }> = [];
+            provider.onDownloadProgress.add((info) => {
+                progressUpdates.push({ currentBytes: info.currentBytes, totalBytes: info.totalBytes, phase: info.phase });
+            });
+
+            await provider.downloadEngine("2026.09.03");
+
+            expect(downloadedBytes).toEqual(Buffer.from([1, 2, 3, 4, 5, 6, 7]));
+            expect(progressUpdates).toEqual([
+                { currentBytes: 4, totalBytes: 7, phase: undefined },
+                { currentBytes: 7, totalBytes: 7, phase: undefined },
+                { currentBytes: 7, totalBytes: 7, phase: "extracting" },
+            ]);
+            await expect(fs.access(path.join(state.dir, "engine.7z"))).rejects.toThrow();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it("fails cleanly on non-OK HTTP responses without writing an archive", async () => {
+        getEngineReleaseInfo.mockResolvedValue({
+            filename: "engine.7z",
+            size: 100,
+            mirrors: ["https://example.invalid/engine.7z"],
+        });
+        vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404, statusText: "Not Found" })));
+
+        try {
+            const provider = new EngineProvider();
+            await expect(provider.downloadEngine("2026.09.03")).rejects.toThrow("HTTP 404 Not Found");
+            await expect(fs.access(path.join(state.dir, "engine.7z"))).rejects.toThrow();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it("removes partial archive files when the download stream errors", async () => {
+        getEngineReleaseInfo.mockResolvedValue({
+            filename: "engine.7z",
+            size: 100,
+            mirrors: ["https://example.invalid/engine.7z"],
+        });
+        const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+                controller.enqueue(new Uint8Array([1, 2, 3]));
+                controller.error(new Error("connection reset"));
+            },
+        });
+        vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status: 200 })));
+
+        try {
+            const provider = new EngineProvider();
+            await expect(provider.downloadEngine("2026.09.03")).rejects.toThrow("connection reset");
+            await expect(fs.access(path.join(state.dir, "engine.7z"))).rejects.toThrow();
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });

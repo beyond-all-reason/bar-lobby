@@ -8,7 +8,6 @@ import path from "path";
 import { glob, stat, rm, cp, readFile } from "fs/promises";
 import { packSpecificFiles } from "@main/utils/pack-7z";
 import { randomBytes } from "crypto";
-import axios from "axios";
 import { logger } from "@main/utils/logger";
 import { LOG_FILE_NAME } from "@main/utils/log-file-name";
 import { configService } from "@main/services/config.service";
@@ -128,7 +127,7 @@ export async function packLogFiles() {
     return archivePath;
 }
 
-async function uploadLogFiles() {
+export async function uploadLogFiles() {
     const archivePath = await packLogFiles().catch(() => {
         throw new Error("Could not upload log because no logs to pack.");
     });
@@ -137,16 +136,20 @@ async function uploadLogFiles() {
     const uploadUrl = configService.getConfig().logUploadUrl + archiveFile;
     const dataToUpload = await readFile(archivePath);
 
-    await axios({
-        method: "put",
-        url: uploadUrl,
-        headers: {
-            "content-type": "application/zip",
-        },
-        data: dataToUpload,
-    }).catch(() => {
+    try {
+        const response = await fetch(uploadUrl, {
+            method: "PUT",
+            headers: {
+                "content-type": "application/zip",
+            },
+            body: new Uint8Array(dataToUpload),
+        });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status} ${response.statusText}`);
+        }
+    } catch {
         throw new Error("Could not upload log file.");
-    });
+    }
 
     // Delete the ZIP file after upload
     await rm(archivePath, { force: true });
