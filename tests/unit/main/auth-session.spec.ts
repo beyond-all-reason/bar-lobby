@@ -177,6 +177,45 @@ describe("auth session policy", () => {
         expect(account.state.refreshToken).toBe("refresh-1");
     });
 
+    // A server that rotated the token away may answer invalid_request rather than invalid_grant.
+    it("falls back to interactive sign in when the token endpoint refuses the stored refresh token otherwise", async () => {
+        account.state.refreshToken = "stale";
+        oauth2.renewAccessToken.mockRejectedValue(new TokenRequestError("rejected", "invalid_request: invalid request"));
+        oauth2.authenticate.mockResolvedValue(freshTokens("1"));
+
+        await loadService();
+        await signIn();
+
+        expect(account.service.wipe).toHaveBeenCalled();
+        expect(oauth2.authenticate).toHaveBeenCalledOnce();
+        expect(account.state.refreshToken).toBe("refresh-1");
+    });
+
+    // Only invalid_grant is certain enough to drop credentials nobody asked to sign in with.
+    it("keeps the stored refresh token when a non-interactive sign in is refused otherwise", async () => {
+        account.state.refreshToken = "stale";
+        oauth2.renewAccessToken.mockRejectedValue(new TokenRequestError("rejected", "invalid_request: invalid request"));
+
+        await loadService();
+
+        await expect(signIn(false)).rejects.toThrow();
+        expect(account.service.wipe).not.toHaveBeenCalled();
+        expect(account.state.refreshToken).toBe("stale");
+        expect(oauth2.authenticate).not.toHaveBeenCalled();
+    });
+
+    it.each(["network", "server", "protocol"])("keeps the stored refresh token and opens no browser when signing in fails with %s", async (kind) => {
+        account.state.refreshToken = "kept";
+        oauth2.renewAccessToken.mockRejectedValue(new TokenRequestError(kind, "unavailable"));
+
+        await loadService();
+
+        await expect(signIn()).rejects.toThrow();
+        expect(account.service.wipe).not.toHaveBeenCalled();
+        expect(account.state.refreshToken).toBe("kept");
+        expect(oauth2.authenticate).not.toHaveBeenCalled();
+    });
+
     it("does not open a browser for a non-interactive sign in", async () => {
         account.state.refreshToken = "stale";
         oauth2.renewAccessToken.mockRejectedValue(new TokenRequestError("invalid_grant", "revoked"));

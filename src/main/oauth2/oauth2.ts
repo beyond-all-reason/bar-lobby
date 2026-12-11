@@ -18,8 +18,10 @@ export interface TokenResponse {
 }
 
 // Carries enough detail for the session owner to decide between retrying and
-// dropping the stored credentials. Everything here is safe to log.
-export type TokenErrorKind = "network" | "server" | "invalid_grant" | "protocol";
+// dropping the stored credentials. Everything here is safe to log. "rejected" is
+// the token endpoint turning a request down for a reason other than invalid_grant,
+// which a server can also send for a refresh token it has already rotated away.
+export type TokenErrorKind = "network" | "server" | "invalid_grant" | "rejected" | "protocol";
 
 export class TokenRequestError extends Error {
     readonly kind: TokenErrorKind;
@@ -128,14 +130,14 @@ async function tokenError(response: Response): Promise<TokenRequestError> {
 
     const detail = [code, description].filter(Boolean).join(": ") || response.statusText;
 
-    if (response.status >= 500) {
+    if (response.status >= 500 || response.status === 429) {
         return new TokenRequestError("server", `Token endpoint failed (${response.status}): ${detail}`);
     }
     if (code === "invalid_grant") {
         return new TokenRequestError("invalid_grant", `Token rejected: ${detail}`);
     }
 
-    return new TokenRequestError("protocol", `Token request rejected (${response.status}): ${detail}`);
+    return new TokenRequestError("rejected", `Token request rejected (${response.status}): ${detail}`);
 }
 
 function parseTokenResponse(body: unknown, currentRefreshToken?: string): TokenResponse {
