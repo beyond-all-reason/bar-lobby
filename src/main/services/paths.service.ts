@@ -11,12 +11,14 @@ import { ipcMain, BarIpcWebContents } from "@main/typed-ipc";
 import fs from "fs";
 import path from "path";
 import { logger } from "@main/utils/logger";
+import { assertFreeSpace } from "@main/utils/disk-space";
 
 const log = logger("paths.service.ts");
 
 async function copyWithProgress(src: string, dest: string, onProgress: (copied: number, total: number) => void): Promise<void> {
     let copied = 0;
     let total = 0;
+    let bytes = 0;
 
     async function discover(dir: string) {
         try {
@@ -26,6 +28,12 @@ async function copyWithProgress(src: string, dest: string, onProgress: (copied: 
                     await discover(path.join(dir, entry.name));
                 } else {
                     total++;
+                    if (entry.isFile()) {
+                        bytes += await fs.promises.stat(path.join(dir, entry.name)).then(
+                            (stats) => stats.size,
+                            () => 0
+                        );
+                    }
                 }
             }
         } catch {
@@ -55,6 +63,8 @@ async function copyWithProgress(src: string, dest: string, onProgress: (copied: 
     }
 
     await discover(src);
+    // Checked before the first file lands: running out partway leaves a partial copy filling the destination.
+    await assertFreeSpace(dest, bytes);
     await copyDir(src, dest);
 }
 

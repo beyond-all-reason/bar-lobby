@@ -20,7 +20,19 @@ const { signals, handle } = vi.hoisted(() => {
         };
     }
 
-    const names = ["contentChanged", "contentSettled", "contentRefused", "poolStart", "poolProgress", "poolComplete", "poolFail", "updateProgress", "updateComplete", "updateFail"] as const;
+    const names = [
+        "contentChanged",
+        "contentSettled",
+        "contentRefused",
+        "contentInsufficientSpace",
+        "poolStart",
+        "poolProgress",
+        "poolComplete",
+        "poolFail",
+        "updateProgress",
+        "updateComplete",
+        "updateFail",
+    ] as const;
     const signals = Object.fromEntries(names.map((name) => [name, fakeSignal()])) as Record<(typeof names)[number], ReturnType<typeof fakeSignal>>;
 
     return { signals, handle: vi.fn() };
@@ -28,7 +40,16 @@ const { signals, handle } = vi.hoisted(() => {
 
 vi.mock("@main/typed-ipc", () => ({ ipcMain: { handle } }));
 vi.mock("@main/content/content-api", () => ({
-    contentAPI: { onChanged: signals.contentChanged, onSettled: signals.contentSettled, onRefused: signals.contentRefused, missing: vi.fn(), state: vi.fn(), ensure: vi.fn(), remove: vi.fn() },
+    contentAPI: {
+        onChanged: signals.contentChanged,
+        onSettled: signals.contentSettled,
+        onRefused: signals.contentRefused,
+        onInsufficientSpace: signals.contentInsufficientSpace,
+        missing: vi.fn(),
+        state: vi.fn(),
+        ensure: vi.fn(),
+        remove: vi.fn(),
+    },
 }));
 vi.mock("@main/content/game/pool-cdn", () => ({
     poolCdnDownloader: {
@@ -121,6 +142,14 @@ describe("content service", () => {
         signals.contentRefused.dispatch(refused);
 
         expect(send).toHaveBeenCalledWith("content:refused", refused);
+    });
+
+    it("forwards a shortfall of disk space with its figures", () => {
+        const shortfall = { path: "/assets", freeBytes: 1, neededBytes: 2 };
+
+        signals.contentInsufficientSpace.dispatch(shortfall);
+
+        expect(send).toHaveBeenCalledWith("content:insufficientSpace", shortfall);
     });
 
     // The renderer's download list totals content and app updates together, so an update that reports

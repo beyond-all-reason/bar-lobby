@@ -27,6 +27,7 @@ import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } 
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
 import type { EngineSettingsView } from "@shared/engine-settings/view";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
+import type { InsufficientSpace } from "@shared/disk-space";
 import type { ChosenVersions, ContentSource, SingleplayerContent, SingleplayerKind } from "@shared/content/singleplayer";
 
 function subscribe<K extends keyof IPCEvents>(channel: K, callback: (...args: Parameters<IPCEvents[K]>) => void): () => void {
@@ -154,6 +155,7 @@ const contentApi = {
     onChanged: (callback: (state: ContentState[]) => void) => subscribe("content:changed", callback),
     onSettled: (callback: (refs: ContentPresence[]) => void) => subscribe("content:settled", callback),
     onRefused: (callback: (refused: RefusedContent) => void) => subscribe("content:refused", callback),
+    onInsufficientSpace: (callback: (shortfall: InsufficientSpace) => void) => subscribe("content:insufficientSpace", callback),
 
     preloadPool: (): Promise<void> => ipcRenderer.invoke("content:preloadPool"),
     onPoolPrefetch: (callback: (downloadInfo: DownloadInfo | null) => void) => subscribe("content:poolPrefetch", callback),
