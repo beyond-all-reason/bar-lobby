@@ -11,6 +11,10 @@ import { TEAM_GAME_FOLDER, type TeamGameFailure, type TeamGameProgress, type Tea
 // Records which tileset release was last copied over the game. Untracked, so a reset leaves it.
 const TILESET_MARKER = ".tileset";
 
+// Names the engine the game runs on: { "version": "2026.11.08" }.
+export const ENGINE_FILE = "engine.json";
+const ENGINE_VERSION = /^\d{4}\.\d{2}\.\d{1,2}(?:-rc\d+)?$/;
+
 export class TeamGameError extends Error {
     constructor(
         readonly reason: TeamGameFailure,
@@ -55,13 +59,24 @@ export async function readStatus(deps: Pick<TeamGameDeps, "git" | "gamesDir">): 
         (t) => t.trim() || undefined,
         () => undefined
     );
+    const engine = await readEngine(dir);
     try {
         const { stdout } = await deps.git(["log", "-1", "--format=%h%x00%s"], { cwd: dir });
         const [hash, subject] = stdout.trim().split("\0");
 
-        return { present: true, commit: { hash, subject: subject ?? "" }, tileset };
+        return { present: true, commit: { hash, subject: subject ?? "" }, tileset, engine };
     } catch {
-        return { present: true, tileset };
+        return { present: true, tileset, engine };
+    }
+}
+
+// An engine.json that is missing or names no usable version is ignored.
+async function readEngine(dir: string): Promise<string | undefined> {
+    try {
+        const { version } = JSON.parse(await fs.promises.readFile(path.join(dir, ENGINE_FILE), "utf-8"));
+        return typeof version === "string" && ENGINE_VERSION.test(version) ? version : undefined;
+    } catch {
+        return undefined;
     }
 }
 

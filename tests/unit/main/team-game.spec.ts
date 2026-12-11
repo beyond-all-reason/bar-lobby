@@ -8,7 +8,7 @@ import os from "os";
 import path from "path";
 
 import { GitError, GitMissingError, type Git, type GitOptions } from "@main/team-game/git";
-import { readStatus, updateTeamGame, validateBranch, validateRepository, type TeamGameDeps } from "@main/team-game/team-game";
+import { ENGINE_FILE, readStatus, updateTeamGame, validateBranch, validateRepository, type TeamGameDeps } from "@main/team-game/team-game";
 import { TEAM_GAME_FOLDER } from "@shared/team-game";
 
 const URL = "https://github.com/example/game.git";
@@ -197,5 +197,14 @@ describe("updateTeamGame", () => {
 describe("readStatus", () => {
     it("reports a missing game", async () => {
         expect(await readStatus({ git: fakeGit, gamesDir })).toEqual({ present: false });
+    });
+
+    it("reports the engine the game names, and ignores one that is not a version", async () => {
+        fs.mkdirSync(path.join(gameDir, ".git"), { recursive: true });
+        fs.writeFileSync(path.join(gameDir, ENGINE_FILE), JSON.stringify({ version: "2026.11.08" }));
+        expect((await readStatus({ git: fakeGit, gamesDir })).engine).toBe("2026.11.08");
+
+        fs.writeFileSync(path.join(gameDir, ENGINE_FILE), JSON.stringify({ version: "../2026.11.08" }));
+        expect((await readStatus({ git: fakeGit, gamesDir })).engine).toBeUndefined();
     });
 });

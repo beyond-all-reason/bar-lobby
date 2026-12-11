@@ -19,7 +19,10 @@ SPDX-License-Identifier: MIT
 import { computed, ref, watch } from "vue";
 import { configStore } from "@renderer/store/config.store";
 import { gameStore, launchScript } from "@renderer/store/game.store";
-import { enginesStore } from "@renderer/store/engine.store";
+import { downloadEngine, enginesStore, installedEngineVersions } from "@renderer/store/engine.store";
+import { teamGameApi } from "@renderer/api/team-game";
+import { notificationsApi } from "@renderer/api/notifications";
+import { TEAM_GAME_FOLDER } from "@shared/team-game";
 import { mapsStore } from "@renderer/store/maps.store";
 import Button from "@renderer/components/controls/Button.vue";
 import Textarea from "@renderer/components/controls/Textarea.vue";
@@ -69,14 +72,31 @@ watch(defaults, (newDefaults, oldDefaults) => {
     }
 });
 
+const isInstalled = (id: string) => installedEngineVersions.value.some((e) => e.id === id);
+
+// The team game runs on the engine its engine.json names, downloaded first if missing.
+async function teamGameEngine(): Promise<string | undefined> {
+    const result = await teamGameApi.getStatus();
+    const engine = result.status === "success" ? result.data.engine : undefined;
+    if (engine && !isInstalled(engine)) await downloadEngine(engine);
+
+    return engine;
+}
+
 async function launch() {
     const launchGameVersion = gameVersion.value;
     if (!launchGameVersion) {
         throw new Error("No game version selected");
     }
-    if (!enginesStore.selectedEngineVersion) {
+    const scriptGame = script.value.match(/gametype\s*=\s*(.*);/)?.[1]?.trim();
+    const engine = (scriptGame === TEAM_GAME_FOLDER ? await teamGameEngine() : undefined) ?? enginesStore.selectedEngineVersion?.id;
+    if (!engine) {
         throw new Error("No engine version selected");
     }
-    await launchScript(script.value, launchGameVersion, enginesStore.selectedEngineVersion.id);
+    if (!isInstalled(engine)) {
+        notificationsApi.alert({ text: `Engine ${engine} is not installed.`, severity: "error" });
+        return;
+    }
+    await launchScript(script.value, launchGameVersion, engine);
 }
 </script>

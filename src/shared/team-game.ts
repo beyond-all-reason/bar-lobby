@@ -12,6 +12,8 @@ export type TeamGameStatus = {
     commit?: TeamGameCommit;
     // The tileset release last copied over the game, if any.
     tileset?: string;
+    // The engine the game names in its engine.json, if any.
+    engine?: string;
 };
 
 export type TeamGameStep = "clone" | "fetch" | "reset" | "tileset" | "rescan";
