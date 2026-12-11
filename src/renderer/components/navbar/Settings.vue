@@ -100,15 +100,18 @@ SPDX-License-Identifier: MIT
                     <div class="section-header">{{ t("lobby.navbar.settings.storage") }}</div>
 
                     <div>{{ t("lobby.navbar.settings.assetsPath") }}</div>
-                    <div class="path-row">
-                        <Textbox :model-value="currentAssetsPath" readonly class="path-input" />
-                        <Button
-                            v-if="infosStore.features.changeAssetsPath"
-                            class="slim"
-                            :disabled="isBusy"
-                            @click="browseForNewAssetsPath"
-                            >{{ t("lobby.navbar.settings.browse") }}</Button
-                        >
+                    <div class="flex-col gap-sm">
+                        <div class="path-row">
+                            <Textbox :model-value="currentAssetsPath" readonly class="path-input" />
+                            <Button
+                                v-if="infosStore.features.changeAssetsPath"
+                                class="slim"
+                                :disabled="isBusy"
+                                @click="browseForNewAssetsPath"
+                                >{{ t("lobby.navbar.settings.browse") }}</Button
+                            >
+                        </div>
+                        <small v-if="assetsPathError" class="path-error">{{ assetsPathError }}</small>
                     </div>
 
                     <template v-if="pendingAssetsPath && pendingAssetsPath !== currentAssetsPath">
@@ -229,6 +232,7 @@ const copyProgressPercent = computed(() => {
     return Math.round((copyProgress.value.copied / copyProgress.value.total) * 100);
 });
 const pathError = ref("");
+const assetsPathError = ref("");
 const hasActiveDownloads = computed(() => contentsStore.inFlight.some(isUnsettled));
 const isBusy = computed(() => isTransferring.value || isChanging.value || hasActiveDownloads.value);
 
@@ -244,14 +248,14 @@ watch(
     async (isOpen) => {
         if (isOpen) {
             loadDisplays();
-            currentAssetsPath.value = await pathsApi.getCurrentAssetsPath();
+            await loadCurrentAssetsPath();
         }
     }
 );
 
 onMounted(async () => {
     loadDisplays();
-    currentAssetsPath.value = await pathsApi.getCurrentAssetsPath();
+    await loadCurrentAssetsPath();
     cleanupCopyProgress = pathsApi.onCopyProgress((progress) => {
         copyProgress.value = progress;
     });
@@ -261,10 +265,29 @@ onUnmounted(() => {
     cleanupCopyProgress?.();
 });
 
+function errorMessage(err: unknown) {
+    const cause = err instanceof IpcCallError ? err.cause : err;
+    return cause instanceof Error ? cause.message : String(cause);
+}
+
+async function loadCurrentAssetsPath() {
+    try {
+        currentAssetsPath.value = await pathsApi.getCurrentAssetsPath();
+        assetsPathError.value = "";
+    } catch (err) {
+        assetsPathError.value = errorMessage(err);
+    }
+}
+
 async function browseForNewAssetsPath() {
-    const chosen = await pathsApi.selectFolder();
-    if (chosen) {
-        pendingAssetsPath.value = chosen;
+    assetsPathError.value = "";
+    try {
+        const chosen = await pathsApi.selectFolder();
+        if (chosen) {
+            pendingAssetsPath.value = chosen;
+        }
+    } catch (err) {
+        assetsPathError.value = errorMessage(err);
     }
 }
 
@@ -273,24 +296,31 @@ async function applyPathChange() {
     pathError.value = "";
     contentsStore.isPathChanging = true;
     try {
-        if (changeMode.value === "change-only") {
-            isChanging.value = true;
-            await pathsApi.changePath(pendingAssetsPath.value);
-        } else {
-            isTransferring.value = true;
-            copyProgress.value = { copied: 0, total: 0 };
-            if (changeMode.value === "move") {
-                await pathsApi.moveAndChangePath(pendingAssetsPath.value);
+        try {
+            if (changeMode.value === "change-only") {
+                isChanging.value = true;
+                await pathsApi.changePath(pendingAssetsPath.value);
             } else {
-                await pathsApi.copyAndChangePath(pendingAssetsPath.value);
+                isTransferring.value = true;
+                copyProgress.value = { copied: 0, total: 0 };
+                if (changeMode.value === "move") {
+                    await pathsApi.moveAndChangePath(pendingAssetsPath.value);
+                } else {
+                    await pathsApi.copyAndChangePath(pendingAssetsPath.value);
+                }
             }
+        } catch (err) {
+            pathError.value = errorMessage(err);
+            return;
         }
-        await Promise.all([refreshEnginesStore(), refreshGameStore(), refreshMapsStore()]);
-        currentAssetsPath.value = await pathsApi.getCurrentAssetsPath();
         pendingAssetsPath.value = null;
-    } catch (err) {
-        const cause = err instanceof IpcCallError ? err.cause : err;
-        pathError.value = cause instanceof Error ? cause.message : String(cause);
+        // The change has already happened, so a failed refresh must not be reported as a failed change.
+        try {
+            await Promise.all([refreshEnginesStore(), refreshGameStore(), refreshMapsStore()]);
+        } catch (err) {
+            console.error("Failed to refresh content after changing the assets path:", err);
+        }
+        await loadCurrentAssetsPath();
     } finally {
         isTransferring.value = false;
         isChanging.value = false;
