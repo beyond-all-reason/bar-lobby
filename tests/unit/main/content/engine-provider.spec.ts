@@ -192,6 +192,72 @@ describe("EngineProvider downloadEngine", () => {
         }
     });
 
+    it("falls back to the next mirror when one fails, keeping only the successful download", async () => {
+        getEngineReleaseInfo.mockResolvedValue({
+            filename: "engine.7z",
+            size: 3,
+            mirrors: ["https://down.invalid/engine.7z", "https://reset.invalid/engine.7z", "https://up.invalid/engine.7z"],
+        });
+        let downloadedBytes: Buffer | undefined;
+        extract7z.mockImplementationOnce(async (archivePath, destinationPath) => {
+            downloadedBytes = await fs.readFile(archivePath);
+            await fs.mkdir(path.join(destinationPath, "AI", "Skirmish"), { recursive: true });
+        });
+        const resetBody = new ReadableStream<Uint8Array>({
+            start(controller) {
+                controller.enqueue(new Uint8Array([9, 9, 9, 9, 9]));
+                controller.error(new Error("connection reset"));
+            },
+        });
+        const fetchMock = vi
+            .fn<typeof fetch>()
+            .mockResolvedValueOnce(new Response(null, { status: 503, statusText: "Service Unavailable" }))
+            .mockResolvedValueOnce(new Response(resetBody, { status: 200 }))
+            .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+        vi.stubGlobal("fetch", fetchMock);
+
+        try {
+            const provider = new EngineProvider();
+            const progressUpdates: number[] = [];
+            provider.onDownloadProgress.add((info) => progressUpdates.push(info.currentBytes));
+
+            await expect(provider.downloadEngine("2026.09.03")).resolves.toBe("2026.09.03");
+
+            expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["https://down.invalid/engine.7z", "https://reset.invalid/engine.7z", "https://up.invalid/engine.7z"]);
+            expect(downloadedBytes).toEqual(Buffer.from([1, 2, 3]));
+            expect(progressUpdates.at(-1)).toBe(3);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it("reports every mirror's failure when none of them work", async () => {
+        getEngineReleaseInfo.mockResolvedValue({
+            filename: "engine.7z",
+            size: 3,
+            mirrors: ["https://a.invalid/engine.7z", "https://b.invalid/engine.7z"],
+        });
+        vi.stubGlobal(
+            "fetch",
+            vi
+                .fn<typeof fetch>()
+                .mockResolvedValueOnce(new Response(null, { status: 503, statusText: "Service Unavailable" }))
+                .mockResolvedValueOnce(new Response(null, { status: 404, statusText: "Not Found" }))
+        );
+
+        try {
+            const provider = new EngineProvider();
+            const error = await provider.downloadEngine("2026.09.03").catch((err: unknown) => err);
+
+            expect(error).toBeInstanceOf(Error);
+            expect((error as Error).message).toContain("https://a.invalid/engine.7z: HTTP 503 Service Unavailable");
+            expect((error as Error).message).toContain("https://b.invalid/engine.7z: HTTP 404 Not Found");
+            await expect(fs.access(path.join(state.dir, "engine.7z"))).rejects.toThrow();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it("removes the archive and the partial engine directory when extraction fails", async () => {
         getEngineReleaseInfo.mockResolvedValue({
             filename: "engine.7z",

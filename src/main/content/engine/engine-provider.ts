@@ -16,7 +16,7 @@ import { parseLuaTable } from "@main/utils/parse-lua-table";
 import { parseLuaOptions } from "@main/utils/parse-lua-options";
 import { logger } from "@main/utils/logger";
 import { extract7z } from "@main/utils/extract-7z";
-import { getEngineReleaseInfo } from "@main/config/content-sources";
+import { getEngineReleaseInfo, type EngineReleaseInfo } from "@main/config/content-sources";
 import { AbstractContentAPI } from "@main/content/abstract-content";
 import { getEnginePath } from "@main/config/app";
 import { getDefaultEngineVersion } from "@main/config/install-defaults";
@@ -118,36 +118,11 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
             this.currentDownloads.push(downloadInfo);
             this.downloadStarted(downloadInfo);
             log.info(`Downloading engine: ${engineVersion}`);
-            const downloadResponse = await net.fetch(engineInfo.mirrors[0]);
-            if (!downloadResponse.ok) {
-                throw new Error(`HTTP ${downloadResponse.status} ${downloadResponse.statusText}`);
-            }
-            if (!downloadResponse.body) {
-                throw new Error("Empty response body");
-            }
-            const contentLength = Number(downloadResponse.headers.get("content-length"));
-            downloadInfo.totalBytes = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : engineInfo.size || -1;
             const downloadedFilePath = path.join(this.engineDirs, engineInfo.filename);
             const engineDestinationPath = path.join(this.engineDirs, engineVersion);
             await fs.promises.mkdir(this.engineDirs, { recursive: true });
-            let lastProgressAt = 0;
-            const progressTransform = new Transform({
-                transform: (chunk: Buffer, _encoding, callback) => {
-                    downloadInfo.currentBytes += chunk.byteLength;
-                    const now = Date.now();
-                    if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
-                        lastProgressAt = now;
-                        this.downloadProgress(downloadInfo);
-                    }
-                    callback(null, chunk);
-                },
-                flush: (callback) => {
-                    this.downloadProgress(downloadInfo);
-                    callback();
-                },
-            });
             try {
-                await pipeline(Readable.fromWeb(downloadResponse.body as NodeReadableStream<Uint8Array>), progressTransform, fs.createWriteStream(downloadedFilePath));
+                await this.downloadFromMirrors(engineInfo, downloadedFilePath, downloadInfo);
                 log.info(`Extracting <${engineInfo.filename}> to ${engineDestinationPath}`);
                 downloadInfo.phase = "extracting";
                 this.downloadProgress(downloadInfo);
@@ -174,6 +149,54 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
             }
             throw new Error(`Failed to download engine version ${engineVersion}: ${err instanceof Error ? err.message : String(err)}`);
         }
+    }
+
+    protected async downloadFromMirrors(engineInfo: EngineReleaseInfo, filePath: string, downloadInfo: DownloadInfo) {
+        if (engineInfo.mirrors.length === 0) {
+            throw new Error("No download mirrors listed");
+        }
+        const failures: string[] = [];
+        for (const mirror of engineInfo.mirrors) {
+            try {
+                await this.downloadArchive(mirror, filePath, downloadInfo, engineInfo.size);
+                return;
+            } catch (err) {
+                const reason = err instanceof Error ? err.message : String(err);
+                log.warn(`Engine download from ${mirror} failed: ${reason}`);
+                failures.push(`${mirror}: ${reason}`);
+            }
+        }
+        throw new Error(failures.join("; "));
+    }
+
+    protected async downloadArchive(url: string, filePath: string, downloadInfo: DownloadInfo, fallbackSize: number) {
+        const response = await net.fetch(url);
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status} ${response.statusText}`);
+        }
+        if (!response.body) {
+            throw new Error("Empty response body");
+        }
+        const contentLength = Number(response.headers.get("content-length"));
+        downloadInfo.totalBytes = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : fallbackSize || -1;
+        downloadInfo.currentBytes = 0;
+        let lastProgressAt = 0;
+        const progressTransform = new Transform({
+            transform: (chunk: Buffer, _encoding, callback) => {
+                downloadInfo.currentBytes += chunk.byteLength;
+                const now = Date.now();
+                if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
+                    lastProgressAt = now;
+                    this.downloadProgress(downloadInfo);
+                }
+                callback(null, chunk);
+            },
+            flush: (callback) => {
+                this.downloadProgress(downloadInfo);
+                callback();
+            },
+        });
+        await pipeline(Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>), progressTransform, fs.createWriteStream(filePath));
     }
 
     public async uninstallVersion(version: EngineVersion | string) {
