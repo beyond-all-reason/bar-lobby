@@ -108,52 +108,90 @@ export async function refreshMapsStore() {
     });
 }
 
+function isDeepEqual(a: unknown, b: unknown): boolean {
+    if (Object.is(a, b)) return true;
+    if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+    if (Array.isArray(a) || Array.isArray(b)) {
+        if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+        return a.every((item, i) => isDeepEqual(item, b[i]));
+    }
+    const aObj = a as Record<string, unknown>;
+    const bObj = b as Record<string, unknown>;
+    const aKeys = Object.keys(aObj).filter((k) => aObj[k] !== undefined);
+    const bKeys = Object.keys(bObj).filter((k) => bObj[k] !== undefined);
+    if (aKeys.length !== bKeys.length) return false;
+    return aKeys.every((key) => Object.prototype.hasOwnProperty.call(bObj, key) && isDeepEqual(aObj[key], bObj[key]));
+}
+
+function remoteMapFields(map: MapData): Record<string, unknown> {
+    const rest: Record<string, unknown> = { ...map, isDownloading: false };
+    delete rest.imagesBlob;
+    delete rest.isFavorite;
+    return rest;
+}
+
 export async function syncMapsMetadata() {
     const [liveMaps, nonLiveMaps] = await window.maps.fetchAllMaps();
 
-    await Promise.allSettled(
-        liveMaps
-            .map((map) => {
-                db.maps.get(map.springName).then((existingMap) => {
-                    if (!existingMap) {
-                        return db.maps.put(map) as Promise<unknown>;
-                    } else {
-                        //TODO this has a limitation. if a field change from defined to undefined it will not be updated.
-                        return db.maps.update(map.springName, {
-                            ...map,
-                            isDownloading: false,
-                        }) as Promise<unknown>;
-                    }
-                });
-                if (map.isInstalled) {
-                    mapsStore.availableMapNames.add(map.springName);
-                }
-            })
-            .concat(
-                nonLiveMaps.map((map) => {
-                    db.nonLiveMaps.get(map.springName).then((existingMap) => {
-                        if (!existingMap) {
-                            return db.nonLiveMaps.put(map) as Promise<unknown>;
-                        } else {
-                            return db.nonLiveMaps.update(map.springName, {
-                                ...map,
-                                isDownloading: false,
-                            }) as Promise<unknown>;
-                        }
-                    });
-                    if (map.isInstalled) {
-                        mapsStore.availableMapNames.add(map.springName);
-                    }
-                })
-            )
-    );
+    for (const map of liveMaps) {
+        if (map.isInstalled) {
+            mapsStore.availableMapNames.add(map.springName);
+        }
+    }
+    for (const map of nonLiveMaps) {
+        if (map.isInstalled) {
+            mapsStore.availableMapNames.add(map.springName);
+        }
+    }
 
-    const nonLiveMapSet = new Set(nonLiveMaps.map((map) => map.springName));
-    (await db.nonLiveMaps.toArray())
-        .filter((map) => !nonLiveMapSet.has(map.springName))
-        .forEach((map) => {
-            db.nonLiveMaps.update(map.springName, { ...map, isInstalled: false });
-        });
+    await db.transaction("rw", db.maps, db.nonLiveMaps, async () => {
+        const existingLiveMaps = await db.maps.bulkGet(liveMaps.map((map) => map.springName));
+        const liveToWrite: MapData[] = [];
+
+        for (let i = 0; i < liveMaps.length; i++) {
+            const incoming = liveMaps[i];
+            const existing = existingLiveMaps[i];
+            if (!existing) {
+                liveToWrite.push({ ...incoming, isDownloading: false });
+            } else if (existing.isDownloading !== false || !isDeepEqual(remoteMapFields(existing), remoteMapFields(incoming))) {
+                const { imagesBlob, isFavorite } = existing;
+                liveToWrite.push({
+                    ...incoming,
+                    ...(imagesBlob !== undefined ? { imagesBlob } : {}),
+                    ...(isFavorite !== undefined ? { isFavorite } : {}),
+                    isDownloading: false,
+                });
+            }
+        }
+
+        if (liveToWrite.length > 0) {
+            await db.maps.bulkPut(liveToWrite);
+        }
+
+        const existingNonLive = await db.nonLiveMaps.toArray();
+        const existingNonLiveByName = new Map(existingNonLive.map((map) => [map.springName, map]));
+        const incomingNonLiveNames = new Set(nonLiveMaps.map((map) => map.springName));
+        const nonLiveToWrite: MapDownloadData[] = [];
+
+        for (const incoming of nonLiveMaps) {
+            const existing = existingNonLiveByName.get(incoming.springName);
+            if (!existing) {
+                nonLiveToWrite.push({ ...incoming, isDownloading: false });
+            } else if (existing.isInstalled !== incoming.isInstalled || existing.isDownloading !== false) {
+                nonLiveToWrite.push({ ...existing, ...incoming, isDownloading: false });
+            }
+        }
+
+        for (const existing of existingNonLive) {
+            if (!incomingNonLiveNames.has(existing.springName) && existing.isInstalled !== false) {
+                nonLiveToWrite.push({ ...existing, isInstalled: false });
+            }
+        }
+
+        if (nonLiveToWrite.length > 0) {
+            await db.nonLiveMaps.bulkPut(nonLiveToWrite);
+        }
+    });
 }
 
 //TODO We need to support updating map images when reference in map metadata changes.

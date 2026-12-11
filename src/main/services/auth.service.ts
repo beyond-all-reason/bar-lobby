@@ -86,7 +86,7 @@ async function renew(): Promise<void> {
 }
 
 async function renewOnce(): Promise<void> {
-    const refreshToken = accountService.getRefreshToken();
+    const refreshToken = await accountService.getRefreshToken();
     if (!refreshToken) {
         stopRenewal();
         setAuthenticated(false, "expired");
@@ -133,7 +133,7 @@ async function onRenewalFailed(error: unknown) {
 }
 
 async function acquireTokens(interactive: boolean): Promise<TokenResponse> {
-    const refreshToken = accountService.getRefreshToken();
+    const refreshToken = await accountService.getRefreshToken();
     if (!refreshToken) {
         if (!interactive) throw new TokenRequestError("invalid_grant", "No stored credentials");
 
@@ -196,15 +196,13 @@ async function signOut() {
 // Callers get a token that is good right now, or an empty string. Timers don't
 // fire while the machine is asleep, so a scheduled renewal is not a guarantee.
 async function getAccessToken(): Promise<string> {
-    if (hasUsableToken()) return accountService.getToken();
+    const token = await accountService.getToken();
+    if (token && accountService.getExpiresAt() > Date.now()) return token;
 
     await renew();
 
-    return hasUsableToken() ? accountService.getToken() : "";
-}
-
-function hasUsableToken(): boolean {
-    return !!accountService.getToken() && accountService.getExpiresAt() > Date.now();
+    const renewed = await accountService.getToken();
+    return renewed && accountService.getExpiresAt() > Date.now() ? renewed : "";
 }
 
 function state(): AuthState {
@@ -231,7 +229,7 @@ async function init() {
 
     const issuer = accountService.getServer();
     const server = getLobbyServer();
-    if (accountService.getRefreshToken() && issuer !== server) {
+    if ((await accountService.getRefreshToken()) && issuer !== server) {
         log.info(`Stored credentials were issued by ${issuer ?? "an unrecorded server"}, not ${server}, discarding them`);
         await accountService.wipe();
     }
@@ -242,7 +240,7 @@ function registerIpcHandlers(webContents: BarIpcWebContents) {
 
     ipcMain.handle("auth:login", (_event, interactive) => signIn(interactive ?? true));
     ipcMain.handle("auth:logout", () => signOut());
-    ipcMain.handle("auth:hasCredentials", () => !!accountService.getRefreshToken());
+    ipcMain.handle("auth:hasCredentials", async () => Boolean(await accountService.getRefreshToken()));
     ipcMain.handle("auth:state", () => state());
     ipcMain.handle("auth:identity", () => accountService.getIdentity());
 }

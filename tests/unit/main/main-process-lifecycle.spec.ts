@@ -152,6 +152,11 @@ describe("Main Process Lifecycle", () => {
                 webContents: {},
                 on: vi.fn(),
             }),
+            windowIcon: vi.fn(),
+        }));
+
+        vi.doMock("@main/desktop-integration", () => ({
+            installAppImageDesktopEntry: vi.fn(),
         }));
 
         vi.doMock("@main/typed-ipc", () => ({

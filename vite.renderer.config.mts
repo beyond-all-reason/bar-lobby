@@ -18,6 +18,12 @@ export default defineConfig({
     build: {
         sourcemap: true,
     },
+    server: {
+        watch: {
+            // The app's dev state lives in state*/ at the repo root. Watching Electron's locked temp files there throws EBUSY on Windows.
+            ignored: (file) => /^state[^/]*(\/|$)/.test(path.relative(__dirname, file).replaceAll("\\", "/")),
+        },
+    },
     optimizeDeps: {
         // force: true,
         entries: ["src/renderer/**/*.vue", "src/renderer/**/*.ts", "src/renderer/**/*.js"],

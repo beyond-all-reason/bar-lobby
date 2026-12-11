@@ -25,14 +25,13 @@ import Flag from "@renderer/components/misc/Flag.vue";
 import { useTypedI18n } from "@renderer/i18n";
 import { db } from "@renderer/store/db";
 import { me } from "@renderer/store/me.store";
-import { friendsLogic } from "@renderer/logic/me";
 import { chat } from "@renderer/store/chat.store";
-import { notificationsApi } from "@renderer/api/notifications";
-import { isTachyonError } from "@renderer/api/tachyon";
 import { useDexieLiveQueryWithDeps } from "@renderer/composables/useDexieLiveQuery";
 import { reportUserIconClass, useReportUser } from "@renderer/composables/useReportUser";
 import { usePartyInviteState } from "@renderer/composables/usePartyInviteState";
 import { useBattleResults } from "@renderer/composables/useBattleResults";
+import { useFriendMenuItem } from "@renderer/composables/useFriendMenuItem";
+import type { MenuItem } from "primevue/menuitem";
 
 const props = defineProps<{
     userId: string;
@@ -66,18 +65,15 @@ const isMe = computed(() => props.userId === me.userId);
 const isOnline = computed(() => user.value.status !== "offline");
 
 const menu = ref<InstanceType<typeof ContextMenu>>();
+const friendMenuItem = useFriendMenuItem(() => props.userId);
 
 const actions = computed(() => {
-    const items: { label: string; icon?: string; disabled?: boolean; command?: () => void }[] = [
+    const items: MenuItem[] = [
         { label: t("lobby.components.battle.playerParticipant.viewProfile"), command: viewProfile },
         { label: t("lobby.components.battle.playerParticipant.message"), command: messagePlayer },
     ];
 
-    if (me.incomingFriendRequestUserIds.has(props.userId)) {
-        items.push({ label: t("lobby.components.battle.battleResults.acceptFriendRequest"), command: acceptFriendRequest });
-    } else if (!me.friendUserIds.has(props.userId) && !me.outgoingFriendRequestUserIds.has(props.userId)) {
-        items.push({ label: t("lobby.components.battle.playerParticipant.addFriend"), command: addFriend });
-    }
+    if (friendMenuItem.value) items.push(friendMenuItem.value);
 
     if (isOnline.value && !userInParty.value && !userInvited.value) {
         items.push(
@@ -113,30 +109,6 @@ async function messagePlayer() {
     if (toggleMessages?.value) {
         await delay(10); // needed because the v-click-away directive tells the messages popout to close on the same frame as this would otherwise tell it to open
         toggleMessages.value(true, props.userId);
-    }
-}
-
-async function addFriend() {
-    try {
-        await friendsLogic.sendRequest(props.userId);
-    } catch (error) {
-        if (!isTachyonError(error)) {
-            console.error("Failed to send friend request:", error);
-        }
-
-        notificationsApi.alert({ text: t("lobby.navbar.friends.notifications.errors.generic"), severity: "error" });
-    }
-}
-
-async function acceptFriendRequest() {
-    try {
-        await friendsLogic.acceptRequest(props.userId);
-    } catch (error) {
-        if (!isTachyonError(error)) {
-            console.error("Failed to accept friend request:", error);
-        }
-
-        notificationsApi.alert({ text: t("lobby.navbar.friends.notifications.errors.failedToAccept"), severity: "error" });
     }
 }
 </script>
