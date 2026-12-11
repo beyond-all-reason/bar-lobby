@@ -143,14 +143,20 @@ async function acquireTokens(interactive: boolean): Promise<TokenResponse> {
     try {
         return await renewAccessToken(refreshToken);
     } catch (error) {
-        if (kindOf(error) !== "invalid_grant") throw error;
+        const kind = kindOf(error);
+        // Only invalid_grant says for certain that the token is dead, so only that
+        // drops it unasked. Someone choosing to sign in is better served by a fresh
+        // browser sign in than by the same refused token every time they click,
+        // which left changing servers as the only way to clear it.
+        const dead = kind === "invalid_grant" || (interactive && kind === "rejected");
+        if (!dead) throw error;
 
         await accountService.wipe();
         if (!interactive) throw error;
 
         // Without this, the first sign in after the server drops our refresh
         // token always fails and the user has to click again.
-        log.info("Stored refresh token was rejected, falling back to interactive sign in");
+        log.info(`Stored refresh token was rejected (${kind}), falling back to interactive sign in`);
 
         return authenticate();
     }
