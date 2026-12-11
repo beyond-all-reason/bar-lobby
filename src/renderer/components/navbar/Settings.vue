@@ -196,6 +196,8 @@ import EngineSettingsSection from "@renderer/components/settings/EngineSettingsS
 import { IpcCallError } from "@renderer/api/ipc-call";
 import { mainWindowApi } from "@renderer/api/main-window";
 import { pathsApi } from "@renderer/api/paths";
+import { diskSpaceLogic } from "@renderer/logic/disk-space";
+import { insufficientSpaceOf } from "@shared/disk-space";
 import { settingsLogic } from "@renderer/logic/settings";
 import { settingsStore } from "@renderer/store/settings.store";
 import {
@@ -266,6 +268,10 @@ onUnmounted(() => {
 });
 
 function errorMessage(err: unknown) {
+    const shortfall = insufficientSpaceOf(err);
+    if (shortfall) {
+        return diskSpaceLogic.describe(shortfall);
+    }
     const cause = err instanceof IpcCallError ? err.cause : err;
     return cause instanceof Error ? cause.message : String(cause);
 }

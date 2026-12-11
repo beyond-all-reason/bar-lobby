@@ -4,6 +4,7 @@
 
 import InitialSetup from "@renderer/components/misc/InitialSetup.vue";
 import type { EditionFeatures } from "@shared/edition";
+import { InsufficientSpaceError, type InsufficientSpace } from "@shared/disk-space";
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -59,15 +60,15 @@ function hold(step: string) {
 
 const waitFor = (step: string) => held.get(step)?.promise;
 
-vi.mock("@renderer/i18n", () => ({
-    useTypedI18n: () => ({
-        t: (key: string, params?: { step?: string }) => {
-            setup.requested.push(key);
+vi.mock("@renderer/i18n", () => {
+    const t = (key: string, params?: { step?: string }) => {
+        setup.requested.push(key);
 
-            return params?.step ? `${key}(${params.step})` : key;
-        },
-    }),
-}));
+        return params?.step ? `${key}(${params.step})` : key;
+    };
+
+    return { t, useTypedI18n: () => ({ t }) };
+});
 vi.mock("@renderer/composables/useLocaleOptions", async () => {
     const { ref } = await import("vue");
 
@@ -136,6 +137,12 @@ const checkForUpdates = vi.fn(async () => {
 const downloadUpdate = vi.fn();
 const downloadEngine = vi.fn();
 const preloadPool = vi.fn();
+let hearOutOfSpace: ((shortfall: InsufficientSpace) => void) | undefined;
+const onInsufficientSpace = vi.fn((handler: (shortfall: InsufficientSpace) => void) => {
+    hearOutOfSpace = handler;
+
+    return () => {};
+});
 const getCurrentAssetsPath = vi.fn(async () => "/assets");
 
 vi.stubGlobal(
@@ -144,7 +151,7 @@ vi.stubGlobal(
         barNavigation: { signalReady: vi.fn() },
         maps: { downloadMaps },
         engine: { downloadEngine },
-        content: { preloadPool },
+        content: { preloadPool, onInsufficientSpace },
         paths: { getCurrentAssetsPath },
         autoUpdater: { checkForUpdates, downloadUpdate, installUpdates: vi.fn() },
     })
@@ -338,6 +345,47 @@ describe("InitialSetup on the standalone edition", () => {
         expect(getCurrentAssetsPath).toHaveBeenCalledOnce();
         expect(setup.requested).toContain("lobby.components.misc.initialSetup.selectAssetsPathDescription");
         expect(setup.requested).not.toContain("lobby.components.misc.initialSetup.installationIncomplete");
+        wrapper.unmount();
+    });
+});
+
+describe("InitialSetup when the disk is too full to download", () => {
+    const shortfall = { path: "/assets", freeBytes: 5, neededBytes: 10 };
+
+    beforeEach(() => {
+        setup.requested.length = 0;
+        setup.installedMaps = 3;
+        setup.hasEngine = true;
+        setup.hasGame = false;
+        setup.features = standalone;
+        held.clear();
+        vi.clearAllMocks();
+        vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    // Retrying cannot help until the player frees some space, so the stage waits on them straight away.
+    it("says so, without retrying on its own, when the failure carries the shortfall", async () => {
+        preloadPool.mockRejectedValueOnce(new Error(`Error invoking remote method 'content:preloadPool': ${new InsufficientSpaceError(shortfall).toString()}`));
+        const wrapper = mountSetup();
+        await flushPromises();
+
+        expect(preloadPool).toHaveBeenCalledOnce();
+        expect(status(wrapper)).toBe("lobby.logic.diskSpace.insufficientSpace");
+        expect(wrapper.findAll("button").map((button) => button.text())).toContain("lobby.components.misc.initialSetup.retry");
+        wrapper.unmount();
+    });
+
+    // The game download's store swallows the error it failed with, so only main's report says why.
+    it("says so when main reported the shortfall and the stage failed without it", async () => {
+        preloadPool.mockImplementationOnce(async () => {
+            hearOutOfSpace?.(shortfall);
+            throw new Error("Game download did not complete successfully");
+        });
+        const wrapper = mountSetup();
+        await flushPromises();
+
+        expect(preloadPool).toHaveBeenCalledOnce();
+        expect(status(wrapper)).toBe("lobby.logic.diskSpace.insufficientSpace");
         wrapper.unmount();
     });
 });

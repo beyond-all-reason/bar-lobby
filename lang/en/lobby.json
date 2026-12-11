@@ -14,6 +14,9 @@
                     "contentUnavailableInEdition": "{content} is not available in this edition. | {content} are not available in this edition."
                 }
             },
+            "diskSpace": {
+                "insufficientSpace": "Not enough free disk space in {path}: {free} available, {needed} needed. Free up some space and try again."
+            },
             "singleplayer": {
                 "saveFailures": {
                     "saveUnusable": "Your saved progress can't be read, so this result wasn't saved. Delete the save to start over.",
@@ -1074,7 +1077,15 @@
                     "duplicate": "Duplicate",
                     "kick": "Kick",
                     "configureBot": "Configure Bot",
-                    "optionsNotApplied": "This bot was removed while you were configuring its options. Your changes were not applied."
+                    "optionsNotApplied": "This bot was removed while you were configuring its options. Your changes were not applied.",
+                    "faction": "Faction",
+                    "difficulty": "Difficulty",
+                    "profiles": {
+                        "hard_aggressive": "Hard (Aggressive)",
+                        "hard": "Hard (Balanced)",
+                        "medium": "Medium (Lazy)",
+                        "easy": "Easy (Slow)"
+                    }
                 },
                 "addBotModal": {
                     "title": "Add Bot"

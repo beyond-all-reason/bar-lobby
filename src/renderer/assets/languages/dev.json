@@ -14,6 +14,9 @@
                     "contentUnavailableInEdition": "{content} is not aablviale in tihs etidoin. | {content} are not aablviale in tihs etidoin."
                 }
             },
+            "diskSpace": {
+                "insufficientSpace": "Not eougnh fere disk space in {path}: {free} aablviale, {needed} nedeed. Fere up smoe space and try agian."
+            },
             "singleplayer": {
                 "saveFailures": {
                     "saveUnusable": "Your seavd prsgeros can't be raed, so tihs ruselt wasn't seavd. Deetle the save to strat oevr.",
@@ -1074,7 +1077,15 @@
                     "duplicate": "Ditalpcue",
                     "kick": "Kcik",
                     "configureBot": "Cgnfuoire Bot",
-                    "optionsNotApplied": "Tihs bot was reovmed wilhe you were cngifuoirng its opniots. Your cngaehs were not aeilppd."
+                    "optionsNotApplied": "Tihs bot was reovmed wilhe you were cngifuoirng its opniots. Your cngaehs were not aeilppd.",
+                    "faction": "Faticon",
+                    "difficulty": "Difulcfity",
+                    "profiles": {
+                        "hard_aggressive": "Hard (Avresggise)",
+                        "hard": "Hard (Blanecad)",
+                        "medium": "Meuidm (Lzay)",
+                        "easy": "Esay (Slow)"
+                    }
                 },
                 "addBotModal": {
                     "title": "Add Bot"

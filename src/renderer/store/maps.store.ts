@@ -9,6 +9,7 @@ import { EntityTable } from "dexie";
 import { notificationsApi } from "@renderer/api/notifications";
 import { onContentSettled } from "@renderer/store/contents.store";
 import { canAcquireInEdition, isEditionRefusal } from "@shared/edition";
+import { insufficientSpaceOf } from "@shared/disk-space";
 import { infosStore } from "@renderer/store/infos.store";
 
 export const mapsStore: {
@@ -258,7 +259,7 @@ export async function downloadMaps(springNames: string[]) {
         await window.maps.downloadMaps(springNames);
     } catch (error) {
         console.error("Failed to download maps:", springNames, error);
-        if (!isEditionRefusal(error)) {
+        if (!isEditionRefusal(error) && !insufficientSpaceOf(error)) {
             notificationsApi.alert({
                 text: "Map download failed.",
                 severity: "error",

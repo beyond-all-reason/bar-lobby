@@ -12,7 +12,18 @@ SPDX-License-Identifier: MIT
                 <Icon v-else-if="isScavenger(bot)" :icon="robotAngry" />
                 <Icon v-else :icon="robot" />
             </div>
-            <div>{{ bot.name }}</div>
+            <div class="bot-name">{{ bot.name }}</div>
+            <Select
+                v-if="profileOption"
+                class="bot-difficulty"
+                data-test="bot-difficulty"
+                :ariaLabel="t('lobby.components.battle.botParticipant.difficulty')"
+                :modelValue="bot.options?.[profileOption.key] ?? profileOption.default"
+                :options="profileChoices"
+                optionLabel="name"
+                optionValue="key"
+                @update:model-value="setProfile"
+            />
             <div class="flex-row flex-right">
                 <div class="flex-row flex-center"><Icon :icon="desktopTower" /></div>
                 <div class="hostname">{{ hostName }}</div>
@@ -41,10 +52,9 @@ import { computed, ref } from "vue";
 import { useTypedI18n } from "@renderer/i18n";
 import LuaOptionsModal from "@renderer/components/battle/LuaOptionsModal.vue";
 import TeamParticipant from "@renderer/components/battle/TeamParticipant.vue";
-import { LuaOptionSection } from "@main/content/game/lua-options";
 import ContextMenu from "@renderer/components/common/ContextMenu.vue";
-import { enginesStore } from "@renderer/store/engine.store";
-import { gameStore } from "@renderer/store/game.store";
+import Select from "@renderer/components/controls/Select.vue";
+import { useBotOptions } from "@renderer/composables/useBotOptions";
 import GameIconsVelociraptor from "@renderer/components/icons/GameIconsVelociraptor.vue";
 import { computedAsync } from "@vueuse/core";
 import { LobbyUpdateBotRequestData } from "tachyon-protocol/types";
@@ -78,13 +88,7 @@ const actions = computed(() => [
     },
 ]);
 
-// Fill it with options as known to the server.
-const botOptions = computed<LuaOptionSection[]>(
-    () =>
-        [...(enginesStore.selectedEngineVersion?.ais || []), ...(gameStore.selectedGameVersion?.ais || [])].find(
-            (ai) => ai.name === props.bot.name
-        )?.options || []
-);
+const { sections: botOptions, profileOption, profileChoices } = useBotOptions(() => props.bot.shortName);
 
 const convertedOptions = computed(() => {
     /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
@@ -160,6 +164,14 @@ function submitBotOptions() {
     }
 }
 
+function setProfile(profile: string) {
+    if (!profileOption.value) return;
+    const { key } = profileOption.value;
+    const value = profile === profileOption.value.default ? null : profile;
+    if ((props.bot.options?.[key] ?? null) === value) return;
+    lobby.requestUpdateBot({ id: props.botId, options: { [key]: value } });
+}
+
 function isRaptor(bot: LobbyBot): boolean {
     return bot.shortName === RAPTORS_AI;
 }
@@ -172,6 +184,20 @@ function isScavenger(bot: LobbyBot): boolean {
 <style lang="scss" scoped>
 .bot-type {
     opacity: 0.5;
+}
+
+.bot-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bot-difficulty {
+    flex: 0 1 160px;
+    min-width: 0;
+    margin-left: 8px;
+    font-size: 12px;
 }
 
 .hostname {
