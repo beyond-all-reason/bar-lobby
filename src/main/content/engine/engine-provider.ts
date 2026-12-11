@@ -102,19 +102,19 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
 
     public async downloadEngine(version?: string) {
         const engineVersion = version || getDefaultEngineVersion();
+        const downloadInfo: DownloadInfo = {
+            type: "engine",
+            id: engineVersion,
+            name: engineVersion,
+            currentBytes: 0,
+            totalBytes: 1,
+            progress: 0,
+        };
         try {
             if (this.isVersionInstalled(engineVersion)) {
                 return;
             }
             const engineInfo = await getEngineReleaseInfo(engineVersion);
-            const downloadInfo: DownloadInfo = {
-                type: "engine",
-                id: engineVersion,
-                name: engineVersion,
-                currentBytes: 0,
-                totalBytes: 1,
-                progress: 0,
-            };
             this.currentDownloads.push(downloadInfo);
             this.downloadStarted(downloadInfo);
             log.info(`Downloading engine: ${engineVersion}`);
@@ -164,6 +164,10 @@ export class EngineProvider extends AbstractContentAPI<string, EngineVersion> {
             return engineVersion;
         } catch (err) {
             log.error(err);
+            if (this.currentDownloads.includes(downloadInfo)) {
+                removeFromArray(this.currentDownloads, downloadInfo);
+                this.downloadFailed(downloadInfo);
+            }
             throw new Error(`Failed to download engine version ${engineVersion}: ${err instanceof Error ? err.message : String(err)}`);
         }
     }

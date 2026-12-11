@@ -191,4 +191,39 @@ describe("EngineProvider downloadEngine", () => {
             vi.unstubAllGlobals();
         }
     });
+
+    it("drops a failed download from the current downloads and reports the failure", async () => {
+        getEngineReleaseInfo.mockResolvedValue({
+            filename: "engine.7z",
+            size: 100,
+            mirrors: ["https://example.invalid/engine.7z"],
+        });
+        vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404, statusText: "Not Found" })));
+
+        try {
+            const provider = new EngineProvider();
+            const failed: string[] = [];
+            provider.onDownloadFail.add((info) => failed.push(info.id));
+
+            await expect(provider.downloadEngine("2026.09.03")).rejects.toThrow();
+
+            expect(provider.currentDownloads).toEqual([]);
+            expect(failed).toEqual(["2026.09.03"]);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it("reports no download failure when the release lookup fails before the download starts", async () => {
+        getEngineReleaseInfo.mockRejectedValue(new Error("No engine release found"));
+
+        const provider = new EngineProvider();
+        const failed: string[] = [];
+        provider.onDownloadFail.add((info) => failed.push(info.id));
+
+        await expect(provider.downloadEngine("2026.09.03")).rejects.toThrow("No engine release found");
+
+        expect(provider.currentDownloads).toEqual([]);
+        expect(failed).toEqual([]);
+    });
 });
