@@ -95,12 +95,13 @@ export class GameProvider extends PrDownloaderAPI<string, GameVersion> {
                 continue;
             }
             const packageMd5 = packageFile.split(".")[0];
+            // Pruning goes by what is on disk, so a missing or broken versions.gz can't empty the cache.
+            activeMd5s.add(packageMd5);
             const gameVersion = this.packageGameVersionLookup[packageMd5];
             if (!gameVersion) {
                 log.warn(`Not found matching game version for ${packageFile}`);
                 continue;
             }
-            activeMd5s.add(packageMd5);
             const cached = this.gameMetadataCache.get(packageMd5);
             let luaOptionSections: LuaOptionSection[];
             let ais: GameAI[];

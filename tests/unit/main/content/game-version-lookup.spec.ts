@@ -7,13 +7,14 @@ import * as path from "path";
 import zlib from "zlib";
 import { promisify } from "util";
 
-const { readFile, calcChecksum, defaultEngine } = vi.hoisted(() => ({
+const { readFile, readdir, calcChecksum, defaultEngine } = vi.hoisted(() => ({
     readFile: vi.fn(),
+    readdir: vi.fn(),
     calcChecksum: vi.fn(),
     defaultEngine: { current: undefined as { id: string; installed: boolean } | undefined },
 }));
 
-vi.mock("fs", () => ({ promises: { readFile }, default: { promises: { readFile } } }));
+vi.mock("fs", () => ({ promises: { readFile, readdir }, default: { promises: { readFile, readdir } } }));
 vi.mock("@main/config/app", () => ({
     STATE_PATH: undefined,
     getRapidIndexPath: () => "/rapid",
@@ -101,6 +102,18 @@ describe("game version lookup", () => {
         readFile.mockRejectedValue(new Error("ENOENT"));
 
         expect((await provider([])).isVersionInstalled(TAG)).toBe(false);
+    });
+
+    it("keeps cached metadata for packages on disk when the index can't be read", async () => {
+        readFile.mockRejectedValue(new Error("ENOENT"));
+        readdir.mockResolvedValue([`${MD5}.sdp`]);
+        const gameProvider = new GameProvider();
+        const cache = (gameProvider as unknown as { gameMetadataCache: { prune(active: ReadonlySet<string>): void } }).gameMetadataCache;
+        const prune = vi.spyOn(cache, "prune");
+
+        await (gameProvider as unknown as { scanPackagesDir(): Promise<void> }).scanPackagesDir();
+
+        expect(prune).toHaveBeenCalledWith(new Set([MD5]));
     });
 });
 
