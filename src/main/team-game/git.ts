@@ -24,12 +24,12 @@ function failureOf(stderr: string) {
 }
 
 // The system git, so its sign-in covers private repositories. Nothing may wait for input: there is no terminal,
-// a sign-in window is refused, and a transfer stalled for a minute fails. The folder goes in -C, not cwd, where
-// Windows would look for git.exe first.
+// and a sign-in window is refused. A transfer silent for ten minutes fails: a first clone sends nothing while
+// the server compresses the repository. The folder goes in -C, not cwd, where Windows would look for git.exe first.
 export function git(args: string[], options: GitOptions = {}): Promise<string> {
     return new Promise((resolve, reject) => {
         const folder = options.cwd ? ["-C", options.cwd] : [];
-        const child = spawn("git", [...folder, "-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=60", "-c", "http.version=HTTP/1.1", ...args], {
+        const child = spawn("git", [...folder, "-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=600", "-c", "http.version=HTTP/1.1", ...args], {
             windowsHide: true,
             env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" },
         });

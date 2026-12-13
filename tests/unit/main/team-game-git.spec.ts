@@ -33,6 +33,8 @@ describe("git", () => {
         expect(args.slice(-1)).toEqual(["log"]);
         expect(options.cwd).toBeUndefined();
         expect(args).toContain("http.version=HTTP/1.1");
+        // A first clone is silent while the server compresses, which can take minutes.
+        expect(args).toContain("http.lowSpeedTime=600");
         expect(options.env).toMatchObject({ GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" });
     });
 
