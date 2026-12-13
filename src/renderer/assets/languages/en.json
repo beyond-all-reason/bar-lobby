@@ -2765,7 +2765,7 @@
                     "lobbyServerSettings": "Lobby Server Settings",
                     "createParty": "Create Party",
                     "nextBackground": "Next Background",
-                    "teamGame": "Team Game"
+                    "teamGame": "Campaign Team Game"
                 },
                 "scenarioTile": {
                     "title": "Scenario Title"
