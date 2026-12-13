@@ -5,6 +5,7 @@
 import { Type } from "@sinclair/typebox";
 
 import { UI_SCALE_MAX, UI_SCALE_MIN } from "@main/config/window";
+import { DEFAULT_TEAM_GAME_REPOSITORY } from "@shared/team-game";
 
 export const settingsSchema = Type.Object({
     fullscreen: Type.Boolean({ default: true }),
@@ -25,6 +26,6 @@ export const settingsSchema = Type.Object({
     assetsPath: Type.String({ default: "" }),
     language: Type.Union([Type.String(), Type.Null()], { default: null }),
     // Dev mode: the git repository and branch the team game folder follows.
-    teamGameRepository: Type.String({ default: "" }),
+    teamGameRepository: Type.String({ default: DEFAULT_TEAM_GAME_REPOSITORY }),
     teamGameBranch: Type.String({ default: "team-release" }),
 });

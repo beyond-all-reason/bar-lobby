@@ -15,13 +15,21 @@ export type GitOptions = {
     onLine?: (line: string) => void;
 };
 
+// What went wrong: git's error lines, as its last one alone can hide the cause.
+function failureOf(stderr: string) {
+    const lines = stderr.split(/[\r\n]+/).map((line) => line.trim());
+    const errors = lines.filter((line) => /^(error|fatal):/.test(line));
+
+    return (errors.length ? errors.slice(-3) : lines.filter(Boolean).slice(-1)).join(" ");
+}
+
 // The system git, so its sign-in covers private repositories. Nothing may wait for input: there is no terminal,
 // a sign-in window is refused, and a transfer stalled for a minute fails. The folder goes in -C, not cwd, where
 // Windows would look for git.exe first.
 export function git(args: string[], options: GitOptions = {}): Promise<string> {
     return new Promise((resolve, reject) => {
         const folder = options.cwd ? ["-C", options.cwd] : [];
-        const child = spawn("git", [...folder, "-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=60", ...args], {
+        const child = spawn("git", [...folder, "-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=60", "-c", "http.version=HTTP/1.1", ...args], {
             windowsHide: true,
             env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" },
         });
@@ -39,7 +47,7 @@ export function git(args: string[], options: GitOptions = {}): Promise<string> {
         child.on("error", (err: NodeJS.ErrnoException) => reject(err.code === "ENOENT" ? new GitMissingError(`git not found: ${err.message}`) : err));
         child.on("close", (code) => {
             if (code === 0) resolve(stdout);
-            else reject(new GitError(`git ${args[0]} exited with ${code}: ${stderr.trim().split("\n").pop() ?? ""}`));
+            else reject(new GitError(`git ${args[0]} exited with ${code}: ${failureOf(stderr)}`));
         });
         child.stdin.end(options.input ?? "");
     });

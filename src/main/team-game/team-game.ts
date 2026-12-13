@@ -63,6 +63,21 @@ export async function readEngine(): Promise<string | undefined> {
     return Value.Check(EngineRef, ref) ? ref.version : undefined;
 }
 
+// A large transfer can break off partway, which git reports as a bad pack; it is tried again.
+const TRANSFER_ATTEMPTS = 3;
+const isBrokenTransfer = (err: unknown) => err instanceof GitError && /index-pack|early EOF|RPC failed|unexpected disconnect|curl \d+/i.test(err.message);
+
+async function transfer(run: () => Promise<unknown>, onRetry: (attempt: number) => void | Promise<void>) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await run();
+        } catch (err) {
+            if (attempt >= TRANSFER_ATTEMPTS || !isBrokenTransfer(err)) throw err;
+            await onRetry(attempt + 1);
+        }
+    }
+}
+
 // A shallow clone the first time, then fetch and a hard reset: local edits in the folder are dropped.
 export async function updateTeamGame(url: string, branch: string, onProgress: (progress: TeamGameProgress) => void): Promise<TeamGameUpdate> {
     if (updating) throw new TeamGameError("busy", "An update is already running");
@@ -82,7 +97,10 @@ async function update(url: string, branch: string, onProgress: (progress: TeamGa
         if (await fileExists(path.join(dir, ".git"))) {
             onProgress({ step: "fetch" });
             await git(["remote", "set-url", "origin", url], { cwd: dir });
-            await git(["fetch", "--progress", "--depth", "1", "origin", branch], { cwd: dir, onLine: (line) => onProgress({ step: "fetch", line }) });
+            await transfer(
+                () => git(["fetch", "--progress", "--depth", "1", "origin", branch], { cwd: dir, onLine: (line) => onProgress({ step: "fetch", line }) }),
+                (attempt) => onProgress({ step: "fetch", line: `attempt ${attempt} of ${TRANSFER_ATTEMPTS}` })
+            );
             onProgress({ step: "reset" });
             await git(["reset", "--hard", "FETCH_HEAD"], { cwd: dir });
             // Untracked files are the last tileset's; the current one is copied back below.
@@ -93,7 +111,13 @@ async function update(url: string, branch: string, onProgress: (progress: TeamGa
             await fs.promises.rm(partial, { recursive: true, force: true });
             await fs.promises.mkdir(path.dirname(dir), { recursive: true });
             onProgress({ step: "clone" });
-            await git(["clone", "--progress", "--depth", "1", "--single-branch", "--branch", branch, "--", url, partial], { onLine: (line) => onProgress({ step: "clone", line }) });
+            await transfer(
+                () => git(["clone", "--progress", "--depth", "1", "--single-branch", "--branch", branch, "--", url, partial], { onLine: (line) => onProgress({ step: "clone", line }) }),
+                async (attempt) => {
+                    onProgress({ step: "clone", line: `attempt ${attempt} of ${TRANSFER_ATTEMPTS}` });
+                    await fs.promises.rm(partial, { recursive: true, force: true });
+                }
+            );
             await fs.promises.rm(dir, { recursive: true, force: true });
             await renameWithRetry(partial, dir);
         }

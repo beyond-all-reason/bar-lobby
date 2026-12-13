@@ -30,6 +30,7 @@ vi.mock("@main/team-game/team-game", () => ({
 
 import { teamGameService } from "@main/services/team-game.service";
 import type { BarIpcWebContents } from "@main/typed-ipc";
+import { DEFAULT_TEAM_GAME_REPOSITORY } from "@shared/team-game";
 
 const webContents = { send: vi.fn() } as unknown as BarIpcWebContents;
 const result = { status: { present: true } };
@@ -46,6 +47,14 @@ describe("teamGameService.update", () => {
         expect(await teamGameService.update(webContents)).toBe(result);
         expect(updateTeamGame).toHaveBeenCalledWith("https://github.com/example/game.git", "team-release", expect.any(Function));
         expect(rescanLocalGames).toHaveBeenCalledOnce();
+    });
+
+    it("updates from the team's repository while the setting is empty", async () => {
+        const saved = settings.teamGameRepository;
+        settings.teamGameRepository = " ";
+        await teamGameService.update(webContents);
+        settings.teamGameRepository = saved;
+        expect(updateTeamGame).toHaveBeenCalledWith(DEFAULT_TEAM_GAME_REPOSITORY, "team-release", expect.any(Function));
     });
 
     it("refuses outside dev mode, and while a game runs, starts or closes", async () => {

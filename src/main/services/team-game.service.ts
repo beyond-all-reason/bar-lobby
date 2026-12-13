@@ -8,7 +8,7 @@ import { settingsService } from "@main/services/settings.service";
 import { readStatus, TeamGameError, updateTeamGame } from "@main/team-game/team-game";
 import { ipcMain, type BarIpcWebContents } from "@main/typed-ipc";
 import { overIpc } from "@main/utils/over-ipc";
-import type { TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
+import { DEFAULT_TEAM_GAME_REPOSITORY, type TeamGameStatus, type TeamGameUpdate } from "@shared/team-game";
 
 const PROGRESS_INTERVAL_MS = 250;
 
@@ -27,7 +27,7 @@ async function update(webContents: BarIpcWebContents): Promise<TeamGameUpdate> {
     if (gameAPI.isBusy()) throw new TeamGameError("game_running", "Close the game before updating it");
     const { teamGameRepository, teamGameBranch } = settingsService.getSettings();
     let sentAt = 0;
-    const result = await updateTeamGame(teamGameRepository.trim(), teamGameBranch.trim(), (progress) => {
+    const result = await updateTeamGame(teamGameRepository.trim() || DEFAULT_TEAM_GAME_REPOSITORY, teamGameBranch.trim(), (progress) => {
         // Git reports progress many times a second; each new step is always sent.
         if (progress.line && Date.now() - sentAt < PROGRESS_INTERVAL_MS) return;
         sentAt = Date.now();

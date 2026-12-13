@@ -147,6 +147,24 @@ describe("updateTeamGame", () => {
         await expect(updateTeamGame(URL, "team-release", noProgress)).rejects.toMatchObject({ reason: "git_failed" });
     });
 
+    it("tries a broken transfer again, up to three times, but not a refused one", async () => {
+        const broken = () => new GitError("git clone exited with 128: fatal: fetch-pack: invalid index-pack output");
+        git.mockRejectedValueOnce(broken()).mockRejectedValueOnce(broken());
+        const lines: (string | undefined)[] = [];
+        await updateTeamGame(URL, "team-release", (progress) => lines.push(progress.line));
+        expect(git.mock.calls.filter(([args]) => args[0] === "clone")).toHaveLength(3);
+        expect(lines).toContain("attempt 3 of 3");
+        expect(fs.existsSync(gameDir)).toBe(true);
+
+        fs.rmSync(gameDir, { recursive: true, force: true });
+        git.mockClear().mockRejectedValueOnce(broken()).mockRejectedValueOnce(broken()).mockRejectedValueOnce(broken());
+        await expect(updateTeamGame(URL, "team-release", noProgress)).rejects.toMatchObject({ reason: "git_failed" });
+
+        git.mockClear().mockRejectedValueOnce(new GitError("git clone exited with 128: fatal: repository not found"));
+        await expect(updateTeamGame(URL, "team-release", noProgress)).rejects.toMatchObject({ reason: "git_failed" });
+        expect(git).toHaveBeenCalledOnce();
+    });
+
     it("adds the tileset the game names, downloading it once", async () => {
         tileset = { repository: "example/tiles", release: "tileset-37" };
 

@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
     <div>{{ t("lobby.navbar.settings.teamGame.repository") }}</div>
     <Textbox
         class="field"
-        :modelValue="settingsStore.teamGameRepository"
+        :modelValue="repository"
         :disabled="teamGameStore.updating"
         @update:modelValue="(teamGameRepository: string) => settingsLogic.update({ teamGameRepository })"
     />
@@ -22,11 +22,7 @@ SPDX-License-Identifier: MIT
         @update:modelValue="(teamGameBranch: string) => settingsLogic.update({ teamGameBranch })"
     />
 
-    <Button
-        class="slim"
-        :disabled="teamGameStore.updating || !settingsStore.teamGameRepository || !settingsStore.teamGameBranch"
-        @click="teamGameLogic.update()"
-    >
+    <Button class="slim" :disabled="teamGameStore.updating || !settingsStore.teamGameBranch" @click="teamGameLogic.update()">
         {{ teamGameStore.updating ? t("lobby.navbar.settings.teamGame.updating") : t("lobby.navbar.settings.teamGame.update") }}
     </Button>
     <div class="flex-col gap-sm">
@@ -50,10 +46,12 @@ import { settingsLogic } from "@renderer/logic/settings";
 import { teamGameLogic } from "@renderer/logic/team-game";
 import { settingsStore } from "@renderer/store/settings.store";
 import { teamGameStore } from "@renderer/store/team-game.store";
-import { TEAM_GAME_FOLDER } from "@shared/team-game";
+import { DEFAULT_TEAM_GAME_REPOSITORY, TEAM_GAME_FOLDER } from "@shared/team-game";
 
 const { t } = useTypedI18n();
 
+// An empty setting updates from the team's repository, so the field shows it.
+const repository = computed(() => settingsStore.teamGameRepository || DEFAULT_TEAM_GAME_REPOSITORY);
 const status = computed(() => teamGameStore.status);
 const failure = computed(() => teamGameStore.failure);
 

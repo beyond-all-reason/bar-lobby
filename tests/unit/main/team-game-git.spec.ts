@@ -32,6 +32,7 @@ describe("git", () => {
         expect(args.slice(0, 2)).toEqual(["-C", "/games/BAR-team.sdd"]);
         expect(args.slice(-1)).toEqual(["log"]);
         expect(options.cwd).toBeUndefined();
+        expect(args).toContain("http.version=HTTP/1.1");
         expect(options.env).toMatchObject({ GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" });
     });
 
@@ -51,6 +52,13 @@ describe("git", () => {
         child.current!.stderr.emit("data", Buffer.from("Cloning\nfatal: repository not found\n"));
         child.current!.emit("close", 128);
         await expect(failed).rejects.toEqual(new GitError("git clone exited with 128: fatal: repository not found"));
+
+        const broken = git(["clone"]);
+        child.current!.stderr.emit("data", Buffer.from("error: RPC failed; curl 92 HTTP/2 stream 5 was not closed cleanly\nfatal: early EOF\nfatal: fetch-pack: invalid index-pack output\n"));
+        child.current!.emit("close", 128);
+        await expect(broken).rejects.toEqual(
+            new GitError("git clone exited with 128: error: RPC failed; curl 92 HTTP/2 stream 5 was not closed cleanly fatal: early EOF fatal: fetch-pack: invalid index-pack output")
+        );
 
         const missing = git(["clone"]);
         child.current!.emit("error", Object.assign(new Error("spawn git ENOENT"), { code: "ENOENT" }));
