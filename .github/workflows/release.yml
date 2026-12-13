@@ -8,11 +8,15 @@ on:
     push:
         tags:
             - "v*"
-    workflow_dispatch:
 
 jobs:
     release:
         runs-on: ${{ matrix.os }}
+        environment: release
+        permissions:
+            contents: write
+            id-token: write # azure/login, actions/attest
+            attestations: write # actions/attest
         strategy:
             fail-fast: false
             matrix:
@@ -20,13 +24,14 @@ jobs:
 
         steps:
             - name: Check out Git repository
-              uses: actions/checkout@v6
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
 
             - name: Install Node.js, NPM and Yarn
-              uses: actions/setup-node@v6
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version-file: .nvmrc
-                  cache: npm
 
             - name: Build Env Information
               run: |
@@ -36,9 +41,31 @@ jobs:
             - name: Install dependencies
               run: npm ci
 
+            - name: Package app
+              run: npm run package
+
+            - name: Azure login
+              if: runner.os == 'Windows'
+              uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+              with:
+                  client-id: ${{ secrets.AZURE_CLIENT_ID }}
+                  tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+                  subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
             - name: Electron Build & Publish
-              run: |
-                  npm run package
-                  npm run release
+              run: npm run release
               env:
                   GITHUB_TOKEN: ${{ secrets.github_token }}
+                  WIN_FORCE_CODESIGN: ${{ runner.os == 'Windows' }}
+                  WIN_CODESIGN_ENDPOINT: ${{ vars.WIN_CODESIGN_ENDPOINT }}
+                  WIN_CODESIGN_ACCOUNT: ${{ vars.WIN_CODESIGN_ACCOUNT }}
+                  WIN_CODESIGN_PROFILE: ${{ vars.WIN_CODESIGN_PROFILE }}
+
+            - name: Attest build provenance
+              uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+              with:
+                  subject-path: |
+                      dist/*.exe
+                      dist/*.AppImage
+                      dist/*.blockmap
+                      dist/latest*.yml
