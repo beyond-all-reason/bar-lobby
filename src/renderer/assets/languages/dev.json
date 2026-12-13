@@ -10,7 +10,9 @@
                     "invalidBranch": "That is not a bacnrh name.",
                     "gitMissing": "Git is not inaellstd. Isnatll Git, then rsertat the cenlit.",
                     "gitFailed": "Git failed: {details}",
-                    "updateFailed": "Uadpte failed: {details}"
+                    "updateFailed": "Uadpte failed: {details}",
+                    "notInstalled": "Dlawonod the ciagampn team gmae fisrt: Cgamapin Team Gmae, Uadpte.",
+                    "launchFailed": "Culod not strat it: {details}"
                 }
             },
             "engineSettings": {
@@ -934,7 +936,9 @@
                     "lobbyServerSettings": "Lbboy Seevrr Setngits",
                     "createParty": "Cetare Party",
                     "nextBackground": "Next Bkgcuonrad",
-                    "teamGame": "Cgamapin Team Gmae"
+                    "teamGame": "Cgamapin Team Gmae",
+                    "mapEditor": "Map Etidor",
+                    "missionEditor": "Mosiisn Etidor"
                 },
                 "scenarioTile": {
                     "title": "Seanirco Title"

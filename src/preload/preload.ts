@@ -27,7 +27,7 @@ import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } 
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
 import type { EngineSettingsView } from "@shared/engine-settings/view";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
-import type { TeamGameProgress, TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
+import type { TeamGameEditor, TeamGameProgress, TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
 import type { InsufficientSpace } from "@shared/disk-space";
 import type { ChosenVersions, ContentSource, SingleplayerContent, SingleplayerKind } from "@shared/content/singleplayer";
 
@@ -256,6 +256,7 @@ contextBridge.exposeInMainWorld("steam", steamApi);
 const teamGameApi = {
     getStatus: (): Promise<IpcResult<TeamGameStatus>> => ipcRenderer.invoke("teamGame:getStatus"),
     update: (): Promise<IpcResult<TeamGameUpdate>> => ipcRenderer.invoke("teamGame:update"),
+    launchEditor: (editor: TeamGameEditor): Promise<IpcResult<void>> => ipcRenderer.invoke("teamGame:launchEditor", editor),
     onProgress: (callback: (progress: TeamGameProgress) => void) => subscribe("teamGame:progress", callback),
 };
 export type TeamGameApi = typeof teamGameApi;

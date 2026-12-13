@@ -16,4 +16,7 @@ export type TeamGameProgress = { step: TeamGameStep; line?: string };
 
 export type TeamGameUpdate = { status: TeamGameStatus; tilesetError?: string };
 
-export type TeamGameFailure = "dev_mode_only" | "busy" | "game_running" | "invalid_repository" | "invalid_branch" | "git_missing" | "git_failed" | "update_failed";
+export type TeamGameFailure = "dev_mode_only" | "busy" | "game_running" | "invalid_repository" | "invalid_branch" | "git_missing" | "git_failed" | "update_failed" | "not_installed" | "launch_failed";
+
+// The map editor opens the terraform brush; the mission editor opens on top of it.
+export type TeamGameEditor = "map" | "mission";

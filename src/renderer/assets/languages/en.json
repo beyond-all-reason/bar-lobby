@@ -1841,7 +1841,9 @@
                     "invalidBranch": "That is not a branch name.",
                     "gitMissing": "Git is not installed. Install Git, then restart the client.",
                     "gitFailed": "Git failed: {details}",
-                    "updateFailed": "Update failed: {details}"
+                    "updateFailed": "Update failed: {details}",
+                    "notInstalled": "Download the campaign team game first: Campaign Team Game, Update.",
+                    "launchFailed": "Could not start it: {details}"
                 }
             },
             "engineSettings": {
@@ -2765,7 +2767,9 @@
                     "lobbyServerSettings": "Lobby Server Settings",
                     "createParty": "Create Party",
                     "nextBackground": "Next Background",
-                    "teamGame": "Campaign Team Game"
+                    "teamGame": "Campaign Team Game",
+                    "mapEditor": "Map Editor",
+                    "missionEditor": "Mission Editor"
                 },
                 "scenarioTile": {
                     "title": "Scenario Title"

@@ -3815,7 +3815,9 @@
                     "invalidBranch": null,
                     "gitMissing": null,
                     "gitFailed": null,
-                    "updateFailed": null
+                    "updateFailed": null,
+                    "notInstalled": null,
+                    "launchFailed": null
                 }
             },
             "engineSettings": {
@@ -4739,7 +4741,9 @@
                     "lobbyServerSettings": null,
                     "createParty": null,
                     "nextBackground": null,
-                    "teamGame": null
+                    "teamGame": null,
+                    "mapEditor": null,
+                    "missionEditor": null
                 },
                 "scenarioTile": {
                     "title": null
