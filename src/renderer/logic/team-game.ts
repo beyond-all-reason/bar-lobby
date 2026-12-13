@@ -22,11 +22,11 @@ const failureKeys: Record<TeamGameFailure, TranslationKey> = {
 };
 
 const stepKeys: Record<TeamGameStep, TranslationKey> = {
-    clone: "lobby.navbar.settings.teamGame.steps.clone",
-    fetch: "lobby.navbar.settings.teamGame.steps.fetch",
-    reset: "lobby.navbar.settings.teamGame.steps.reset",
-    tileset: "lobby.navbar.settings.teamGame.steps.tileset",
-    rescan: "lobby.navbar.settings.teamGame.steps.rescan",
+    clone: "lobby.components.misc.teamGameDialog.steps.clone",
+    fetch: "lobby.components.misc.teamGameDialog.steps.fetch",
+    reset: "lobby.components.misc.teamGameDialog.steps.reset",
+    tileset: "lobby.components.misc.teamGameDialog.steps.tileset",
+    rescan: "lobby.components.misc.teamGameDialog.steps.rescan",
 };
 
 async function loadStatus() {

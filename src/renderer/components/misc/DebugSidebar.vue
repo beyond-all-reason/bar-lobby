@@ -55,7 +55,9 @@ SPDX-License-Identifier: MIT
             @update:model-value="selectEngineVersion"
         />
         <Button @click="serverSettingsOpen = true">{{ t("lobby.components.misc.debugSidebar.lobbyServerSettings") }}</Button>
+        <Button @click="teamGameOpen = true">{{ t("lobby.components.misc.debugSidebar.teamGame") }}</Button>
         <SyncDataDirsDialog v-model="syncLobbyContentToolOpen" />
+        <TeamGameDialog v-model="teamGameOpen" />
     </div>
 </template>
 
@@ -68,6 +70,7 @@ import { useRouter } from "vue-router";
 import Button from "@renderer/components/controls/Button.vue";
 import Select from "@renderer/components/controls/Select.vue";
 import SyncDataDirsDialog from "@renderer/components/misc/SyncDataDirsDialog.vue";
+import TeamGameDialog from "@renderer/components/misc/TeamGameDialog.vue";
 import { gameStore } from "@renderer/store/game.store";
 import { enginesStore, installedEngineVersions, selectEngineVersion } from "@renderer/store/engine.store";
 import { GameVersion } from "@main/content/game/game-version";
@@ -82,6 +85,7 @@ const { t } = useTypedI18n();
 
 const active = ref(false);
 const syncLobbyContentToolOpen = ref(false);
+const teamGameOpen = ref(false);
 
 const serverSettingsOpen = inject<Ref<boolean>>("serverSettingsOpen")!;
 

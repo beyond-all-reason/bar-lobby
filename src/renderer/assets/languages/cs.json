@@ -2599,23 +2599,6 @@
                 "cancel": null,
                 "tabClient": null,
                 "tabGame": null,
-                "teamGame": {
-                    "title": null,
-                    "repository": null,
-                    "branch": null,
-                    "update": null,
-                    "updating": null,
-                    "notInstalled": null,
-                    "replacesEdits": null,
-                    "tilesetMissing": null,
-                    "steps": {
-                        "clone": null,
-                        "fetch": null,
-                        "reset": null,
-                        "tileset": null,
-                        "rescan": null
-                    }
-                },
                 "engine": {
                     "resetToDefault": null,
                     "advanced": null,
@@ -2933,7 +2916,8 @@
                     "view": null,
                     "lobbyServerSettings": null,
                     "createParty": null,
-                    "nextBackground": null
+                    "nextBackground": null,
+                    "teamGame": null
                 },
                 "scenarioTile": {
                     "title": null
@@ -3005,6 +2989,23 @@
                     "pathUnusable": null,
                     "installationIncomplete": null,
                     "quitToDesktop": null
+                },
+                "teamGameDialog": {
+                    "title": null,
+                    "repository": null,
+                    "branch": null,
+                    "update": null,
+                    "updating": null,
+                    "notInstalled": null,
+                    "replacesEdits": null,
+                    "tilesetMissing": null,
+                    "steps": {
+                        "clone": null,
+                        "fetch": null,
+                        "reset": null,
+                        "tileset": null,
+                        "rescan": null
+                    }
                 }
             },
             "battle": {

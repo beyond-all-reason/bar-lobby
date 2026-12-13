@@ -616,23 +616,6 @@
                 "cancel": "Ceancl",
                 "tabClient": "Clneit seinttgs",
                 "tabGame": "Gmae seinttgs",
-                "teamGame": {
-                    "title": "Team gmae",
-                    "repository": "Roistorpey",
-                    "branch": "Bacnrh",
-                    "update": "Uadpte",
-                    "updating": "Uintpdag...",
-                    "notInstalled": "Not dodolnwaed yet",
-                    "replacesEdits": "Uadpte rlaceeps any lcoal cngaehs in {folder}. Pick it in Simksirh's Gmae seclet.",
-                    "tilesetMissing": "Tesielt tueetxrs not added: {details}. The gmae rnus; the teeilst shdaer lakcs tueetxrs.",
-                    "steps": {
-                        "clone": "Doanondlwig",
-                        "fetch": "Ftehcnig",
-                        "reset": "Uintpdag fleis",
-                        "tileset": "Tesielt tueetxrs",
-                        "rescan": "Rsannnecig geams"
-                    }
-                },
                 "engine": {
                     "resetToDefault": "Reest to dfauelt",
                     "advanced": "Acnveadd",
@@ -950,7 +933,8 @@
                     "view": "View",
                     "lobbyServerSettings": "Lbboy Seevrr Setngits",
                     "createParty": "Cetare Party",
-                    "nextBackground": "Next Bkgcuonrad"
+                    "nextBackground": "Next Bkgcuonrad",
+                    "teamGame": "Team Gmae"
                 },
                 "scenarioTile": {
                     "title": "Seanirco Title"
@@ -1022,6 +1006,23 @@
                     "pathUnusable": "That fdelor caonnt be used for gmae fleis. Pick a dnieferft one.",
                     "installationIncomplete": "Ialltsaotinn icmotlpene — virefy iegttnriy of gmae fleis in Steam.",
                     "quitToDesktop": "Quit to Dektosp"
+                },
+                "teamGameDialog": {
+                    "title": "Team gmae",
+                    "repository": "Roistorpey",
+                    "branch": "Bacnrh",
+                    "update": "Uadpte",
+                    "updating": "Uintpdag...",
+                    "notInstalled": "Not dodolnwaed yet",
+                    "replacesEdits": "Uadpte rlaceeps any lcoal cngaehs in {folder}. Pick it in Simksirh's Gmae seclet.",
+                    "tilesetMissing": "Tesielt tueetxrs not added: {details}. The gmae rnus; the teeilst shdaer lakcs tueetxrs.",
+                    "steps": {
+                        "clone": "Doanondlwig",
+                        "fetch": "Ftehcnig",
+                        "reset": "Uintpdag fleis",
+                        "tileset": "Tesielt tueetxrs",
+                        "rescan": "Rsannnecig geams"
+                    }
                 }
             },
             "battle": {
