@@ -9,10 +9,19 @@ on:
         tags:
             - "v*"
     workflow_dispatch:
+        inputs:
+            publish:
+                description: Create a draft GitHub release.
+                type: boolean
+                default: false
 
 jobs:
     release:
         runs-on: ${{ matrix.os }}
+        environment: release
+        permissions:
+            contents: write
+            id-token: write # azure/login
         strategy:
             fail-fast: false
             matrix:
@@ -36,9 +45,32 @@ jobs:
             - name: Install dependencies
               run: npm ci
 
+            - name: Azure login
+              if: runner.os == 'Windows'
+              uses: azure/login@v3
+              with:
+                  client-id: ${{ secrets.AZURE_CLIENT_ID }}
+                  tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+                  subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
             - name: Electron Build & Publish
               run: |
                   npm run package
-                  npm run release
+                  npx electron-builder --publish ${{ (github.event_name == 'push' || inputs.publish) && 'always' || 'never' }}
               env:
                   GITHUB_TOKEN: ${{ secrets.github_token }}
+                  WIN_FORCE_CODESIGN: ${{ runner.os == 'Windows' }}
+                  WIN_CODESIGN_ENDPOINT: ${{ vars.WIN_CODESIGN_ENDPOINT }}
+                  WIN_CODESIGN_ACCOUNT: ${{ vars.WIN_CODESIGN_ACCOUNT }}
+                  WIN_CODESIGN_PROFILE: ${{ vars.WIN_CODESIGN_PROFILE }}
+
+            - name: Upload binaries
+              if: github.event_name == 'workflow_dispatch' && !inputs.publish
+              uses: actions/upload-artifact@v7
+              with:
+                  name: release-${{ runner.os }}
+                  path: |
+                      dist/*.AppImage
+                      dist/*.exe
+                  retention-days: 7
+                  compression-level: 0 # already compressed
