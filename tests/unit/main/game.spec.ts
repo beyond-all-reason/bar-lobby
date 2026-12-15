@@ -71,6 +71,10 @@ describe("GameAPI launch", () => {
         await expect(game.launchScript({ engineVersion: "2025.01.3", gameVersion: "byar:test", script: teamScript })).rejects.toThrow("spawned");
         expect(ensure).toHaveBeenCalledWith(expect.arrayContaining([{ type: "engine", id: "2026.11.08" }]));
 
+        ensure.mockClear();
+        await expect(game.launchReplay({ engineVersion: "2025.01.3", gameVersion: "BAR-team.sdd", mapSpringName: "Quicksilver 1.2", fileName: "a.sdfz" } as Replay)).rejects.toThrow("spawned");
+        expect(ensure).toHaveBeenCalledWith(expect.arrayContaining([{ type: "engine", id: "2026.11.08" }]));
+
         teamGame.updating = true;
         await expect(game.launchScript({ engineVersion: "2025.01.3", gameVersion: "byar:test", script: teamScript })).rejects.toThrow("The team game is updating");
         teamGame.engine = undefined;

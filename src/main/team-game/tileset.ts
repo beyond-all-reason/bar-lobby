@@ -74,10 +74,19 @@ async function downloadAsset(ref: TilesetRef, target: string) {
     }
 }
 
+const cacheName = (ref: TilesetRef) => `${ref.repository.replace("/", "_")}_${ref.release}`;
+
+// Without any download: undefined unless the release is already unpacked.
+export async function cachedTileset(cacheRoot: string, ref: TilesetRef): Promise<string | undefined> {
+    const cache = path.join(cacheRoot, cacheName(ref));
+
+    return (await fileExists(cache)) ? cache : undefined;
+}
+
 // Unpacked once per release; other releases are deleted. A cached folder is complete, since it is renamed
 // into place last.
 export async function ensureTileset(cacheRoot: string, ref: TilesetRef): Promise<string> {
-    const name = `${ref.repository.replace("/", "_")}_${ref.release}`;
+    const name = cacheName(ref);
     const cache = path.join(cacheRoot, name);
     if (!(await fileExists(cache))) await unpack(ref, cache);
     for (const entry of await fs.promises.readdir(cacheRoot)) {

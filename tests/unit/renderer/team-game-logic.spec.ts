@@ -34,6 +34,23 @@ describe("teamGameLogic.update", () => {
         expect(teamGameStore.updating).toBe(false);
     });
 
+    it("keeps the selected game when the refresh fails", async () => {
+        const other = { gameVersion: "Other.sdd" };
+        gameStore.selectedGameVersion = other;
+        api.update.mockResolvedValue({ status: "success", data: { status: { present: true } } });
+        refreshGameStore.mockImplementationOnce(async () => {
+            gameStore.availableGameVersions.clear();
+            gameStore.selectedGameVersion = undefined;
+            throw new Error("refresh failed");
+        });
+        const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+        await teamGameLogic.update();
+
+        expect(gameStore.selectedGameVersion).toBe(other);
+        consoleError.mockRestore();
+    });
+
     it("keeps the reason and details of a failure", async () => {
         api.update.mockResolvedValue({ status: "failed", reason: "git_failed", details: "Repository not found" });
 

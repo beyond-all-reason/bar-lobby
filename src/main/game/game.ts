@@ -91,10 +91,8 @@ export class GameAPI {
         if (!mapSpringName) {
             throw new Error("Could not parse map name from script");
         }
-        // The dev-mode team game names its own engine.
-        const teamEngine = scriptGameVersion === TEAM_GAME_FOLDER ? await readEngine() : undefined;
         await this.launch({
-            engineVersion: teamEngine ?? engineVersion,
+            engineVersion,
             gameVersion: scriptGameVersion || gameVersion, // using script's game version if available
             mapSpringName,
             launchArg: path.join(WRITE_DATA_PATH, this.startScriptName),
@@ -135,6 +133,8 @@ export class GameAPI {
         if (!engineVersion || !gameVersion || !launchArg) {
             throw new Error("Engine Version, Game Version and launch Arguments need to be specified");
         }
+        // The dev-mode team game names its own engine, whichever path launches it.
+        if (gameVersion === TEAM_GAME_FOLDER) engineVersion = (await readEngine()) ?? engineVersion;
 
         // A second launch would otherwise wait for the whole match to end before starting.
         if (this.gameProcess || this.preparingLaunch) {

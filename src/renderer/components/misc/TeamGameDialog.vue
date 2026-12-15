@@ -11,7 +11,8 @@ SPDX-License-Identifier: MIT
             <div>{{ t("lobby.components.misc.teamGameDialog.repository") }}</div>
             <Textbox
                 class="field"
-                :modelValue="repository"
+                :modelValue="settingsStore.teamGameRepository"
+                :placeholder="DEFAULT_TEAM_GAME_REPOSITORY"
                 :disabled="teamGameStore.updating"
                 @update:modelValue="(teamGameRepository: string) => settingsLogic.update({ teamGameRepository })"
             />
@@ -63,8 +64,6 @@ import { DEFAULT_TEAM_GAME_REPOSITORY, TEAM_GAME_FOLDER } from "@shared/team-gam
 
 const { t } = useTypedI18n();
 
-// An empty setting updates from the team's repository, so the field shows it.
-const repository = computed(() => settingsStore.teamGameRepository || DEFAULT_TEAM_GAME_REPOSITORY);
 const status = computed(() => teamGameStore.status);
 const failure = computed(() => teamGameStore.failure);
 

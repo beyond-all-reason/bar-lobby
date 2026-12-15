@@ -49,6 +49,8 @@ export function git(args: string[], options: GitOptions = {}): Promise<string> {
             if (code === 0) resolve(stdout);
             else reject(new GitError(`git ${args[0]} exited with ${code}: ${failureOf(stderr)}`));
         });
+        // A git that exits or never starts before reading its input breaks the pipe; close or error reports it.
+        child.stdin.on("error", () => {});
         child.stdin.end(options.input ?? "");
     });
 }

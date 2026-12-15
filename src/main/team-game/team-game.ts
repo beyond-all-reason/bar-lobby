@@ -9,9 +9,9 @@ import { Value } from "@sinclair/typebox/value";
 import { getGamePaths, TEAM_TILESET_CACHE_PATH } from "@main/config/app";
 import { versionPattern } from "@main/content/engine/engine-version-order";
 import { git, GitError, GitMissingError } from "@main/team-game/git";
-import { ensureTileset, readTilesetRef } from "@main/team-game/tileset";
+import { cachedTileset, ensureTileset, readTilesetRef, type TilesetRef } from "@main/team-game/tileset";
 import { fileExists, renameWithRetry } from "@main/utils/file";
-import { TEAM_GAME_FOLDER, type TeamGameFailure, type TeamGameProgress, type TeamGameStatus, type TeamGameUpdate } from "@shared/team-game";
+import { TEAM_GAME_FOLDER, type TeamGameFailure, type TeamGameProgress, type TeamGameStatus, type TeamGameStep, type TeamGameUpdate } from "@shared/team-game";
 
 // engine.json names the engine the game runs on.
 const EngineRef = Type.Object({ version: Type.String({ pattern: versionPattern.source }) });
@@ -67,14 +67,46 @@ export async function readEngine(): Promise<string | undefined> {
 const TRANSFER_ATTEMPTS = 3;
 const isBrokenTransfer = (err: unknown) => err instanceof GitError && /index-pack|early EOF|RPC failed|unexpected disconnect|curl \d+/i.test(err.message);
 
-async function transfer(run: () => Promise<unknown>, onRetry: (attempt: number) => void | Promise<void>) {
-    for (let attempt = 1; ; attempt++) {
-        try {
-            return await run();
-        } catch (err) {
-            if (attempt >= TRANSFER_ATTEMPTS || !isBrokenTransfer(err)) throw err;
-            await onRetry(attempt + 1);
+const PROGRESS_INTERVAL_MS = 250;
+
+// Git prints progress many times a second. Its newest line waits for the interval since the last one sent,
+// and whatever is still waiting is sent when the transfer ends, so the last line is never lost.
+function throttledLines(send: (line: string) => void) {
+    let sentAt = 0;
+    let held: string | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const now = (line: string) => {
+        clearTimeout(timer);
+        timer = undefined;
+        held = undefined;
+        sentAt = Date.now();
+        send(line);
+    };
+    const flush = () => {
+        if (held !== undefined) now(held);
+    };
+    const later = (line: string) => {
+        held = line;
+        timer ??= setTimeout(flush, Math.max(0, PROGRESS_INTERVAL_MS - (Date.now() - sentAt)));
+    };
+
+    return { now, later, flush };
+}
+
+async function transfer(step: TeamGameStep, onProgress: (progress: TeamGameProgress) => void, run: (onLine: (line: string) => void) => Promise<unknown>, beforeRetry = async () => {}) {
+    const lines = throttledLines((line) => onProgress({ step, line }));
+    try {
+        for (let attempt = 1; ; attempt++) {
+            try {
+                return await run(lines.later);
+            } catch (err) {
+                if (attempt >= TRANSFER_ATTEMPTS || !isBrokenTransfer(err)) throw err;
+                lines.now(`attempt ${attempt + 1} of ${TRANSFER_ATTEMPTS}`);
+                await beforeRetry();
+            }
         }
+    } finally {
+        lines.flush();
     }
 }
 
@@ -93,14 +125,13 @@ export async function updateTeamGame(url: string, branch: string, onProgress: (p
 
 async function update(url: string, branch: string, onProgress: (progress: TeamGameProgress) => void): Promise<TeamGameUpdate> {
     const dir = gameDir();
+    let previousTileset: TilesetRef | undefined;
     try {
         if (await fileExists(path.join(dir, ".git"))) {
+            previousTileset = await readTilesetRef(dir).catch(() => undefined);
             onProgress({ step: "fetch" });
             await git(["remote", "set-url", "origin", url], { cwd: dir });
-            await transfer(
-                () => git(["fetch", "--progress", "--depth", "1", "origin", branch], { cwd: dir, onLine: (line) => onProgress({ step: "fetch", line }) }),
-                (attempt) => onProgress({ step: "fetch", line: `attempt ${attempt} of ${TRANSFER_ATTEMPTS}` })
-            );
+            await transfer("fetch", onProgress, (onLine) => git(["fetch", "--progress", "--depth", "1", "origin", branch], { cwd: dir, onLine }));
             onProgress({ step: "reset" });
             await git(["reset", "--hard", "FETCH_HEAD"], { cwd: dir });
             // Untracked files are the last tileset's; the current one is copied back below.
@@ -112,14 +143,12 @@ async function update(url: string, branch: string, onProgress: (progress: TeamGa
             await fs.promises.mkdir(path.dirname(dir), { recursive: true });
             onProgress({ step: "clone" });
             await transfer(
-                () => git(["clone", "--progress", "--depth", "1", "--single-branch", "--branch", branch, "--", url, partial], { onLine: (line) => onProgress({ step: "clone", line }) }),
-                async (attempt) => {
-                    onProgress({ step: "clone", line: `attempt ${attempt} of ${TRANSFER_ATTEMPTS}` });
-                    await fs.promises.rm(partial, { recursive: true, force: true });
-                }
+                "clone",
+                onProgress,
+                (onLine) => git(["clone", "--progress", "--depth", "1", "--single-branch", "--branch", branch, "--", url, partial], { onLine }),
+                () => fs.promises.rm(partial, { recursive: true, force: true })
             );
-            await fs.promises.rm(dir, { recursive: true, force: true });
-            await renameWithRetry(partial, dir);
+            await replaceFolder(partial, dir);
         }
     } catch (err) {
         if (err instanceof GitMissingError) throw new TeamGameError("git_missing", err.message);
@@ -127,11 +156,27 @@ async function update(url: string, branch: string, onProgress: (progress: TeamGa
         throw err;
     }
 
-    return { status: await readStatus(), tilesetError: await addTileset(dir, onProgress) };
+    return { status: await readStatus(), tilesetError: await addTileset(dir, onProgress, previousTileset) };
 }
 
-// The game runs without its tileset textures, so a failure here is reported, not thrown.
-async function addTileset(dir: string, onProgress: (progress: TeamGameProgress) => void): Promise<string | undefined> {
+// The old folder is moved aside, out of the game scan, and put back if the new one cannot take its place.
+async function replaceFolder(from: string, to: string) {
+    const aside = `${to}.old`;
+    await fs.promises.rm(aside, { recursive: true, force: true });
+    const hadOld = await fileExists(to);
+    if (hadOld) await renameWithRetry(to, aside);
+    try {
+        await renameWithRetry(from, to);
+    } catch (err) {
+        if (hadOld) await renameWithRetry(aside, to).catch(() => {});
+        throw err;
+    }
+    await fs.promises.rm(aside, { recursive: true, force: true });
+}
+
+// The game runs without its tileset textures, so a failure here is reported, not thrown. Clean has removed
+// the last release's files by now, so they are put back from the cache when the new one cannot be had.
+async function addTileset(dir: string, onProgress: (progress: TeamGameProgress) => void, previous: TilesetRef | undefined): Promise<string | undefined> {
     try {
         const ref = await readTilesetRef(dir);
         if (!ref) return undefined;
@@ -140,6 +185,15 @@ async function addTileset(dir: string, onProgress: (progress: TeamGameProgress) 
 
         return undefined;
     } catch (err) {
-        return err instanceof Error ? err.message : String(err);
+        const message = err instanceof Error ? err.message : String(err);
+        const kept = previous && (await cachedTileset(TEAM_TILESET_CACHE_PATH, previous));
+        if (!kept) return message;
+        try {
+            await fs.promises.cp(kept, dir, { recursive: true });
+
+            return `${message}; ${previous.release} was put back instead`;
+        } catch {
+            return message;
+        }
     }
 }

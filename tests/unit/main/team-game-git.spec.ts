@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { spawn, child } = vi.hoisted(() => ({ spawn: vi.fn(), child: { current: undefined as FakeChild | undefined } }));
 
-type FakeChild = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; stdin: { end: () => void } };
+type FakeChild = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; stdin: EventEmitter & { end: () => void } };
 
 vi.mock("child_process", () => ({ spawn }));
 
@@ -15,7 +15,7 @@ import { git, GitError, GitMissingError } from "@main/team-game/git";
 
 beforeEach(() => {
     spawn.mockReset().mockImplementation(() => {
-        const fake = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: { end: vi.fn() } });
+        const fake = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: Object.assign(new EventEmitter(), { end: vi.fn() }) });
         child.current = fake;
         return fake;
     });
@@ -65,5 +65,14 @@ describe("git", () => {
         const missing = git(["clone"]);
         child.current!.emit("error", Object.assign(new Error("spawn git ENOENT"), { code: "ENOENT" }));
         await expect(missing).rejects.toBeInstanceOf(GitMissingError);
+    });
+
+    it("fails as git did, not on the broken pipe, when git exits before reading its input", async () => {
+        const run = git(["credential", "fill"], { input: "protocol=https\n\n" });
+        // An EventEmitter throws an error event that has no listener.
+        child.current!.stdin.emit("error", Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
+        child.current!.emit("close", 1);
+
+        await expect(run).rejects.toBeInstanceOf(GitError);
     });
 });

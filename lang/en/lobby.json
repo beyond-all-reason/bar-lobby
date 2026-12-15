@@ -1019,7 +1019,7 @@
                     "updating": "Updating...",
                     "notInstalled": "Not downloaded yet",
                     "replacesEdits": "Update replaces any local changes in {folder}. Pick it in Skirmish's Game select.",
-                    "tilesetMissing": "Tileset textures not added: {details}. The game runs; the tileset shader lacks textures.",
+                    "tilesetMissing": "Tileset textures not added: {details}. The game still runs.",
                     "steps": {
                         "clone": "Downloading",
                         "fetch": "Fetching",

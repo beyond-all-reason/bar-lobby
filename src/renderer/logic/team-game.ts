@@ -47,13 +47,14 @@ async function update() {
         teamGameActions.finished(updated.data.status, updated.data.tilesetError);
         // Refreshing the game list picks a default game; keep the one the player had. The update already
         // happened, so a failed refresh is only logged.
-        const selected = gameStore.selectedGameVersion?.gameVersion;
+        const selected = gameStore.selectedGameVersion;
         try {
             await refreshGameStore();
+            if (selected) gameStore.selectedGameVersion = gameStore.availableGameVersions.get(selected.gameVersion) ?? gameStore.selectedGameVersion;
         } catch (err) {
             console.error("Failed to refresh games after the team game update:", err);
+            gameStore.selectedGameVersion = selected;
         }
-        if (selected) gameStore.selectedGameVersion = gameStore.availableGameVersions.get(selected) ?? gameStore.selectedGameVersion;
     } finally {
         stopProgress();
     }

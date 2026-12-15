@@ -10,10 +10,11 @@ import { settingsService } from "@main/services/settings.service";
 import { editorScript } from "@main/team-game/editor-session";
 import { readEngine, readStatus, TeamGameError, updateTeamGame } from "@main/team-game/team-game";
 import { ipcMain, type BarIpcWebContents } from "@main/typed-ipc";
+import { logger } from "@main/utils/logger";
 import { overIpc } from "@main/utils/over-ipc";
 import { DEFAULT_TEAM_GAME_REPOSITORY, TEAM_GAME_FOLDER, type TeamGameEditor, type TeamGameStatus, type TeamGameUpdate } from "@shared/team-game";
 
-const PROGRESS_INTERVAL_MS = 250;
+const log = logger("team-game.service.ts");
 
 function requireDevMode() {
     if (!settingsService.getSettings().devMode) throw new TeamGameError("dev_mode_only", "Team game is dev mode only");
@@ -29,15 +30,14 @@ async function update(webContents: BarIpcWebContents): Promise<TeamGameUpdate> {
     requireDevMode();
     if (gameAPI.isBusy()) throw new TeamGameError("game_running", "Close the game before updating it");
     const { teamGameRepository, teamGameBranch } = settingsService.getSettings();
-    let sentAt = 0;
-    const result = await updateTeamGame(teamGameRepository.trim() || DEFAULT_TEAM_GAME_REPOSITORY, teamGameBranch.trim(), (progress) => {
-        // Git reports progress many times a second; each new step is always sent.
-        if (progress.line && Date.now() - sentAt < PROGRESS_INTERVAL_MS) return;
-        sentAt = Date.now();
-        webContents.send("teamGame:progress", progress);
-    });
+    const result = await updateTeamGame(teamGameRepository.trim() || DEFAULT_TEAM_GAME_REPOSITORY, teamGameBranch.trim(), (progress) => webContents.send("teamGame:progress", progress));
     webContents.send("teamGame:progress", { step: "rescan" });
-    await contentAPI.rescanLocalGames();
+    // The files are already replaced, so a failed rescan doesn't make the update fail.
+    try {
+        await contentAPI.rescanLocalGames();
+    } catch (err) {
+        log.error("Rescanning games after the team game update failed:", err);
+    }
 
     return result;
 }

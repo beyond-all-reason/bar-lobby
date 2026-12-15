@@ -19,6 +19,7 @@ vi.mock("@main/game/game", () => ({ gameAPI: { isBusy: () => gameBusy.current, l
 vi.mock("@main/config/app", () => ({ WRITE_DATA_PATH: "/state/data" }));
 vi.mock("@main/content/content-api", () => ({ contentAPI: { rescanLocalGames } }));
 vi.mock("@main/typed-ipc", () => ({ ipcMain: { handle: vi.fn() } }));
+vi.mock("@main/utils/logger", () => ({ logger: () => ({ error: vi.fn() }) }));
 vi.mock("@main/team-game/team-game", () => ({
     updateTeamGame,
     readStatus,
@@ -55,6 +56,11 @@ describe("teamGameService.update", () => {
         expect(await teamGameService.update(webContents)).toBe(result);
         expect(updateTeamGame).toHaveBeenCalledWith("https://github.com/example/game.git", "team-release", expect.any(Function));
         expect(rescanLocalGames).toHaveBeenCalledOnce();
+    });
+
+    it("reports the update even when the rescan after it fails", async () => {
+        rescanLocalGames.mockRejectedValue(new Error("readdir failed"));
+        expect(await teamGameService.update(webContents)).toBe(result);
     });
 
     it("updates from the team's repository while the setting is empty", async () => {

@@ -165,6 +165,24 @@ describe("updateTeamGame", () => {
         expect(git).toHaveBeenCalledOnce();
     });
 
+    it("sends a retry at once, and git's last line when the transfer ends", async () => {
+        let clones = 0;
+        git.mockImplementation((args: string[], options: { cwd?: string; onLine?: (line: string) => void } = {}) => {
+            if (args[0] === "clone") {
+                options.onLine?.("Receiving objects: 10%");
+                options.onLine?.("Receiving objects: 47%");
+                if (++clones === 1) return Promise.reject(new GitError("git clone exited with 128: fatal: early EOF"));
+                options.onLine?.("Receiving objects: 100%");
+            }
+            return fakeGit(args, options);
+        });
+        const lines: string[] = [];
+
+        await updateTeamGame(URL, "team-release", (progress) => progress.line && lines.push(progress.line));
+
+        expect(lines).toEqual(["attempt 2 of 3", "Receiving objects: 100%"]);
+    });
+
     it("adds the tileset the game names, downloading it once", async () => {
         tileset = { repository: "example/tiles", release: "tileset-37" };
 
@@ -202,6 +220,35 @@ describe("updateTeamGame", () => {
 
         expect(result.tilesetError).toBe("example/tiles missing has no missing.7z");
         expect(result.status.present).toBe(true);
+    });
+
+    it("puts the last release back when the new one cannot be had", async () => {
+        tileset = { repository: "example/tiles", release: "tileset-37" };
+        await updateTeamGame(URL, "team-release", noProgress);
+
+        tileset = { repository: "example/tiles", release: "missing" };
+        const result = await updateTeamGame(URL, "team-release", noProgress);
+
+        expect(result.tilesetError).toBe("example/tiles missing has no missing.7z; tileset-37 was put back instead");
+        expect(read("LuaUI", "Widgets", "tileset_dev", "tileset-37.dds")).toBe("pixels");
+    });
+
+    it("keeps a game already there when the clone cannot take its place", async () => {
+        fs.mkdirSync(gameDir, { recursive: true });
+        fs.writeFileSync(path.join(gameDir, "hand-copied.lua"), "kept");
+        const rename = fs.promises.rename;
+        const spy = vi.spyOn(fs.promises, "rename").mockImplementation(async (from, to) => {
+            if (String(from).endsWith(".partial")) throw Object.assign(new Error("cannot move"), { code: "EXDEV" });
+            return rename(from, to);
+        });
+        try {
+            await expect(updateTeamGame(URL, "team-release", noProgress)).rejects.toThrow("cannot move");
+        } finally {
+            spy.mockRestore();
+        }
+
+        expect(read("hand-copied.lua")).toBe("kept");
+        expect(fs.existsSync(`${gameDir}.old`)).toBe(false);
     });
 });
 
