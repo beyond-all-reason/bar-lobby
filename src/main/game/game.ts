@@ -17,6 +17,8 @@ import { logger } from "@main/utils/logger";
 import { WRITE_DATA_PATH, REPLAYS_PATH, ENGINE_DEFAULTS_PATH, getEnginePath, getAssetsPath } from "@main/config/app";
 import { BattleWithMetadata } from "@main/game/battle/battle-types";
 import { Replay } from "@main/replays/replay";
+import { isTeamGameUpdating, readEngine } from "@main/team-game/team-game";
+import { TEAM_GAME_FOLDER } from "@shared/team-game";
 
 const log = logger("main/game/game.ts");
 const CLOSING_PROCESS_GRACE_MS = 15_000;
@@ -131,10 +133,15 @@ export class GameAPI {
         if (!engineVersion || !gameVersion || !launchArg) {
             throw new Error("Engine Version, Game Version and launch Arguments need to be specified");
         }
+        // The dev-mode team game names its own engine, whichever path launches it.
+        if (gameVersion === TEAM_GAME_FOLDER) engineVersion = (await readEngine()) ?? engineVersion;
 
         // A second launch would otherwise wait for the whole match to end before starting.
         if (this.gameProcess || this.preparingLaunch) {
             throw new Error("A game is already running");
+        }
+        if (gameVersion === TEAM_GAME_FOLDER && isTeamGameUpdating()) {
+            throw new Error("The team game is updating");
         }
 
         log.info(`Launching game with engine: ${engineVersion}, game: ${gameVersion}`);
@@ -293,6 +300,11 @@ export class GameAPI {
 
     public isGameRunning() {
         return this.gameProcess !== null;
+    }
+
+    // Also while a game is starting or still closing, when it holds the game's files open.
+    public isBusy() {
+        return this.gameProcess !== null || this.preparingLaunch || this.closingProcess !== null;
     }
 
     protected async fetchMissingContent(content: ContentRef[]) {

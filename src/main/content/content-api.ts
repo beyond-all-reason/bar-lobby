@@ -277,6 +277,10 @@ class ContentAPI {
         return gameProvider.getVersion(gameVersion);
     }
 
+    public rescanLocalGames() {
+        return gameProvider.rescanLocalGames();
+    }
+
     public state() {
         return [...this.states.values()];
     }

@@ -204,6 +204,9 @@ export const ENGINE_SCRATCH_PATH = path.join(ENGINE_CONFIG_PATH, "scratch");
 // the write directory, which every launch reads, and emptied before each rebuild.
 export const DEV_MISSION_ARCHIVE_PATH = path.join(STATE_PATH, "dev-mission-archive");
 
+// Tileset textures the dev-mode team game needs, unpacked once per release.
+export const TEAM_TILESET_CACHE_PATH = path.join(STATE_PATH, "cache", "tilesets");
+
 // Lobby specific cache path for scenario images. Maybe remove from here?
 export const SCENARIO_IMAGE_PATH = path.join(STATE_PATH, "scenario-images");
 

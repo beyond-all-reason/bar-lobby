@@ -28,6 +28,7 @@ export const preloadNamespaces = [
     "singleplayer",
     "steam",
     "tachyon",
+    "teamGame",
 ];
 
 const storeUpdateImports = {

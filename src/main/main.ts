@@ -37,6 +37,7 @@ import { pathsService } from "./services/paths.service";
 import { singleplayerService } from "@main/services/singleplayer.service";
 import { engineSettingsService } from "@main/services/engine-settings.service";
 import { steamService } from "@main/services/steam.service";
+import { teamGameService } from "@main/services/team-game.service";
 import { configService } from "./services/config.service";
 import { EDITION_FEATURES } from "@main/config/edition";
 import { reconcileCustomServers } from "@shared/lobby-server";
@@ -223,4 +224,5 @@ app.whenReady().then(async () => {
     singleplayerService.registerIpcHandlers(webContents);
     engineSettingsService.registerIpcHandlers(webContents);
     steamService.registerIpcHandlers();
+    teamGameService.registerIpcHandlers(webContents);
 });

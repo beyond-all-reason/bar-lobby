@@ -1858,6 +1858,20 @@
             "quickPlay": "Quick play in german"
         },
         "logic": {
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": null,
+                    "busy": null,
+                    "gameRunning": null,
+                    "invalidRepository": null,
+                    "invalidBranch": null,
+                    "gitMissing": null,
+                    "gitFailed": null,
+                    "updateFailed": null,
+                    "notInstalled": null,
+                    "launchFailed": null
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": null,
@@ -2775,7 +2789,10 @@
                     "view": null,
                     "lobbyServerSettings": null,
                     "createParty": null,
-                    "nextBackground": null
+                    "nextBackground": null,
+                    "teamGame": null,
+                    "mapEditor": null,
+                    "missionEditor": null
                 },
                 "scenarioTile": {
                     "title": null
@@ -2847,6 +2864,23 @@
                     "pathUnusable": null,
                     "installationIncomplete": null,
                     "quitToDesktop": null
+                },
+                "teamGameDialog": {
+                    "title": null,
+                    "repository": null,
+                    "branch": null,
+                    "update": null,
+                    "updating": null,
+                    "notInstalled": null,
+                    "replacesEdits": null,
+                    "tilesetMissing": null,
+                    "steps": {
+                        "clone": null,
+                        "fetch": null,
+                        "reset": null,
+                        "tileset": null,
+                        "rescan": null
+                    }
                 }
             },
             "battle": {
