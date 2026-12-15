@@ -2,28 +2,29 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { DownloadInfo } from "@main/content/downloads";
+import type { DownloadInfo } from "@main/content/downloads";
+import type { downloadsStore as DownloadsStoreType } from "@renderer/store/downloads.store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { onDownloadUpdateProgress } = vi.hoisted(() => ({ onDownloadUpdateProgress: vi.fn() }));
 
 vi.stubGlobal("window", Object.assign(window, { autoUpdater: { onDownloadUpdateProgress } }));
 
-import { downloadsStore, initDownloadsStore } from "@renderer/store/downloads.store";
-
 function update(currentBytes: number, totalBytes: number): DownloadInfo {
     return { type: "update", id: "0.15.4", name: "0.15.4", currentBytes, totalBytes, progress: currentBytes / totalBytes };
 }
 
 describe("update downloads", () => {
+    let downloadsStore: typeof DownloadsStoreType;
     let push: (downloadInfo: DownloadInfo | null) => void;
 
-    beforeEach(() => {
+    beforeEach(async () => {
+        vi.resetModules();
         onDownloadUpdateProgress.mockReset();
-        downloadsStore.updateDownloads = [];
-        downloadsStore.isInitialized = false;
 
-        initDownloadsStore();
+        ({ downloadsStore } = await import("@renderer/store/downloads.store"));
+        const { initDownloadsLogic } = await import("@renderer/logic/downloads");
+        initDownloadsLogic();
         push = onDownloadUpdateProgress.mock.calls[0][0];
     });
 

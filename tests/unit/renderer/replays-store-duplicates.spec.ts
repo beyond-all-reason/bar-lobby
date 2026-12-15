@@ -56,8 +56,8 @@ vi.stubGlobal(
     })
 );
 
-const { initReplaysStore } = await import("@renderer/store/replays.store");
-await initReplaysStore();
+const { initReplaysLogic } = await import("@renderer/logic/replays");
+await initReplaysLogic();
 
 const replay = (fileName: string, gameDurationMs: number) => ({ fileName, gameId: "game-1", gameDurationMs }) as Replay;
 

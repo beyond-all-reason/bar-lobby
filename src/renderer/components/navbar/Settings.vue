@@ -212,7 +212,7 @@ import { contentsStore } from "@renderer/store/contents.store";
 import { infosStore } from "@renderer/store/infos.store";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
 import { isUnsettled } from "@main/content/content-state";
-import { refreshEnginesStore } from "@renderer/store/engine.store";
+import { refreshEngines } from "@renderer/logic/engine";
 import { refreshGameStore } from "@renderer/store/game.store";
 import { refreshMapsStore } from "@renderer/store/maps.store";
 import { isUploadingLogs, uploadLogs } from "@renderer/utils/log";
@@ -322,7 +322,7 @@ async function applyPathChange() {
         pendingAssetsPath.value = null;
         // The change has already happened, so a failed refresh must not be reported as a failed change.
         try {
-            await Promise.all([refreshEnginesStore(), refreshGameStore(), refreshMapsStore()]);
+            await Promise.all([refreshEngines(), refreshGameStore(), refreshMapsStore()]);
         } catch (err) {
             console.error("Failed to refresh content after changing the assets path:", err);
         }

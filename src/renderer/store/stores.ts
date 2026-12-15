@@ -3,10 +3,12 @@
 // SPDX-License-Identifier: MIT
 
 import { initContentsStore } from "@renderer/store/contents.store";
-import { initDownloadsStore } from "@renderer/store/downloads.store";
-import { initEnginesStore } from "@renderer/store/engine.store";
 import { initGameStore } from "@renderer/store/game.store";
 import { connectionLogic, initConnectionLogic } from "@renderer/logic/connection";
+import { initConfigLogic } from "@renderer/logic/config";
+import { initCustomLobbiesLogic } from "@renderer/logic/custom-lobbies";
+import { initDownloadsLogic } from "@renderer/logic/downloads";
+import { initEnginesLogic } from "@renderer/logic/engine";
 import { initInfosLogic } from "@renderer/logic/infos";
 import { initMatchmakingLogic } from "@renderer/logic/matchmaking";
 import { initMeLogic } from "@renderer/logic/me";
@@ -19,19 +21,17 @@ import { initTachyonStore } from "@renderer/store/tachyon.store";
 import { initUsersStore } from "@renderer/store/users.store";
 import { initLobbyStore } from "./lobby.store";
 import { initChatStore } from "@renderer/store/chat.store";
-import { initConfigStore } from "@renderer/store/config.store";
-import { initCustomLobbiesStore } from "@renderer/store/custom-lobbies.store";
 
 export async function initPreMountStores() {
     await Promise.all([
-        Promise.all([initConfigStore(), initSettingsLogic()]).then(() => initCustomLobbiesStore()),
+        Promise.all([initConfigLogic(), initSettingsLogic()]).then(() => initCustomLobbiesLogic()),
         initInfosLogic(),
         initSingleplayerLogic(),
         initEngineSettingsLogic(),
         initGameStore(),
         initContentsStore(),
-        initDownloadsStore(),
-        initEnginesStore(),
+        initDownloadsLogic(),
+        initEnginesLogic(),
         Promise.all([initConnectionLogic(), initTachyonStore()]).then(() =>
             Promise.all([
                 initMatchmakingLogic(),
