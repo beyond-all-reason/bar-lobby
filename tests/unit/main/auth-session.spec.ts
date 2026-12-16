@@ -585,9 +585,9 @@ describe("auth session policy", () => {
             steam.available = false;
             await loadService();
 
-            expect(ipc.handlers.get("auth:hasCredentials")!()).toBe(false);
+            expect(await ipc.handlers.get("auth:hasCredentials")!()).toBe(false);
             steam.available = true;
-            expect(ipc.handlers.get("auth:hasCredentials")!()).toBe(true);
+            expect(await ipc.handlers.get("auth:hasCredentials")!()).toBe(true);
         });
 
         it("keeps the identity in memory only, and drops it with the token on sign out", async () => {

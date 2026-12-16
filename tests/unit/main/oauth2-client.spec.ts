@@ -320,8 +320,8 @@ describe("Steam ticket exchange", () => {
         [400, { error: "tachyon_game_not_owned" }, "steam_not_owned"],
         [503, { error: "tachyon_steam_unavailable" }, "steam_api_unavailable"],
         [503, { error: "temporarily_unavailable" }, "server"],
-        [400, { error: "invalid_scope" }, "protocol"],
-        [400, { error: "consent_required" }, "protocol"],
+        [400, { error: "invalid_scope" }, "rejected"],
+        [400, { error: "consent_required" }, "rejected"],
     ])("reads a %i %j as %s, by its code alone", async (status, body, kind) => {
         respondWith(json(body, status));
 
