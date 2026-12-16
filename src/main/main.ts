@@ -9,7 +9,8 @@ import path from "path";
 import url from "url";
 import netFromNode from "node:net";
 
-import { createWindow } from "@main/main-window";
+import { createWindow, windowIcon } from "@main/main-window";
+import { installAppImageDesktopEntry } from "@main/desktop-integration";
 import { installApplicationMenu } from "@main/browser-behaviours";
 import { settingsService } from "./services/settings.service";
 import { customLobbiesService } from "./services/custom-lobbies.service";
@@ -38,6 +39,7 @@ import { pathsService } from "./services/paths.service";
 import { singleplayerService } from "@main/services/singleplayer.service";
 import { engineSettingsService } from "@main/services/engine-settings.service";
 import { steamService } from "@main/services/steam.service";
+import { teamGameService } from "@main/services/team-game.service";
 import { configService } from "./services/config.service";
 import { EDITION_FEATURES } from "@main/config/edition";
 import { reconcileCustomServers } from "@shared/lobby-server";
@@ -205,6 +207,8 @@ app.whenReady().then(async () => {
     await Promise.all([authService.init(), replaysService.init(), autoUpdaterService.init()]);
     accountLinkService.init();
 
+    // Before the window maps, so the desktop can find its icon on native Wayland.
+    installAppImageDesktopEntry(windowIcon());
     const mainWindow = createWindow();
     const webContents = typedWebContents(mainWindow.webContents);
     // Handlers may need the webContents to send events
@@ -229,4 +233,5 @@ app.whenReady().then(async () => {
     singleplayerService.registerIpcHandlers(webContents);
     engineSettingsService.registerIpcHandlers(webContents);
     steamService.registerIpcHandlers();
+    teamGameService.registerIpcHandlers(webContents);
 });

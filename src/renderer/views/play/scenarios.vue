@@ -85,6 +85,7 @@ import { MapDownloadData } from "@main/content/maps/map-data";
 import { useDexieLiveQueryWithDeps } from "@renderer/composables/useDexieLiveQuery";
 import Markdown from "@renderer/components/misc/Markdown.vue";
 import DownloadContentButton from "@renderer/components/controls/DownloadContentButton.vue";
+import { gameApi } from "@renderer/api/game";
 import { GameStatus, gameStore, launchScript } from "@renderer/store/game.store";
 import { useTypedI18n } from "@renderer/i18n";
 import { editionLogic } from "@renderer/logic/edition";
@@ -101,7 +102,7 @@ const isPlayable = (scenario: Scenario) => !editionLogic.isUnavailable({ type: "
 
 // Logged so a packager can tell which map, down to its version, an install left out.
 async function loadScenarios(version: string | undefined) {
-    const loaded = version ? await window.game.getScenarios(version) : [];
+    const loaded = version ? await gameApi.getScenarios(version) : [];
     for (const scenario of loaded.filter((scenario) => !isPlayable(scenario))) {
         console.info(
             `Scenario hidden: ${scenario.scenarioid} "${scenario.title}" needs map "${scenario.mapfilename}", which is not installed`

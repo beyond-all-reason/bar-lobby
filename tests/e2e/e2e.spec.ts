@@ -71,6 +71,9 @@ describe("Electron App", async () => {
     test("Main window web content", async () => {
         const element = await mainWindow.$("#app", { strict: true });
         expect(element, "Was unable to find the root element").not.toBeNull();
+
+        const hasPreloadBridge = await mainWindow.evaluate(() => Boolean(window.auth && window.config && window.settings && window.tachyon));
+        expect(hasPreloadBridge, "Preload script failed to expose bridge APIs").toBe(true);
     });
 
     test("Survives a Tachyon disconnect and reconnect", async () => {

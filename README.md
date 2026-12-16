@@ -20,6 +20,12 @@ BAR Lobby is an important part of [BAR's Steam Roadmap](https://www.beyondallrea
 
 Pre-release builds are available on the [GitHub releases page](https://github.com/beyond-all-reason/bar-lobby/releases). The lobby auto-updates when a new version is published.
 
+Release builds include Sigstore [build provenance attestations](https://github.com/beyond-all-reason/bar-lobby/attestations). You can verify a downloaded file with the [GitHub CLI](https://cli.github.com/) (or `cosign`):
+
+```bash
+gh attestation verify <file> --repo beyond-all-reason/bar-lobby --signer-workflow beyond-all-reason/bar-lobby/.github/workflows/release.yml
+```
+
 Every commit on the `master` branch is also built. To download an installer of this development version:
 
 1. Sign in to GitHub.
@@ -55,7 +61,7 @@ It is highly recommended to use [VSCode](https://code.visualstudio.com/) for dev
 
 ### Requirements
 
-- [Node.js 22.18.0](https://nodejs.org/en/download/)
+- [Node.js 26.15.0](https://nodejs.org/en/download/)
 
 We recommend tools management software like [NVM](https://github.com/nvm-sh/nvm) or [mise-en-place](https://mise.jdx.dev/) for installation of the correct node version.
 Make sure you use **the right node.js version**, check `engines.node` in [`package.json`](./package.json) for the source of truth.
@@ -68,6 +74,10 @@ npm start
 ```
 
 If you change node.js version, you **need** to re-run `npm install`.
+
+The first `npm start` downloads the Electron binary, so it takes a little longer than later starts.
+
+npm asks for a decision on every dependency with an install script. If you add one and npm warns that it is "not yet covered by allowScripts", run `npm install-scripts deny <package>`, or `npm install-scripts approve <package>` if the package needs its script to work. Commit the resulting `allowScripts` entry in `package.json` with the dependency.
 
 ### Project Structure
 
@@ -223,6 +233,19 @@ To develop against Steam, if you are on the Steam team:
 **Never commit the SDK or any of its files.** The `steamworks/` folder and the library file names are gitignored, and `npm run checks` and CI fail if one is committed anyway.
 
 A packaged Steam build started outside Steam asks Steam to start it instead, and exits. It does so before taking the single-instance lock, so the copy Steam starts does not find the lock still held by the copy that is exiting. Development builds never relaunch.
+
+### Releasing
+
+Only repository maintainers can push `v*` tags and cut releases. From a clean, up-to-date `master` or release branch branch:
+
+```bash
+npm version <patch|minor|major|x.y.z>
+git push --follow-tags
+```
+
+`npm version` updates `package.json` and `package-lock.json`, commits the bump, and creates a `v<version>` tag. `git push --follow-tags` pushes both the commit and the tag (specify the upstream remote explicitly if your `master` branch tracks a fork).
+
+Pushing the `v*` tag triggers the [Release workflow](.github/workflows/release.yml), which builds the signed Windows installer and Linux AppImage and attaches them to a draft release on the [GitHub releases page](https://github.com/beyond-all-reason/bar-lobby/releases). Review the notes and publish the draft once the workflow completes.
 
 ### License
 

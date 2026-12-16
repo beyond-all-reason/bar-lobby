@@ -44,7 +44,7 @@ const { installed, unresolvable, bundled, edition, acquired, removed, progress, 
     const progress = { engine: fakeSignal(), game: fakeSignal(), map: fakeSignal() };
     const retry = { engine: fakeSignal(), game: fakeSignal(), map: fakeSignal() };
     const watcher = { added: fakeSignal(), deleted: fakeSignal() };
-    const disk = { free: () => Promise.resolve(500 * 1024 * 1024 * 1024) as Promise<number> };
+    const disk = { assertFreeSpace: (async () => undefined) as (directory: string, neededBytes: number) => Promise<void> };
     // Lets a test hold an acquisition open so it can observe the in-flight state without counting ticks.
     const gate: { held: Promise<void> | null } = { held: null };
 
@@ -176,7 +176,7 @@ vi.mock("@main/config/default-versions", () => ({ DEFAULT_ENGINE_VERSION: defaul
 vi.mock("@main/config/content-policy", () => ({ MAX_CONCURRENT_DOWNLOADS: 3, CONTENT_RETENTION_DAYS: 90, MIN_FREE_BYTES_TO_ACQUIRE: 2 * 1024 * 1024 * 1024 }));
 vi.mock("@main/config/app", () => ({ getContentWriteRoot: () => "/assets" }));
 vi.mock("@main/config/edition", () => ({ EDITION_FEATURES: edition.features }));
-vi.mock("@main/utils/disk-space", () => ({ freeBytes: () => disk.free(), formatBytes: (bytes: number) => `${bytes}B` }));
+vi.mock("@main/utils/disk-space", () => ({ assertFreeSpace: (directory: string, neededBytes: number) => disk.assertFreeSpace(directory, neededBytes) }));
 vi.mock("@main/content/content-usage", () => ({ contentUsage: usage }));
 vi.mock("@main/utils/logger", () => ({
     logger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
@@ -194,6 +194,7 @@ vi.mock("@main/services/config.service", () => ({
 
 import { contentAPI } from "@main/content/content-api";
 import { ContentRef } from "@main/content/content-ref";
+import { InsufficientSpaceError } from "@shared/disk-space";
 
 function hold() {
     let release!: () => void;
@@ -619,29 +620,39 @@ describe("contentAPI free space", () => {
         installed.clear();
         installed.add("engine:2025.01.3");
         acquired.length = 0;
-        disk.free = () => Promise.resolve(500 * 1024 * 1024 * 1024);
+        disk.assertFreeSpace = async () => undefined;
     });
 
-    it("refuses to start acquiring when the assets volume is nearly full", async () => {
-        disk.free = () => Promise.resolve(100 * 1024 * 1024);
+    afterEach(() => {
+        disk.assertFreeSpace = async () => undefined;
+    });
 
-        await expect(contentAPI.ensure([{ type: "map", id: "Big Map 1.0" }])).rejects.toThrow("Not enough free space");
+    it("refuses to start acquiring when the assets volume is nearly full, and says why", async () => {
+        const shortfall = { path: "/assets", freeBytes: 100 * 1024 * 1024, neededBytes: 2 * 1024 * 1024 * 1024 };
+        const asked: unknown[] = [];
+        disk.assertFreeSpace = async (directory, neededBytes) => {
+            asked.push([directory, neededBytes]);
+            throw new InsufficientSpaceError(shortfall);
+        };
+        const told: unknown[] = [];
+        const binding = contentAPI.onInsufficientSpace.add((reported) => told.push(reported));
+
+        try {
+            await expect(contentAPI.ensure([{ type: "map", id: "Big Map 1.0" }])).rejects.toThrow(InsufficientSpaceError);
+        } finally {
+            binding.destroy();
+        }
+
+        expect(asked).toEqual([["/assets", 2 * 1024 * 1024 * 1024]]);
+        expect(told).toEqual([shortfall]);
         expect(acquired).toEqual([]);
     });
 
     it("does not check when everything asked for is already installed", async () => {
         installed.add("map:Have It 1.0");
-        disk.free = () => Promise.reject(new Error("should not be consulted"));
+        disk.assertFreeSpace = () => Promise.reject(new Error("should not be consulted"));
 
         await expect(contentAPI.ensure([{ type: "map", id: "Have It 1.0" }])).resolves.toBeUndefined();
-    });
-
-    it("carries on when free space cannot be read", async () => {
-        disk.free = () => Promise.reject(new Error("ENOSYS"));
-
-        await contentAPI.ensure([{ type: "map", id: "Unmeasurable 1.0" }]);
-
-        expect(acquired).toEqual(["map:Unmeasurable 1.0"]);
     });
 });
 

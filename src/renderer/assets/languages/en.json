@@ -1832,6 +1832,20 @@
     },
     "lobby": {
         "logic": {
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": "Dev mode only.",
+                    "busy": "An update is already running.",
+                    "gameRunning": "Close the game first.",
+                    "invalidRepository": "The repository must be an https URL without a sign-in in it.",
+                    "invalidBranch": "That is not a branch name.",
+                    "gitMissing": "Git is not installed. Install Git, then restart the client.",
+                    "gitFailed": "Git failed: {details}",
+                    "updateFailed": "Update failed: {details}",
+                    "notInstalled": "Download the campaign team game first: Campaign Team Game, Update.",
+                    "launchFailed": "Could not start it: {details}"
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": "In-game settings can't be changed: a settings file can't be read. The log has the details.",
@@ -1844,6 +1858,9 @@
                     "contentBundledWithInstall": "{content} is missing. It comes with the Steam install: verify the integrity of the game files in Steam. | {content} are missing. They come with the Steam install: verify the integrity of the game files in Steam.",
                     "contentUnavailableInEdition": "{content} is not available in this edition. | {content} are not available in this edition."
                 }
+            },
+            "diskSpace": {
+                "insufficientSpace": "Not enough free disk space in {path}: {free} available, {needed} needed. Free up some space and try again."
             },
             "singleplayer": {
                 "saveFailures": {
@@ -2766,7 +2783,10 @@
                     "view": "View",
                     "lobbyServerSettings": "Lobby Server Settings",
                     "createParty": "Create Party",
-                    "nextBackground": "Next Background"
+                    "nextBackground": "Next Background",
+                    "teamGame": "Campaign Team Game",
+                    "mapEditor": "Map Editor",
+                    "missionEditor": "Mission Editor"
                 },
                 "scenarioTile": {
                     "title": "Scenario Title"
@@ -2838,6 +2858,23 @@
                     "pathUnusable": "That folder cannot be used for game files. Pick a different one.",
                     "installationIncomplete": "Installation incomplete — verify integrity of game files in Steam.",
                     "quitToDesktop": "Quit to Desktop"
+                },
+                "teamGameDialog": {
+                    "title": "Team game",
+                    "repository": "Repository",
+                    "branch": "Branch",
+                    "update": "Update",
+                    "updating": "Updating...",
+                    "notInstalled": "Not downloaded yet",
+                    "replacesEdits": "Update replaces any local changes in {folder}. Pick it in Skirmish's Game select.",
+                    "tilesetMissing": "Tileset textures not added: {details}. The game still runs.",
+                    "steps": {
+                        "clone": "Downloading",
+                        "fetch": "Fetching",
+                        "reset": "Updating files",
+                        "tileset": "Tileset textures",
+                        "rescan": "Rescanning games"
+                    }
                 }
             },
             "battle": {
@@ -2922,7 +2959,15 @@
                     "duplicate": "Duplicate",
                     "kick": "Kick",
                     "configureBot": "Configure Bot",
-                    "optionsNotApplied": "This bot was removed while you were configuring its options. Your changes were not applied."
+                    "optionsNotApplied": "This bot was removed while you were configuring its options. Your changes were not applied.",
+                    "faction": "Faction",
+                    "difficulty": "Difficulty",
+                    "profiles": {
+                        "hard_aggressive": "Hard (Aggressive)",
+                        "hard": "Hard (Balanced)",
+                        "medium": "Medium (Lazy)",
+                        "easy": "Easy (Slow)"
+                    }
                 },
                 "addBotModal": {
                     "title": "Add Bot"

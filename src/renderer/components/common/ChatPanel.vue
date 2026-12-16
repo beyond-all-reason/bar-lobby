@@ -11,8 +11,8 @@ SPDX-License-Identifier: MIT
                 <div v-if="messages.length === 0" class="no-messages">{{ t("lobby.navbar.messages.noMessages") }}</div>
                 <div v-else class="flex-col gap-sm">
                     <div
-                        v-for="(message, i) in messages"
-                        :key="i"
+                        v-for="message in messages"
+                        :key="messageKey(message)"
                         v-in-view.once="() => (message.seen = true)"
                         :class="['message', { fromMe: message.source.userId === me.userId }]"
                         @contextmenu="onMessageRightClick($event, message)"
@@ -75,6 +75,19 @@ const messages = computed(() => {
     const chats = { lobby: chatStore.lobbyChats, party: chatStore.partyChats, player: chatStore.userChats }[props.type];
     return chats.get(props.id) ?? [];
 });
+
+// Index keys would let Vue reuse an element whose once-only in-view binding has already fired
+// for a message from another chat, leaving the new message unseen.
+const messageKeys = new WeakMap<Message, number>();
+let nextMessageKey = 0;
+function messageKey(message: Message) {
+    let key = messageKeys.get(message);
+    if (key === undefined) {
+        key = nextMessageKey++;
+        messageKeys.set(message, key);
+    }
+    return key;
+}
 
 const displayNames = useDexieLiveQueryWithDeps(messages, async () => {
     const map = new Map<UserId, string>();

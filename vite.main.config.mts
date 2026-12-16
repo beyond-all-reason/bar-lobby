@@ -20,7 +20,15 @@ export default defineConfig({
                 "map-image-worker": path.resolve(__dirname, "src/main/content/maps/map-image-worker.ts"),
             },
             // These find their native binaries from their own folders, so bundling them would point at the build output instead.
-            external: ["fs/promises", "7zip-bin", "steamworks-ffi-node", "koffi"],
+            external: [
+                "fs/promises",
+                "7zip-bin",
+                "steamworks-ffi-node",
+                "koffi",
+                // ws loads these optional addons in a try/catch. Bundled, Vite's dev-mode stub for a missing one throws on load.
+                "bufferutil",
+                "utf-8-validate",
+            ],
         },
         lib: {
             entry: path.resolve(__dirname, "src/main/main.ts"),

@@ -11,11 +11,14 @@ import * as path from "path";
 import { contentAPI } from "@main/content/content-api";
 import type { ContentRef } from "@main/content/content-ref";
 import { engineConfig, type EngineSession } from "@main/game/engine-config/engine-config";
+import { ENGINE_LOG_NAME, ENGINE_LOG_SEPARATOR, EngineLogStream } from "@main/utils/engine-log-buffer";
 import { startScriptConverter } from "@main/utils/start-script-converter";
 import { logger } from "@main/utils/logger";
 import { WRITE_DATA_PATH, REPLAYS_PATH, ENGINE_DEFAULTS_PATH, getEnginePath, getAssetsPath } from "@main/config/app";
 import { BattleWithMetadata } from "@main/game/battle/battle-types";
 import { Replay } from "@main/replays/replay";
+import { isTeamGameUpdating, readEngine } from "@main/team-game/team-game";
+import { TEAM_GAME_FOLDER } from "@shared/team-game";
 
 const log = logger("main/game/game.ts");
 const CLOSING_PROCESS_GRACE_MS = 15_000;
@@ -23,7 +26,7 @@ const CLOSING_PROCESS_GRACE_MS = 15_000;
 const STOP_GRACE_MS = 5_000;
 // How long after exiting a process's streams have to close. A child it started can hold them open for good.
 const CLOSE_AFTER_EXIT_MS = 5_000;
-const engineLogger = logger("[RECOIL ENGINE]", { separator: "\n", level: "info" });
+const engineLogger = logger(ENGINE_LOG_NAME, { separator: ENGINE_LOG_SEPARATOR, level: "info" });
 
 export interface ScriptLaunchSettings {
     engineVersion: string;
@@ -130,10 +133,15 @@ export class GameAPI {
         if (!engineVersion || !gameVersion || !launchArg) {
             throw new Error("Engine Version, Game Version and launch Arguments need to be specified");
         }
+        // The dev-mode team game names its own engine, whichever path launches it.
+        if (gameVersion === TEAM_GAME_FOLDER) engineVersion = (await readEngine()) ?? engineVersion;
 
         // A second launch would otherwise wait for the whole match to end before starting.
         if (this.gameProcess || this.preparingLaunch) {
             throw new Error("A game is already running");
+        }
+        if (gameVersion === TEAM_GAME_FOLDER && isTeamGameUpdating()) {
+            throw new Error("The team game is updating");
         }
 
         log.info(`Launching game with engine: ${engineVersion}, game: ${gameVersion}`);
@@ -183,29 +191,38 @@ export class GameAPI {
                 if (!this.gameProcess.stdout || !this.gameProcess.stderr) throw new Error("failed to access game process stream");
                 let isGameRunning = false;
                 let closeTimer: ReturnType<typeof setTimeout> | undefined;
-                this.gameProcess.stdout.on("data", (data) => {
-                    engineLogger.info(`${data}`);
+                const checkStdoutMarkers = (text: string) => {
                     // Check if the game has started
                     // This is a heuristic based on the log output, as the engine does not provide a specific event for game launch
                     //TODO replace this with some ipc event from the engine when it is available
-                    if (!isGameRunning && data.toString().includes("[Game::Load]")) {
+                    if (!isGameRunning && text.includes("[Game::Load]")) {
                         isGameRunning = true;
                         this.onGameLaunched.dispatch();
                         resolve();
                     }
                     //TODO this is a workaround for the fact that the engine does not exit right away when the game is closed (can take a few seconds on Linux)
                     // See https://github.com/beyond-all-reason/RecoilEngine/issues/2450
-                    if (isGameRunning && data.toString().includes("[SpringApp::Kill][8]")) {
+                    if (isGameRunning && text.includes("[SpringApp::Kill][8]")) {
                         log.info("Game process requested to close");
                         this.closingProcess = { process: gameProcess, closed, session };
                         this.gameProcess = null;
                         isGameRunning = false;
                         this.onGameClosed.dispatch(null);
                     }
+                };
+                const stdout = new EngineLogStream((text) => engineLogger.info(text), checkStdoutMarkers);
+                const stderr = new EngineLogStream((text) => engineLogger.error(text));
+                const flushOutput = () => {
+                    stdout.flush();
+                    stderr.flush();
+                };
+                this.gameProcess.stdout.on("data", (data) => {
+                    stdout.push(data);
+                    checkStdoutMarkers(stdout.currentLine());
                 });
-                this.gameProcess.stderr.on("data", (data) => {
-                    engineLogger.error(`${data}`);
-                });
+                this.gameProcess.stdout.once("end", () => stdout.flush());
+                this.gameProcess.stderr.on("data", (data) => stderr.push(data));
+                this.gameProcess.stderr.once("end", () => stderr.flush());
                 this.gameProcess.addListener("error", (err) => {
                     log.error(err);
                     void session.end();
@@ -213,6 +230,8 @@ export class GameAPI {
                 this.gameProcess.addListener("exit", (code) => {
                     closeTimer = setTimeout(() => {
                         log.warn(`The game process exited ${CLOSE_AFTER_EXIT_MS / 1000} s ago but its streams are still open; ending its session`);
+                        // Its last line, often the crash or hang message, may still be waiting for a newline.
+                        flushOutput();
                         if (this.closingProcess?.process === gameProcess) this.closingProcess = null;
                         void session.end();
                     }, CLOSE_AFTER_EXIT_MS);
@@ -227,12 +246,15 @@ export class GameAPI {
                         log.info(`Game process exited with code: ${code}`);
                     }
                     if (isGameRunning) this.onGameClosed.dispatch(code); // Dispatch if the game closed unexpectedly
+                    // Output flushed after exit can still hold the close marker, which must not close the game again.
+                    isGameRunning = false;
                 });
                 this.gameProcess.addListener("spawn", () => {
                     log.debug(`Game process spawned successfully`);
                 });
                 // Not on exit: the engine may still be writing its settings until its streams close.
                 this.gameProcess.addListener("close", (exitCode) => {
+                    flushOutput();
                     log.debug(`Game process closed with exit code: ${exitCode}`);
                     clearTimeout(closeTimer);
                     if (this.closingProcess?.process === gameProcess) this.closingProcess = null;
@@ -278,6 +300,11 @@ export class GameAPI {
 
     public isGameRunning() {
         return this.gameProcess !== null;
+    }
+
+    // Also while a game is starting or still closing, when it holds the game's files open.
+    public isBusy() {
+        return this.gameProcess !== null || this.preparingLaunch || this.closingProcess !== null;
     }
 
     protected async fetchMissingContent(content: ContentRef[]) {

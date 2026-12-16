@@ -50,6 +50,7 @@ describe("Main Process Lifecycle", () => {
         pathsService: { registerIpcHandlers: vi.fn() },
         engineSettingsService: { registerIpcHandlers: vi.fn() },
         steamService: { init: vi.fn(), shutdown: vi.fn(), registerIpcHandlers: vi.fn(), getStatus: vi.fn().mockReturnValue({ available: false, reason: "not_steam_edition" }) },
+        teamGameService: { registerIpcHandlers: vi.fn() },
     };
     const mockRelaunchedThroughSteam = vi.fn().mockReturnValue(false);
     const mockSetAssetsPath = vi.fn();
@@ -154,6 +155,11 @@ describe("Main Process Lifecycle", () => {
                 webContents: {},
                 on: vi.fn(),
             }),
+            windowIcon: vi.fn(),
+        }));
+
+        vi.doMock("@main/desktop-integration", () => ({
+            installAppImageDesktopEntry: vi.fn(),
         }));
 
         vi.doMock("@main/typed-ipc", () => ({
@@ -211,6 +217,7 @@ describe("Main Process Lifecycle", () => {
         vi.doMock("@main/services/paths.service", () => ({ pathsService: mockServices.pathsService }));
         vi.doMock("@main/services/engine-settings.service", () => ({ engineSettingsService: mockServices.engineSettingsService }));
         vi.doMock("@main/services/steam.service", () => ({ steamService: mockServices.steamService }));
+        vi.doMock("@main/services/team-game.service", () => ({ teamGameService: mockServices.teamGameService }));
         mockRelaunchedThroughSteam.mockReturnValue(false);
         vi.doMock("@main/steam/steam-restart", () => ({ relaunchedThroughSteam: mockRelaunchedThroughSteam }));
 
@@ -391,6 +398,7 @@ describe("Main Process Lifecycle", () => {
         expect(mockServices.navigationService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.engineSettingsService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.steamService.registerIpcHandlers).toHaveBeenCalled();
+        expect(mockServices.teamGameService.registerIpcHandlers).toHaveBeenCalled();
     });
 
     it("should warn and continue when the user chooses to continue on an unsupported platform", async () => {

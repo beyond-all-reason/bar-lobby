@@ -4,8 +4,9 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-const { mockExtract7z, mockMkdir, mockRm, features } = vi.hoisted(() => ({
+const { mockExtract7z, mockMkdir, mockRm, features, assertFreeSpace } = vi.hoisted(() => ({
     features: { downloadEngineAndGame: true },
+    assertFreeSpace: vi.fn<(directory: string, neededBytes: number) => Promise<void>>(async () => undefined),
     mockExtract7z: vi.fn().mockResolvedValue(undefined),
     mockMkdir: vi.fn().mockResolvedValue(undefined),
     mockRm: vi.fn().mockResolvedValue(undefined),
@@ -31,6 +32,7 @@ vi.mock("@main/config/app", () => ({
 vi.mock("fs", () => ({ promises: { mkdir: mockMkdir, rm: mockRm } }));
 vi.mock("@main/config/edition", () => ({ EDITION: "test", EDITION_FEATURES: features }));
 vi.mock("@main/utils/extract-7z", () => ({ extract7z: mockExtract7z }));
+vi.mock("@main/utils/disk-space", () => ({ assertFreeSpace }));
 vi.mock("@main/utils/file", () => ({ fileExists: vi.fn().mockResolvedValue(false) }));
 vi.mock("@main/services/config.service", () => {
     return {
@@ -41,6 +43,8 @@ vi.mock("@main/services/config.service", () => {
 });
 
 import { PoolCdnDownloader } from "@main/content/game/pool-cdn";
+import { MIN_FREE_BYTES_TO_ACQUIRE } from "@main/config/content-policy";
+import { InsufficientSpaceError } from "@shared/disk-space";
 
 describe("PoolCdnDownloader", () => {
     it("publishes a pool download before a resumed transfer emits its first progress event", async () => {
@@ -61,6 +65,7 @@ describe("PoolCdnDownloader", () => {
     it("does nothing on an edition that does not download games", async () => {
         features.downloadEngineAndGame = false;
         mockMkdir.mockClear();
+        assertFreeSpace.mockClear();
         const downloader = new PoolCdnDownloader();
         const started = vi.fn();
         downloader.onDownloadStart.add(started);
@@ -71,6 +76,21 @@ describe("PoolCdnDownloader", () => {
             features.downloadEngineAndGame = true;
         }
 
+        expect(started).not.toHaveBeenCalled();
+        expect(mockMkdir).not.toHaveBeenCalled();
+        expect(assertFreeSpace).not.toHaveBeenCalled();
+    });
+
+    it("refuses before downloading anything when the assets volume is nearly full", async () => {
+        mockMkdir.mockClear();
+        assertFreeSpace.mockRejectedValueOnce(new InsufficientSpaceError({ path: "/assets", freeBytes: 1, neededBytes: MIN_FREE_BYTES_TO_ACQUIRE }));
+        const downloader = new PoolCdnDownloader();
+        const started = vi.fn();
+        downloader.onDownloadStart.add(started);
+
+        await expect(downloader.preloadPoolData()).rejects.toThrow(InsufficientSpaceError);
+
+        expect(assertFreeSpace).toHaveBeenCalledWith("/assets", MIN_FREE_BYTES_TO_ACQUIRE);
         expect(started).not.toHaveBeenCalled();
         expect(mockMkdir).not.toHaveBeenCalled();
     });

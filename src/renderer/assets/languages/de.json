@@ -1858,6 +1858,20 @@
             "quickPlay": "Quick play in german"
         },
         "logic": {
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": null,
+                    "busy": null,
+                    "gameRunning": null,
+                    "invalidRepository": null,
+                    "invalidBranch": null,
+                    "gitMissing": null,
+                    "gitFailed": null,
+                    "updateFailed": null,
+                    "notInstalled": null,
+                    "launchFailed": null
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": null,
@@ -1870,6 +1884,9 @@
                     "contentBundledWithInstall": null,
                     "contentUnavailableInEdition": null
                 }
+            },
+            "diskSpace": {
+                "insufficientSpace": null
             },
             "singleplayer": {
                 "saveFailures": {
@@ -2789,7 +2806,10 @@
                     "view": null,
                     "lobbyServerSettings": null,
                     "createParty": null,
-                    "nextBackground": null
+                    "nextBackground": null,
+                    "teamGame": null,
+                    "mapEditor": null,
+                    "missionEditor": null
                 },
                 "scenarioTile": {
                     "title": null
@@ -2861,6 +2881,23 @@
                     "pathUnusable": null,
                     "installationIncomplete": null,
                     "quitToDesktop": null
+                },
+                "teamGameDialog": {
+                    "title": null,
+                    "repository": null,
+                    "branch": null,
+                    "update": null,
+                    "updating": null,
+                    "notInstalled": null,
+                    "replacesEdits": null,
+                    "tilesetMissing": null,
+                    "steps": {
+                        "clone": null,
+                        "fetch": null,
+                        "reset": null,
+                        "tileset": null,
+                        "rescan": null
+                    }
                 }
             },
             "battle": {
@@ -2945,7 +2982,15 @@
                     "duplicate": null,
                     "kick": null,
                     "configureBot": null,
-                    "optionsNotApplied": null
+                    "optionsNotApplied": null,
+                    "faction": null,
+                    "difficulty": null,
+                    "profiles": {
+                        "hard_aggressive": null,
+                        "hard": null,
+                        "medium": null,
+                        "easy": null
+                    }
                 },
                 "addBotModal": {
                     "title": null

@@ -46,6 +46,7 @@ Object.defineProperty(window, "game", { value: { launchMultiplayer }, writable: 
 const { tachyonStore, tachyon, initTachyonStore } = await import("@renderer/store/tachyon.store");
 const { connectionStore, connectionActions } = await import("@renderer/store/connection.store");
 const { connectionLogic, initConnectionLogic } = await import("@renderer/logic/connection");
+const { subsManager } = await import("@renderer/store/users.store");
 
 const simulateConnect = () => connectHandlers.forEach((handler) => handler());
 const simulateClose = () => disconnectHandlers.forEach((handler) => handler());
@@ -119,6 +120,43 @@ describe("connection intent", () => {
 
         vi.advanceTimersByTime(30000);
         expect(connect).not.toHaveBeenCalled();
+    });
+
+    describe("user subscriptions", () => {
+        const list = Symbol("test");
+        const subscribeCalls = () => vi.mocked(window.tachyon.requestStructured).mock.calls.filter(([commandId]) => commandId === "user/subscribeUpdates");
+
+        beforeEach(() => vi.mocked(window.tachyon.requestStructured).mockClear());
+        afterEach(() => subsManager.clearAllFromList(list));
+
+        // A server session that outlived the drop dropped every update meant for us
+        // meanwhile, and one that timed out came back with no subscriptions at all.
+        it("resubscribes everyone after a dropped connection comes back", () => {
+            simulateConnect();
+            subsManager.setList(["1", "2"], list);
+            simulateClose();
+            vi.mocked(window.tachyon.requestStructured).mockClear();
+
+            simulateConnect();
+
+            expect(subscribeCalls()).toEqual([["user/subscribeUpdates", { userIds: ["1", "2"] }]]);
+        });
+
+        it("subscribes users attached while offline once connected", async () => {
+            await connectionLogic.goOffline();
+            subsManager.setList(["1", "2"], list);
+            expect(subscribeCalls()).toEqual([]);
+
+            simulateConnect();
+
+            expect(subscribeCalls()).toEqual([["user/subscribeUpdates", { userIds: ["1", "2"] }]]);
+        });
+
+        it("sends nothing on connect when nobody is subscribed", () => {
+            simulateConnect();
+
+            expect(subscribeCalls()).toEqual([]);
+        });
     });
 
     it("stores and immediately launches a server-started battle", () => {

@@ -113,7 +113,7 @@ import fullscreen from "@iconify-icons/mdi/fullscreen";
 import fullscreenExit from "@iconify-icons/mdi/fullscreen-exit";
 
 import cog from "@iconify-icons/mdi/cog";
-import { computed, inject, Ref, ref } from "vue";
+import { computed, inject, Ref, ref, watch } from "vue";
 import { useTypedI18n } from "@renderer/i18n";
 const { t } = useTypedI18n();
 
@@ -166,12 +166,19 @@ const exitOpen = inject<Ref<boolean>>("exitOpen")!;
 
 const { openLogInConfirmation } = useLogInConfirmation();
 function handleFriendsClick() {
-    if (!connectionStore.isAuthenticated) {
+    if (!connectionStore.isAuthenticated || !connectionStore.isConnected) {
         openLogInConfirmation(router.currentRoute.value);
         return;
     }
     friendsOpen.value = !friendsOpen.value;
 }
+
+watch(
+    () => connectionStore.isConnected,
+    (isConnected) => {
+        if (!isConnected) friendsOpen.value = false;
+    }
+);
 
 const messagesUnread = computed(() => [...chatStore.userChats.values()].some((m) => m.at(-1)?.seen === false));
 

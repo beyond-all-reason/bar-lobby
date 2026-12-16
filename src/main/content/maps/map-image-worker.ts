@@ -16,6 +16,7 @@ if (isMainThread) {
     // listen to messages from the main thread
     narrowedParentPort.on("message", async (imageSource: string) => {
         try {
+            // Electron APIs like net.fetch are unavailable in worker threads, so this fetch ignores system proxy settings.
             const response = await fetch(imageSource, { signal: AbortSignal.timeout(FETCH_IMAGE_TIMEOUT_MS) });
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status} ${response.statusText}`);

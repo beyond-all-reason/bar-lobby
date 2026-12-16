@@ -6,6 +6,7 @@ import { EngineVersion } from "@main/content/engine/engine-version";
 import { notificationsApi } from "@renderer/api/notifications";
 import { onContentSettled } from "@renderer/store/contents.store";
 import { isEditionRefusal } from "@shared/edition";
+import { insufficientSpaceOf } from "@shared/disk-space";
 import { infosStore } from "@renderer/store/infos.store";
 import { computed, reactive } from "vue";
 
@@ -56,7 +57,7 @@ export async function downloadEngine(engineString: string) {
         .then(refreshEnginesStore)
         .catch((error) => {
             console.error("Failed to download engine:", engineString, error);
-            if (!isEditionRefusal(error)) {
+            if (!isEditionRefusal(error) && !insufficientSpaceOf(error)) {
                 notificationsApi.alert({ text: "Engine download failed.", severity: "error" });
             }
         });

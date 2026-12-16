@@ -5,7 +5,19 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-    <Modal v-model="isOpen" :title="t('lobby.views.index.needToLogIn')">
+    <Modal v-if="connectionStore.isAuthenticated" v-model="isOpen" :title="t('lobby.navbar.serverStatus.connectTitle')">
+        <div class="container flex-col gap-lg">
+            <div>{{ t("lobby.navbar.serverStatus.connectBody") }}</div>
+            <Button class="quick-play-button fullwidth" @click="onConnect">
+                {{ t("lobby.navbar.serverStatus.connect") }}
+            </Button>
+
+            <Button class="quick-download-button fullwidth red" @click="onCancel">
+                {{ t("lobby.navbar.serverStatus.cancel") }}
+            </Button>
+        </div>
+    </Modal>
+    <Modal v-else v-model="isOpen" :title="t('lobby.views.index.needToLogIn')">
         <div class="container flex-col gap-lg">
             <div>{{ t("lobby.views.index.needToLogInToAccess") }}</div>
             <Button class="quick-play-button fullwidth" @click="onlogIn">
@@ -26,6 +38,8 @@ import Button from "@renderer/components/controls/Button.vue";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import type { RouteLocationNormalized } from "vue-router";
+import { connectionLogic } from "@renderer/logic/connection";
+import { connectionStore } from "@renderer/store/connection.store";
 
 const { t } = useTypedI18n();
 
@@ -49,6 +63,15 @@ function onlogIn() {
     isOpen.value = false;
     const redirect = props.intendedRoute?.fullPath ?? "/play";
     router.push({ path: "/", query: { login: "true", redirect } });
+}
+async function onConnect() {
+    isOpen.value = false;
+    try {
+        await connectionLogic.goOnline();
+    } catch (error) {
+        // Surfaced through the server status, same as connecting from there.
+        console.error("Could not connect", error);
+    }
 }
 function onCancel() {
     isOpen.value = false;

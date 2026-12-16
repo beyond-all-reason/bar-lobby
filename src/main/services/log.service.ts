@@ -2,19 +2,20 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { net } from "electron";
 import { ipcMain } from "@main/typed-ipc";
-import { LOGS_PATH } from "@main/config/app";
+import { LOGS_PATH, WRITE_DATA_PATH } from "@main/config/app";
 import path from "path";
 import { glob, stat, rm, cp, readFile } from "fs/promises";
 import { packSpecificFiles } from "@main/utils/pack-7z";
 import { randomBytes } from "crypto";
-import axios from "axios";
 import { logger } from "@main/utils/logger";
 import { LOG_FILE_NAME } from "@main/utils/log-file-name";
 import { configService } from "@main/services/config.service";
 import type { logLevels } from "@shared/log-levels";
 
 const PACK_COPY_GLOB = "*most_recent.log";
+const INFOLOG_FILE_NAME = "infolog.txt";
 
 async function getSortedLogFiles() {
     type logData = {
@@ -70,6 +71,7 @@ export async function purgeLogFiles() {
     for await (const entry of glob(PACK_COPY_GLOB, { cwd: LOGS_PATH })) {
         await rm(path.join(LOGS_PATH, entry));
     }
+    await rm(path.join(LOGS_PATH, INFOLOG_FILE_NAME), { force: true });
 
     return mostRecentFiles;
 }
@@ -92,6 +94,19 @@ export async function packLogFiles() {
 
     await cp(currentFile, newFilePath);
 
+    // Include the latest engine infolog.txt when present so crashes can be fed directly
+    // into stacktrace_translator without multi-game lobby log noise or size limits.
+    const infologSourcePath = path.join(WRITE_DATA_PATH, INFOLOG_FILE_NAME);
+    const infologCopyPath = path.join(LOGS_PATH, INFOLOG_FILE_NAME);
+    let copiedInfolog = false;
+    try {
+        await cp(infologSourcePath, infologCopyPath);
+        filesToPack.push(infologCopyPath);
+        copiedInfolog = true;
+    } catch {
+        // Missing or unreadable infolog.txt should not prevent packing lobby logs.
+    }
+
     // Pack the files into the ZIP file.
     const archiveTime = new Date()
         .toISOString()
@@ -105,12 +120,15 @@ export async function packLogFiles() {
         await packSpecificFiles(archivePath, filesToPack);
     } finally {
         await rm(newFilePath, { force: true });
+        if (copiedInfolog) {
+            await rm(infologCopyPath, { force: true });
+        }
     }
 
     return archivePath;
 }
 
-async function uploadLogFiles() {
+export async function uploadLogFiles() {
     const archivePath = await packLogFiles().catch(() => {
         throw new Error("Could not upload log because no logs to pack.");
     });
@@ -119,16 +137,20 @@ async function uploadLogFiles() {
     const uploadUrl = configService.getConfig().logUploadUrl + archiveFile;
     const dataToUpload = await readFile(archivePath);
 
-    await axios({
-        method: "put",
-        url: uploadUrl,
-        headers: {
-            "content-type": "application/zip",
-        },
-        data: dataToUpload,
-    }).catch(() => {
+    try {
+        const response = await net.fetch(uploadUrl, {
+            method: "PUT",
+            headers: {
+                "content-type": "application/zip",
+            },
+            body: new Uint8Array(dataToUpload),
+        });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status} ${response.statusText}`);
+        }
+    } catch {
         throw new Error("Could not upload log file.");
-    });
+    }
 
     // Delete the ZIP file after upload
     await rm(archivePath, { force: true });

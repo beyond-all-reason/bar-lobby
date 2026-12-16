@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import fs from "node:fs/promises";
-import { app, dialog } from "electron";
+import { app, dialog, net } from "electron";
 import { CONFIG_PATH } from "@main/config/app";
 import { FileStore } from "@main/json/file-store";
 import { configSchema, updateConfigSchema, TUpdateConfigSchema } from "@main/json/model/config";
@@ -95,7 +95,7 @@ async function updateConfig(data: TUpdateConfigSchema) {
 async function fetchConfig() {
     if (localConfig) return;
     try {
-        const response = await fetch(getConfig().configUrl, { signal: AbortSignal.timeout(FETCH_CONFIG_TIMEOUT_MS) });
+        const response = await net.fetch(getConfig().configUrl, { signal: AbortSignal.timeout(FETCH_CONFIG_TIMEOUT_MS) });
         if (!response.ok) {
             throw Error(`${response.status} ${response.statusText}`);
         }

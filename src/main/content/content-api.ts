@@ -20,7 +20,8 @@ import { getDefaultEngineVersion } from "@main/config/install-defaults";
 import { getContentWriteRoot } from "@main/config/app";
 import { EDITION_FEATURES } from "@main/config/edition";
 import { canAcquireInEdition, EditionRefusal, EditionRefusalError, isEditionRefusal, refusalFor } from "@shared/edition";
-import { formatBytes, freeBytes } from "@main/utils/disk-space";
+import { assertFreeSpace } from "@main/utils/disk-space";
+import { InsufficientSpace, InsufficientSpaceError } from "@shared/disk-space";
 import { logger } from "@main/utils/logger";
 
 const log = logger("content-api.ts");
@@ -151,6 +152,9 @@ class ContentAPI {
     // which a failed state left unchanged from the last refusal cannot show.
     public readonly onRefused: Signal<RefusedContent> = new Signal();
 
+    // Told here for the same reason as a refusal: a launch or a replay that asked only learns it failed.
+    public readonly onInsufficientSpace: Signal<InsufficientSpace> = new Signal();
+
     public constructor() {
         this.queue.onChanged.add((entries) => this.syncFromQueue(entries));
         mapProvider.onMapAdded.add((springName) => this.onPresenceChanged.dispatch({ type: "map", id: springName, present: true }));
@@ -273,6 +277,10 @@ class ContentAPI {
         return gameProvider.getVersion(gameVersion);
     }
 
+    public rescanLocalGames() {
+        return gameProvider.rescanLocalGames();
+    }
+
     public state() {
         return [...this.states.values()];
     }
@@ -322,23 +330,14 @@ class ContentAPI {
         return canAcquireInEdition(EDITION_FEATURES, ref.type);
     }
 
-    // Refusing up front beats a transport failing partway with whatever error the filesystem gave it.
-    // A volume we cannot measure is not treated as full: being unable to check is not a reason to stop
-    // someone downloading.
     private async assertRoomToAcquire() {
-        const assetsPath = getContentWriteRoot();
-        let free: number;
-
         try {
-            free = await freeBytes(assetsPath);
+            await assertFreeSpace(getContentWriteRoot(), MIN_FREE_BYTES_TO_ACQUIRE);
         } catch (err) {
-            log.warn(`Could not read free space for ${assetsPath}, continuing anyway`, err);
-
-            return;
-        }
-
-        if (free < MIN_FREE_BYTES_TO_ACQUIRE) {
-            throw new Error(`Not enough free space in ${assetsPath}: ${formatBytes(free)} available, ${formatBytes(MIN_FREE_BYTES_TO_ACQUIRE)} needed.`);
+            if (err instanceof InsufficientSpaceError) {
+                this.onInsufficientSpace.dispatch(err.shortfall);
+            }
+            throw err;
         }
     }
 

@@ -4,12 +4,13 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { edition, handlers, fsPromises, setAssetsPath, updateSettings, reinit } = vi.hoisted(() => ({
+const { edition, handlers, fsPromises, setAssetsPath, updateSettings, reinit, assertFreeSpace } = vi.hoisted(() => ({
     // Swapped wholesale by each test.
     edition: { name: "standalone", features: {} as Record<string, boolean> },
     handlers: new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>(),
     fsPromises: {
-        readdir: vi.fn(async () => []),
+        readdir: vi.fn<(dir: string, options?: unknown) => Promise<{ name: string; isDirectory: () => boolean; isFile: () => boolean; isSymbolicLink: () => boolean }[]>>(async () => []),
+        stat: vi.fn<(target: string) => Promise<{ size: number }>>(async () => ({ size: 0 })),
         mkdir: vi.fn(async () => undefined),
         copyFile: vi.fn(async () => undefined),
         symlink: vi.fn(async () => undefined),
@@ -19,6 +20,7 @@ const { edition, handlers, fsPromises, setAssetsPath, updateSettings, reinit } =
     setAssetsPath: vi.fn(),
     updateSettings: vi.fn(async () => undefined),
     reinit: vi.fn(async () => undefined),
+    assertFreeSpace: vi.fn<(directory: string, neededBytes: number) => Promise<void>>(async () => undefined),
 }));
 
 vi.mock("electron", () => ({ BrowserWindow: { fromWebContents: () => null }, dialog: {} }));
@@ -38,9 +40,11 @@ vi.mock("@main/config/edition", () => ({
 }));
 vi.mock("@main/services/settings.service", () => ({ settingsService: { updateSettings } }));
 vi.mock("@main/content/content-api", () => ({ contentAPI: { reinit } }));
+vi.mock("@main/utils/disk-space", () => ({ assertFreeSpace }));
 
 const { editionFeatures } = await vi.importActual<typeof import("@shared/edition")>("@shared/edition");
 const { pathsService } = await import("@main/services/paths.service");
+const { InsufficientSpaceError } = await import("@shared/disk-space");
 
 pathsService.registerIpcHandlers({ send: vi.fn() } as never);
 
@@ -78,6 +82,33 @@ describe("pathsService", () => {
 
         it("still reports where the assets are", async () => {
             expect(await invoke("paths:getCurrentAssetsPath")).toBe("/install/assets");
+        });
+    });
+
+    describe("copying the assets to a new location", () => {
+        const file = (name: string) => ({ name, isDirectory: () => false, isFile: () => true, isSymbolicLink: () => false });
+        const sizes: Record<string, number> = { "a.sd7": 300, "b.sdz": 700 };
+
+        beforeEach(() => {
+            fsPromises.readdir.mockImplementation(async (dir: string) => (dir === "/install/assets" ? [file("a.sd7"), file("b.sdz")] : []));
+            fsPromises.stat.mockImplementation(async (target: string) => ({ size: sizes[target.split(/[\\/]/).pop()!] ?? 0 }));
+        });
+
+        it.each(["paths:copyAndChangePath", "paths:moveAndChangePath"])("%s asks the destination for room for everything it will copy", async (channel) => {
+            await invoke(channel, "/elsewhere");
+
+            expect(assertFreeSpace).toHaveBeenCalledWith("/elsewhere", 1000);
+        });
+
+        it.each(["paths:copyAndChangePath", "paths:moveAndChangePath"])("%s refuses before copying anything when the destination is short", async (channel) => {
+            assertFreeSpace.mockRejectedValueOnce(new InsufficientSpaceError({ path: "/elsewhere", freeBytes: 10, neededBytes: 1000 }));
+
+            await expect(invoke(channel, "/elsewhere")).rejects.toThrow(InsufficientSpaceError);
+
+            expect(fsPromises.mkdir).not.toHaveBeenCalled();
+            expect(fsPromises.copyFile).not.toHaveBeenCalled();
+            expect(fsPromises.rm).not.toHaveBeenCalled();
+            expect(updateSettings).not.toHaveBeenCalled();
         });
     });
 

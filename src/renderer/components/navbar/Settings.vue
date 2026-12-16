@@ -95,20 +95,23 @@ SPDX-License-Identifier: MIT
                             {{ tooltipMessage }}
                         </div>
                     </OverlayPanel>
-                    <Button @click="uploadLogsCommand">{{ t("lobby.navbar.settings.uploadLogs") }}</Button>
+                    <Button :disabled="isUploadingLogs" @click="uploadLogsCommand">{{ t("lobby.navbar.settings.uploadLogs") }}</Button>
 
                     <div class="section-header">{{ t("lobby.navbar.settings.storage") }}</div>
 
                     <div>{{ t("lobby.navbar.settings.assetsPath") }}</div>
-                    <div class="path-row">
-                        <Textbox :model-value="currentAssetsPath" readonly class="path-input" />
-                        <Button
-                            v-if="infosStore.features.changeAssetsPath"
-                            class="slim"
-                            :disabled="isBusy"
-                            @click="browseForNewAssetsPath"
-                            >{{ t("lobby.navbar.settings.browse") }}</Button
-                        >
+                    <div class="flex-col gap-sm">
+                        <div class="path-row">
+                            <Textbox :model-value="currentAssetsPath" readonly class="path-input" />
+                            <Button
+                                v-if="infosStore.features.changeAssetsPath"
+                                class="slim"
+                                :disabled="isBusy"
+                                @click="browseForNewAssetsPath"
+                                >{{ t("lobby.navbar.settings.browse") }}</Button
+                            >
+                        </div>
+                        <small v-if="assetsPathError" class="path-error">{{ assetsPathError }}</small>
                     </div>
 
                     <template v-if="pendingAssetsPath && pendingAssetsPath !== currentAssetsPath">
@@ -217,7 +220,11 @@ import OverlayPanel from "primevue/overlaypanel";
 import TabPanel from "primevue/tabpanel";
 import TabView from "@renderer/components/common/TabView.vue";
 import EngineSettingsSection from "@renderer/components/settings/EngineSettingsSection.vue";
+import { IpcCallError } from "@renderer/api/ipc-call";
 import { mainWindowApi } from "@renderer/api/main-window";
+import { pathsApi } from "@renderer/api/paths";
+import { diskSpaceLogic } from "@renderer/logic/disk-space";
+import { insufficientSpaceOf } from "@shared/disk-space";
 import { settingsLogic } from "@renderer/logic/settings";
 import { accountLinkLogic } from "@renderer/logic/account-link";
 import type { LinkStatus } from "@shared/auth";
@@ -237,7 +244,7 @@ import { isUnsettled } from "@main/content/content-state";
 import { refreshEnginesStore } from "@renderer/store/engine.store";
 import { refreshGameStore } from "@renderer/store/game.store";
 import { refreshMapsStore } from "@renderer/store/maps.store";
-import { uploadLogs } from "@renderer/utils/log";
+import { isUploadingLogs, uploadLogs } from "@renderer/utils/log";
 import { type TranslationKey, useTypedI18n } from "@renderer/i18n";
 import language from "@iconify-icons/mdi/language";
 import { Icon } from "@iconify/vue";
@@ -256,6 +263,7 @@ const copyProgressPercent = computed(() => {
     return Math.round((copyProgress.value.copied / copyProgress.value.total) * 100);
 });
 const pathError = ref("");
+const assetsPathError = ref("");
 const hasActiveDownloads = computed(() => contentsStore.inFlight.some(isUnsettled));
 const isBusy = computed(() => isTransferring.value || isChanging.value || hasActiveDownloads.value);
 
@@ -271,15 +279,15 @@ watch(
     async (isOpen) => {
         if (isOpen) {
             loadDisplays();
-            currentAssetsPath.value = await window.paths.getCurrentAssetsPath();
+            await loadCurrentAssetsPath();
         }
     }
 );
 
 onMounted(async () => {
     loadDisplays();
-    currentAssetsPath.value = await window.paths.getCurrentAssetsPath();
-    cleanupCopyProgress = window.paths.onCopyProgress((progress) => {
+    await loadCurrentAssetsPath();
+    cleanupCopyProgress = pathsApi.onCopyProgress((progress) => {
         copyProgress.value = progress;
     });
 });
@@ -288,10 +296,33 @@ onUnmounted(() => {
     cleanupCopyProgress?.();
 });
 
+function errorMessage(err: unknown) {
+    const shortfall = insufficientSpaceOf(err);
+    if (shortfall) {
+        return diskSpaceLogic.describe(shortfall);
+    }
+    const cause = err instanceof IpcCallError ? err.cause : err;
+    return cause instanceof Error ? cause.message : String(cause);
+}
+
+async function loadCurrentAssetsPath() {
+    try {
+        currentAssetsPath.value = await pathsApi.getCurrentAssetsPath();
+        assetsPathError.value = "";
+    } catch (err) {
+        assetsPathError.value = errorMessage(err);
+    }
+}
+
 async function browseForNewAssetsPath() {
-    const chosen = await window.paths.selectFolder();
-    if (chosen) {
-        pendingAssetsPath.value = chosen;
+    assetsPathError.value = "";
+    try {
+        const chosen = await pathsApi.selectFolder();
+        if (chosen) {
+            pendingAssetsPath.value = chosen;
+        }
+    } catch (err) {
+        assetsPathError.value = errorMessage(err);
     }
 }
 
@@ -300,23 +331,31 @@ async function applyPathChange() {
     pathError.value = "";
     contentsStore.isPathChanging = true;
     try {
-        if (changeMode.value === "change-only") {
-            isChanging.value = true;
-            await window.paths.changePath(pendingAssetsPath.value);
-        } else {
-            isTransferring.value = true;
-            copyProgress.value = { copied: 0, total: 0 };
-            if (changeMode.value === "move") {
-                await window.paths.moveAndChangePath(pendingAssetsPath.value);
+        try {
+            if (changeMode.value === "change-only") {
+                isChanging.value = true;
+                await pathsApi.changePath(pendingAssetsPath.value);
             } else {
-                await window.paths.copyAndChangePath(pendingAssetsPath.value);
+                isTransferring.value = true;
+                copyProgress.value = { copied: 0, total: 0 };
+                if (changeMode.value === "move") {
+                    await pathsApi.moveAndChangePath(pendingAssetsPath.value);
+                } else {
+                    await pathsApi.copyAndChangePath(pendingAssetsPath.value);
+                }
             }
+        } catch (err) {
+            pathError.value = errorMessage(err);
+            return;
         }
-        await Promise.all([refreshEnginesStore(), refreshGameStore(), refreshMapsStore()]);
-        currentAssetsPath.value = await window.paths.getCurrentAssetsPath();
         pendingAssetsPath.value = null;
-    } catch (err) {
-        pathError.value = err instanceof Error ? err.message : String(err);
+        // The change has already happened, so a failed refresh must not be reported as a failed change.
+        try {
+            await Promise.all([refreshEnginesStore(), refreshGameStore(), refreshMapsStore()]);
+        } catch (err) {
+            console.error("Failed to refresh content after changing the assets path:", err);
+        }
+        await loadCurrentAssetsPath();
     } finally {
         isTransferring.value = false;
         isChanging.value = false;

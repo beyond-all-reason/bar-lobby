@@ -15,6 +15,8 @@ import { downloadSlots } from "@main/content/download-slots";
 import { removeFromArray } from "$/jaz-ts-utils/object";
 import { extract7z } from "@main/utils/extract-7z";
 import { configService } from "@main/services/config.service";
+import { MIN_FREE_BYTES_TO_ACQUIRE } from "@main/config/content-policy";
+import { assertFreeSpace } from "@main/utils/disk-space";
 
 const log = logger("pool-cdn.ts");
 
@@ -32,6 +34,10 @@ export class PoolCdnDownloader extends Downloader {
             log.info(`Skipping pool data: the ${EDITION} edition does not download games`);
             return;
         }
+
+        // Outside the content API, so it does not get that check for free. The archive and what it
+        // extracts to are both on disk until extraction finishes.
+        await assertFreeSpace(getAssetsPath(), MIN_FREE_BYTES_TO_ACQUIRE);
 
         return downloadSlots.use(() => this.downloadPoolData());
     }

@@ -105,9 +105,10 @@ import Friend from "@renderer/components/navbar/Friend.vue";
 import PopOutPanel from "@renderer/components/navbar/PopOutPanel.vue";
 import { me } from "@renderer/store/me.store";
 import { friendsLogic } from "@renderer/logic/me";
-import { useTypedI18n, type TranslationKey } from "@renderer/i18n";
+import { useTypedI18n } from "@renderer/i18n";
 import { notificationsApi } from "@renderer/api/notifications";
-import { isTachyonError, isTachyonErrorForCommand } from "@renderer/api/tachyon";
+import { isTachyonError } from "@renderer/api/tachyon";
+import { friendSendRequestErrorKey } from "@renderer/utils/friend-request-error";
 import type { Ref } from "vue";
 
 const { t } = useTypedI18n();
@@ -199,24 +200,8 @@ async function addFriend() {
             console.error("Failed to send friend request:", error);
         }
 
-        const reason = isTachyonErrorForCommand(error, "friend/sendRequest") ? error.reason : undefined;
-
-        const errorMessageMap: Record<string, TranslationKey> = {
-            already_in_friendlist: "lobby.navbar.friends.notifications.errors.alreadyFriends",
-            invalid_user: "lobby.navbar.friends.notifications.errors.invalidUser",
-            outgoing_capacity_reached: "lobby.navbar.friends.notifications.errors.outgoingCapacityReached",
-            incoming_capacity_reached: "lobby.navbar.friends.notifications.errors.incomingCapacityReached",
-            internal_error: "lobby.navbar.friends.notifications.errors.internalError",
-            unauthorized: "lobby.navbar.friends.notifications.errors.unauthorized",
-            invalid_request: "lobby.navbar.friends.notifications.errors.invalidRequest",
-            command_unimplemented: "lobby.navbar.friends.notifications.errors.commandUnimplemented",
-        };
-
-        const notificationText =
-            reason && reason in errorMessageMap ? t(errorMessageMap[reason]) : t("lobby.navbar.friends.notifications.errors.generic");
-
         notificationsApi.alert({
-            text: notificationText,
+            text: t(friendSendRequestErrorKey(error)),
             severity: "error",
         });
     }

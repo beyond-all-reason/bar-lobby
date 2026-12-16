@@ -161,7 +161,7 @@ async function renewSteamOnce(): Promise<void> {
 async function renewOnce(): Promise<void> {
     if (signsInThroughSteam()) return renewSteamOnce();
 
-    const refreshToken = accountService.getRefreshToken();
+    const refreshToken = await accountService.getRefreshToken();
     if (!refreshToken) {
         stopRenewal();
         setAuthenticated(false, "expired");
@@ -208,7 +208,7 @@ async function onRenewalFailed(error: unknown) {
 }
 
 async function acquireTokens(interactive: boolean): Promise<TokenResponse> {
-    const refreshToken = accountService.getRefreshToken();
+    const refreshToken = await accountService.getRefreshToken();
     if (!refreshToken) {
         if (!interactive) throw new TokenRequestError("invalid_grant", "No stored credentials");
 
@@ -218,14 +218,20 @@ async function acquireTokens(interactive: boolean): Promise<TokenResponse> {
     try {
         return await renewAccessToken(refreshToken);
     } catch (error) {
-        if (kindOf(error) !== "invalid_grant") throw error;
+        const kind = kindOf(error);
+        // Only invalid_grant says for certain that the token is dead, so only that
+        // drops it unasked. Someone choosing to sign in is better served by a fresh
+        // browser sign in than by the same refused token every time they click,
+        // which left changing servers as the only way to clear it.
+        const dead = kind === "invalid_grant" || (interactive && kind === "rejected");
+        if (!dead) throw error;
 
         await accountService.wipe();
         if (!interactive) throw error;
 
         // Without this, the first sign in after the server drops our refresh
         // token always fails and the user has to click again.
-        log.info("Stored refresh token was rejected, falling back to interactive sign in");
+        log.info(`Stored refresh token was rejected (${kind}), falling back to interactive sign in`);
 
         return authenticate();
     }
@@ -332,23 +338,24 @@ async function signOut() {
 // Callers get a token that is good right now, or an empty string. Timers don't
 // fire while the machine is asleep, so a scheduled renewal is not a guarantee.
 async function getAccessToken(): Promise<string> {
-    if (hasUsableToken()) return currentToken().token;
+    const token = await usableToken();
+    if (token) return token;
 
     await renew();
 
-    return hasUsableToken() ? currentToken().token : "";
+    return usableToken();
 }
 
-function currentToken(): { token: string; expiresAt: number } {
+async function usableToken(): Promise<string> {
+    const { token, expiresAt } = await currentToken();
+
+    return token && expiresAt > Date.now() ? token : "";
+}
+
+async function currentToken(): Promise<{ token: string; expiresAt: number }> {
     if (signsInThroughSteam()) return steamToken ?? { token: "", expiresAt: 0 };
 
-    return { token: accountService.getToken(), expiresAt: accountService.getExpiresAt() };
-}
-
-function hasUsableToken(): boolean {
-    const { token, expiresAt } = currentToken();
-
-    return !!token && expiresAt > Date.now();
+    return { token: await accountService.getToken(), expiresAt: accountService.getExpiresAt() };
 }
 
 function state(): AuthState {
@@ -379,7 +386,7 @@ async function init() {
 
     const issuer = accountService.getServer();
     const server = getLobbyServer();
-    if (accountService.getRefreshToken() && issuer !== server) {
+    if ((await accountService.getRefreshToken()) && issuer !== server) {
         log.info(`Stored credentials were issued by ${issuer ?? "an unrecorded server"}, not ${server}, discarding them`);
         await accountService.wipe();
     }
@@ -398,7 +405,7 @@ function registerIpcHandlers(webContents: BarIpcWebContents) {
     ipcMain.handle("auth:login", (_event, interactive) => signIn(interactive ?? true));
     ipcMain.handle("auth:logout", () => signOut());
     // Steam is the Steam edition's credentials: whenever it is there, a sign in can be tried without a browser.
-    ipcMain.handle("auth:hasCredentials", () => (signsInThroughSteam() ? steamService.getStatus().available : !!accountService.getRefreshToken()));
+    ipcMain.handle("auth:hasCredentials", async () => (signsInThroughSteam() ? steamService.getStatus().available : Boolean(await accountService.getRefreshToken())));
     ipcMain.handle("auth:state", () => state());
     ipcMain.handle("auth:identity", () => identity());
 }

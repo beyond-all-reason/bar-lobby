@@ -14,7 +14,7 @@ SPDX-License-Identifier: MIT
                 <div>{{ t("lobby.components.misc.error.fatalErrorDescription") }}</div>
                 <div v-if="error" class="error">{{ error.message }}</div>
                 <div v-if="promiseError?.reason.stack" class="error">{{ promiseError.reason.stack }}</div>
-                <Button @click="uploadLogsCommand">{{ t("lobby.components.misc.error.uploadLogs") }}</Button>
+                <Button :disabled="isUploadingLogs" @click="uploadLogsCommand">{{ t("lobby.components.misc.error.uploadLogs") }}</Button>
                 <div v-if="uploadLogMsg">{{ uploadLogMsg }}</div>
                 <Button @click="reload">{{ t("lobby.components.misc.error.reload") }}</Button>
                 <Button @click="quitToDesktop">{{ t("lobby.components.misc.error.quitToDesktop") }}</Button>
@@ -28,7 +28,7 @@ import { Ref, ref } from "vue";
 import { useTypedI18n } from "@renderer/i18n";
 import Panel from "@renderer/components/common/Panel.vue";
 import Button from "@renderer/components/controls/Button.vue";
-import { Logger, uploadLogs } from "@renderer/utils/log";
+import { isUploadingLogs, Logger, uploadLogs } from "@renderer/utils/log";
 
 const { t } = useTypedI18n();
 

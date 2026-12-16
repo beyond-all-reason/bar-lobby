@@ -98,6 +98,8 @@ import { settingsLogic } from "@renderer/logic/settings";
 import { settingsStore } from "@renderer/store/settings.store";
 import { infosStore } from "@renderer/store/infos.store";
 import { editionLogic } from "@renderer/logic/edition";
+import { diskSpaceLogic } from "@renderer/logic/disk-space";
+import { insufficientSpaceOf, type InsufficientSpace } from "@shared/disk-space";
 import { autoUpdaterApi } from "@renderer/api/auto-updater";
 import { barNavigationApi } from "@renderer/api/bar-navigation";
 import { contentApi } from "@renderer/api/content";
@@ -180,6 +182,14 @@ function abortPromise(): Promise<never> {
 }
 
 let resolveStepError: ((action: "retry" | "skip") => void) | null = null;
+
+// Set when the current attempt failed for want of disk space, which retrying cannot fix until the user
+// frees some. Heard from main as well as read off the error, since the game download's store swallows
+// the error it failed with.
+let outOfSpace: InsufficientSpace | undefined;
+const stopHearingOutOfSpace = contentApi.onInsufficientSpace((shortfall) => {
+    outOfSpace = shortfall;
+});
 
 function waitForUserAction(): Promise<"retry" | "skip"> {
     return new Promise((resolve) => {
@@ -266,6 +276,7 @@ watch(totalDownloadPercent, (pct) => {
 
 onUnmounted(() => {
     if (extractionTimer) clearInterval(extractionTimer);
+    stopHearingOutOfSpace();
 });
 
 // A stage that only sometimes downloads starts out naming what it always does, and names the download
@@ -308,6 +319,7 @@ async function attemptStage(stage: DownloadStage): Promise<"done" | "aborted" | 
     } catch (error) {
         if (abortSignal.aborted) return "aborted";
         console.error(`Setup step "${stage.label}" failed:`, error);
+        outOfSpace ??= insufficientSpaceOf(error);
         return "failed";
     }
 }
@@ -338,8 +350,9 @@ async function runStage(stage: DownloadStage): Promise<boolean> {
                 }
             }
 
+            outOfSpace = undefined;
             result = await attemptStage(stage);
-            if (result !== "failed") break;
+            if (result !== "failed" || outOfSpace) break;
         }
 
         if (result === "done") {
@@ -349,7 +362,9 @@ async function runStage(stage: DownloadStage): Promise<boolean> {
         if (result === "aborted") return false;
 
         stepRetrying.value = false;
-        text.value = t("lobby.components.misc.initialSetup.stepFailed", { step: stage.label });
+        text.value = outOfSpace
+            ? diskSpaceLogic.describe(outOfSpace)
+            : t("lobby.components.misc.initialSetup.stepFailed", { step: stage.label });
         stepError.value = "failed";
         canSkipCurrentStep.value = stage.canSkip();
 

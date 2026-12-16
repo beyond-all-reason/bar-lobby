@@ -22,6 +22,7 @@ import EventComponent from "@renderer/components/notifications/Event.vue";
 import { notificationsApi } from "@renderer/api/notifications";
 import { contentApi } from "@renderer/api/content";
 import { editionLogic } from "@renderer/logic/edition";
+import { diskSpaceLogic } from "@renderer/logic/disk-space";
 import { useTypedI18n } from "@renderer/i18n";
 
 const { t } = useTypedI18n();
@@ -37,6 +38,13 @@ onMounted(() => {
     contentApi.onRefused(({ refusal, refs }) => {
         const content = refs.map((ref) => ref.id).join(", ");
         notificationsApi.alert({ text: t(editionLogic.refusalMessageKey(refusal), { content }, refs.length), severity: "error" });
+    });
+    // Replay sync asks for each replay's map separately, so a full disk would otherwise stack one alert per replay.
+    contentApi.onInsufficientSpace((shortfall) => {
+        const text = diskSpaceLogic.describe(shortfall);
+        if (!notificationsApi.alerts.some((alert) => alert.text === text)) {
+            notificationsApi.alert({ text, severity: "error" });
+        }
     });
 });
 </script>

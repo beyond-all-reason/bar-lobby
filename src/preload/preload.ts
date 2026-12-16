@@ -28,6 +28,8 @@ import type { SuspendedChange, SuspendedMission } from "@shared/content/suspende
 import type { EngineSettingsView } from "@shared/engine-settings/view";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
 import type { LinkCandidates, LinkStatus, SignInResult } from "@shared/auth";
+import type { TeamGameEditor, TeamGameProgress, TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
+import type { InsufficientSpace } from "@shared/disk-space";
 import type { ChosenVersions, ContentSource, SingleplayerContent, SingleplayerKind } from "@shared/content/singleplayer";
 
 function subscribe<K extends keyof IPCEvents>(channel: K, callback: (...args: Parameters<IPCEvents[K]>) => void): () => void {
@@ -161,6 +163,7 @@ const contentApi = {
     onChanged: (callback: (state: ContentState[]) => void) => subscribe("content:changed", callback),
     onSettled: (callback: (refs: ContentPresence[]) => void) => subscribe("content:settled", callback),
     onRefused: (callback: (refused: RefusedContent) => void) => subscribe("content:refused", callback),
+    onInsufficientSpace: (callback: (shortfall: InsufficientSpace) => void) => subscribe("content:insufficientSpace", callback),
 
     preloadPool: (): Promise<void> => ipcRenderer.invoke("content:preloadPool"),
     onPoolPrefetch: (callback: (downloadInfo: DownloadInfo | null) => void) => subscribe("content:poolPrefetch", callback),
@@ -255,6 +258,16 @@ const steamApi = {
 };
 export type SteamApi = typeof steamApi;
 contextBridge.exposeInMainWorld("steam", steamApi);
+
+// Dev mode only.
+const teamGameApi = {
+    getStatus: (): Promise<IpcResult<TeamGameStatus>> => ipcRenderer.invoke("teamGame:getStatus"),
+    update: (): Promise<IpcResult<TeamGameUpdate>> => ipcRenderer.invoke("teamGame:update"),
+    launchEditor: (editor: TeamGameEditor): Promise<IpcResult<void>> => ipcRenderer.invoke("teamGame:launchEditor", editor),
+    onProgress: (callback: (progress: TeamGameProgress) => void) => subscribe("teamGame:progress", callback),
+};
+export type TeamGameApi = typeof teamGameApi;
+contextBridge.exposeInMainWorld("teamGame", teamGameApi);
 
 const miscApi = {
     getNewsRssFeed: (numberOfNews: number) => ipcRenderer.invoke("misc:getNewsRssFeed", numberOfNews),

@@ -5,6 +5,7 @@
 import { Type } from "@sinclair/typebox";
 
 import { UI_SCALE_MAX, UI_SCALE_MIN } from "@main/config/window";
+import { DEFAULT_TEAM_GAME_REPOSITORY } from "@shared/team-game";
 
 // About this machine and install, so shared by every profile on it.
 export const deviceSettingsSchema = Type.Object({
@@ -16,6 +17,9 @@ export const deviceSettingsSchema = Type.Object({
     uiScale: Type.Union([Type.Number({ minimum: UI_SCALE_MIN, maximum: UI_SCALE_MAX }), Type.Null()], { default: null }),
     devMode: Type.Boolean({ default: false }),
     assetsPath: Type.String({ default: "" }),
+    // Dev mode: the git repository and branch the team game folder follows.
+    teamGameRepository: Type.String({ default: DEFAULT_TEAM_GAME_REPOSITORY }),
+    teamGameBranch: Type.String({ default: "team-release" }),
 });
 
 // The player's own preferences, kept per profile.

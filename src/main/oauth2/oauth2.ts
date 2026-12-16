@@ -7,7 +7,7 @@ import { generatePKCE } from "@main/oauth2/pkce";
 import RedirectHandler from "@main/oauth2/redirect-handler";
 import { logger } from "@main/utils/logger";
 import type { LinkErrorCode } from "@shared/auth";
-import { shell } from "electron";
+import { net, shell } from "electron";
 import { randomBytes } from "node:crypto";
 
 const log = logger("oauth2");
@@ -23,15 +23,18 @@ export type AccessTokenResponse = Omit<TokenResponse, "refreshToken">;
 
 /**
  * Carries enough detail for the session owner to decide between retrying and dropping the stored credentials.
- * Everything here is safe to log. The Steam kinds: Steam can't give a ticket, the server has Steam sign-in turned
- * off, the server refused the ticket, the Steam account is banned or doesn't own the game, or the server can't
- * reach Steam's Web API. `invalid_token` is a Bearer token the server no longer accepts (RFC 6750).
+ * Everything here is safe to log. `rejected` is the token endpoint turning a request down for a reason other than
+ * invalid_grant, which a server can also send for a refresh token it has already rotated away. The Steam kinds:
+ * Steam can't give a ticket, the server has Steam sign-in turned off, the server refused the ticket, the Steam
+ * account is banned or doesn't own the game, or the server can't reach Steam's Web API. `invalid_token` is a
+ * Bearer token the server no longer accepts (RFC 6750).
  */
 export type TokenErrorKind =
     | "network"
     | "server"
     | "invalid_grant"
     | "invalid_token"
+    | "rejected"
     | "protocol"
     | "steam_unavailable"
     | "steam_disabled"
@@ -67,7 +70,7 @@ function isOnAuthorizationServer(url: string): boolean {
 
 async function request(url: string, init?: RequestInit): Promise<Response> {
     try {
-        return await fetch(url, init);
+        return await net.fetch(url, init);
     } catch (error) {
         throw new TokenRequestError("network", `Could not reach ${url}: ${describeError(error)}`);
     }
@@ -187,14 +190,14 @@ async function tokenError(response: Response): Promise<TokenRequestError> {
     const detail = [code, description].filter(Boolean).join(": ") || response.statusText;
 
     const errorCode = typeof code === "string" ? code : undefined;
-    if (response.status >= 500) {
+    if (response.status >= 500 || response.status === 429) {
         return new TokenRequestError("server", `Token endpoint failed (${response.status}): ${detail}`, errorCode);
     }
     if (code === "invalid_grant") {
         return new TokenRequestError("invalid_grant", `Token rejected: ${detail}`, errorCode);
     }
 
-    return new TokenRequestError("protocol", `Token request rejected (${response.status}): ${detail}`, errorCode);
+    return new TokenRequestError("rejected", `Token request rejected (${response.status}): ${detail}`, errorCode);
 }
 
 function parseAccessToken(body: unknown): AccessTokenResponse {
@@ -335,7 +338,7 @@ export async function exchangeSteamTicket(meta: AuthorizationServerMetadata, tic
         }
         return parseAccessToken(body);
     } catch (error) {
-        if (!(error instanceof TokenRequestError) || (error.kind !== "protocol" && error.kind !== "server")) throw error;
+        if (!(error instanceof TokenRequestError) || (error.kind !== "rejected" && error.kind !== "server")) throw error;
         const kind = error.code ? steamExchangeErrors[error.code] : undefined;
         if (kind) throw new TokenRequestError(kind, error.message, error.code);
 

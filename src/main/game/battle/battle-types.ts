@@ -5,7 +5,7 @@
 import { MapData } from "@main/content/maps/map-data";
 import { StartBoxPoly } from "@main/content/maps/map-metadata";
 import { User } from "@main/model/user";
-import { RAPTORS_AI, SCAVENGERS_AI } from "@shared/battle-types";
+import { Faction, RAPTORS_AI, SCAVENGERS_AI } from "@shared/battle-types";
 import { StartBox } from "tachyon-protocol/types";
 
 export interface Battle {
@@ -88,14 +88,6 @@ export enum StartPosType {
     Random = 1,
     /** manual spawning based on positions chosen by players in start boxes */
     Boxes = 2,
-}
-
-export enum Faction {
-    Armada = "Armada",
-    Cortex = "Cortex",
-    Legion = "Legion",
-    Raptors = "Raptors",
-    Scavengers = "Scavengers",
 }
 
 export enum TeamPreset {

@@ -28,18 +28,12 @@ const friendsSymbol = Symbol("friends");
 
 let isInitialized = false;
 
-async function subscribeToUsers(userIds: string[]) {
-    if (userIds.length === 0) return;
-    subsManager.attach(userIds, friendsSymbol);
-}
-
-async function unsubscribeFromUsers(userIds: string[]) {
-    if (userIds.length === 0) return;
-    subsManager.detach(userIds, friendsSymbol);
-}
-
 function friendAndRequestUserIds() {
     return Array.from(toRaw(me.friendUserIds).union(me.outgoingFriendRequestUserIds).union(me.incomingFriendRequestUserIds));
+}
+
+function syncFriendSubscriptions() {
+    subsManager.setList(friendAndRequestUserIds(), friendsSymbol);
 }
 
 // Main persists the identity off this same event and that is what gets read back
@@ -57,11 +51,11 @@ async function onUserSelfEvent(data: UserSelfEventData) {
             isMe: 1,
         });
 
-        await processFriendData(data.user);
+        processFriendData(data.user);
     }
 }
 
-async function processFriendData(userData: PrivateUser) {
+function processFriendData(userData: PrivateUser) {
     try {
         meActions.setFriends(
             userData.friendIds,
@@ -69,39 +63,36 @@ async function processFriendData(userData: PrivateUser) {
             userData.incomingFriendRequest.map((r) => r.from)
         );
 
-        const allUserIds = friendAndRequestUserIds();
-
-        if (allUserIds.length > 0) {
-            await subscribeToUsers(allUserIds);
-        }
+        syncFriendSubscriptions();
     } catch (error) {
         console.error("Failed to process friend data:", error);
     }
 }
 
-async function onFriendRequestReceivedEvent(data: FriendRequestReceivedEventData) {
+function onFriendRequestReceivedEvent(data: FriendRequestReceivedEventData) {
     meActions.addIncomingRequest(data.from);
-    await subscribeToUsers([data.from]);
+    syncFriendSubscriptions();
 }
 
-async function onFriendRequestAcceptedEvent(data: FriendRequestAcceptedEventData) {
+function onFriendRequestAcceptedEvent(data: FriendRequestAcceptedEventData) {
     meActions.removeOutgoingRequest(data.from);
     meActions.addFriend(data.from);
+    syncFriendSubscriptions();
 }
 
-async function onFriendRequestRejectedEvent(data: FriendRequestRejectedEventData) {
+function onFriendRequestRejectedEvent(data: FriendRequestRejectedEventData) {
     meActions.removeOutgoingRequest(data.from);
-    await unsubscribeFromUsers([data.from]);
+    syncFriendSubscriptions();
 }
 
-async function onFriendRequestCancelledEvent(data: FriendRequestCancelledEventData) {
+function onFriendRequestCancelledEvent(data: FriendRequestCancelledEventData) {
     meActions.removeIncomingRequest(data.from);
-    await unsubscribeFromUsers([data.from]);
+    syncFriendSubscriptions();
 }
 
-async function onFriendRemovedEvent(data: FriendRemovedEventData) {
+function onFriendRemovedEvent(data: FriendRemovedEventData) {
     meActions.removeFriend(data.from);
-    await unsubscribeFromUsers([data.from]);
+    syncFriendSubscriptions();
 }
 
 // Identity fields survive; they're persisted in db and used while offline.
@@ -112,7 +103,7 @@ function clearOnlineState() {
 async function sendRequest(to: string) {
     const response = await tachyonRequest("friend/sendRequest", { to });
     meActions.addOutgoingRequest(to);
-    await subscribeToUsers([to]);
+    syncFriendSubscriptions();
 
     return response;
 }
@@ -122,11 +113,13 @@ async function acceptRequest(from: string) {
         const response = await tachyonRequest("friend/acceptRequest", { from });
         meActions.removeIncomingRequest(from);
         meActions.addFriend(from);
+        syncFriendSubscriptions();
 
         return response;
     } catch (error) {
         // Remove from UI even on error since request is invalid
         meActions.removeIncomingRequest(from);
+        syncFriendSubscriptions();
         throw error;
     }
 }
@@ -135,13 +128,13 @@ async function rejectRequest(from: string) {
     try {
         const response = await tachyonRequest("friend/rejectRequest", { from });
         meActions.removeIncomingRequest(from);
-        await unsubscribeFromUsers([from]);
+        syncFriendSubscriptions();
 
         return response;
     } catch (error) {
         // Remove from UI even on error since request is invalid
         meActions.removeIncomingRequest(from);
-        await unsubscribeFromUsers([from]);
+        syncFriendSubscriptions();
         throw error;
     }
 }
@@ -150,13 +143,13 @@ async function cancelRequest(to: string) {
     try {
         const response = await tachyonRequest("friend/cancelRequest", { to });
         meActions.removeOutgoingRequest(to);
-        await unsubscribeFromUsers([to]);
+        syncFriendSubscriptions();
 
         return response;
     } catch (error) {
         // Remove from UI even on error since request is invalid
         meActions.removeOutgoingRequest(to);
-        await unsubscribeFromUsers([to]);
+        syncFriendSubscriptions();
         throw error;
     }
 }
@@ -164,7 +157,7 @@ async function cancelRequest(to: string) {
 async function remove(userId: string) {
     const response = await tachyonRequest("friend/remove", { userId });
     meActions.removeFriend(userId);
-    await unsubscribeFromUsers([userId]);
+    syncFriendSubscriptions();
 
     return response;
 }
@@ -180,11 +173,7 @@ async function fetchFriendList() {
             response.data.incomingPendingRequests.map((req) => req.from)
         );
 
-        const allUserIds = friendAndRequestUserIds();
-
-        if (allUserIds.length > 0) {
-            await subscribeToUsers(allUserIds);
-        }
+        syncFriendSubscriptions();
 
         return response;
     } catch (error) {
@@ -205,8 +194,7 @@ export async function initMeLogic() {
 
     onWentOffline.add(clearOnlineState);
     onTachyonConnected.add(() => {
-        // Subscriptions don't survive the socket, so rebuild them from the server's friend list
-        // rather than trusting what subsManager held before the drop.
+        // Requests can come and go while we're away, and no event reaches us for them.
         if (connectionStore.isAuthenticated) {
             fetchFriendList();
         }

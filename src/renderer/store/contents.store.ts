@@ -7,6 +7,7 @@ import { ContentPresence, ContentProgress, ContentState, hasFailed } from "@main
 import { createSettledCounter, createSettledTracker, SettledContent, SettledOutcome } from "@main/content/content-progress";
 import { notificationsApi } from "@renderer/api/notifications";
 import { isEditionRefusal } from "@shared/edition";
+import { insufficientSpaceOf } from "@shared/disk-space";
 import { reactive } from "vue";
 
 export const contentsStore: {
@@ -53,7 +54,7 @@ export async function ensureContent(refs: ContentRef[]) {
         await window.content.ensure(refs);
     } catch (error) {
         console.error("Failed to acquire content:", refs, error);
-        if (!isEditionRefusal(error)) {
+        if (!isEditionRefusal(error) && !insufficientSpaceOf(error)) {
             notificationsApi.alert({ text: "Content download failed.", severity: "error" });
         }
     }
