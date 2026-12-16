@@ -35,58 +35,95 @@ export function chooseProfile({ steamEdition, steamId, lastSteamProfile }: { ste
 
 const isMissing = (err: unknown) => (err as NodeJS.ErrnoException).code === "ENOENT";
 
-// Undefined when there is no such file.
+// Undefined when there is no such file. One that can't be opened may be in use, so that is left to the next run.
 async function readJson(file: string): Promise<Record<string, unknown> | undefined> {
+    let text: string;
     try {
-        const value = JSON.parse(await fs.readFile(file, "utf-8"));
-
-        return typeof value === "object" && value !== null ? value : {};
+        text = await fs.readFile(file, "utf-8");
     } catch (err) {
         if (isMissing(err)) {
             return undefined;
         }
-        log.warn(`Not copying ${file}, which can't be read: ${err instanceof Error ? err.message : String(err)}`);
+        throw err;
+    }
+    try {
+        const value = JSON.parse(text);
+
+        return typeof value === "object" && value !== null ? value : {};
+    } catch (err) {
+        log.warn(`Not copying ${file}, which isn't valid: ${err instanceof Error ? err.message : String(err)}`);
 
         return {};
     }
 }
 
+const existed = (err: unknown) => (err as NodeJS.ErrnoException).code === "EEXIST";
+
+async function filesIn(dir: string): Promise<string[]> {
+    try {
+        const entries = await fs.readdir(dir, { recursive: true, withFileTypes: true });
+
+        return entries.filter((entry) => entry.isFile()).map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)));
+    } catch (err) {
+        if (isMissing(err)) {
+            return [];
+        }
+        throw err;
+    }
+}
+
 /**
  * Copies the local profile's preferences, custom lobby filters and synced files into a Steam profile. Never the
- * stored login, which belongs to the standalone edition. Anything the profile already has is kept, so a copy
- * that failed part way can run again. Says whether the local profile had anything to copy.
+ * stored login, which belongs to the standalone edition. Anything the profile already has is kept, as Steam Cloud
+ * may have put it there. A copy that fails takes back what it made, so that the next one isn't held up by it. Says
+ * whether the local profile had anything to copy.
  */
 export async function adoptLocalProfile(profileId: string): Promise<boolean> {
+    const created: string[] = [];
+    try {
+        return await copyLocalProfile(profileId, created);
+    } catch (err) {
+        await Promise.allSettled(created.map((file) => fs.rm(file, { force: true })));
+        throw err;
+    }
+}
+
+async function copyLocalProfile(profileId: string, created: string[]): Promise<boolean> {
     let found = false;
     const target = getProfileConfigPath(profileId);
-    await fs.mkdir(target, { recursive: true });
+
+    // Says whether there was a file to copy.
+    const copy = async (from: string, to: string) => {
+        await fs.mkdir(path.dirname(to), { recursive: true });
+        try {
+            await fs.copyFile(from, to, fs.constants.COPYFILE_EXCL);
+            created.push(to);
+        } catch (err) {
+            if (isMissing(err)) {
+                return false;
+            }
+            if (!existed(err)) {
+                throw err;
+            }
+        }
+
+        return true;
+    };
 
     const settingsFile = path.join(target, "settings.json");
     if (!(await fs.stat(settingsFile).catch(() => undefined))) {
         const local = await readJson(path.join(CONFIG_PATH, "settings.json"));
         found ||= local !== undefined;
+        created.push(settingsFile);
         const preferences = Object.fromEntries(Object.entries(local ?? {}).filter(([key]) => Object.hasOwn(profileSettingsSchema.properties, key)));
         await new FileStore<typeof profileSettingsSchema>(settingsFile, profileSettingsSchema, preferences as Static<typeof profileSettingsSchema>).init();
     }
 
-    try {
-        await fs.copyFile(path.join(CONFIG_PATH, "custom-lobbies.json"), path.join(target, "custom-lobbies.json"), fs.constants.COPYFILE_EXCL);
-        found = true;
-    } catch (err) {
-        if ((err as NodeJS.ErrnoException).code === "EEXIST") {
-            found = true;
-        } else if (!isMissing(err)) {
-            throw err;
-        }
-    }
+    found = (await copy(path.join(CONFIG_PATH, "custom-lobbies.json"), path.join(target, "custom-lobbies.json"))) || found;
 
-    try {
-        await fs.cp(getSyncedPath(LOCAL_PROFILE_ID), getSyncedPath(profileId), { recursive: true, force: false, errorOnExist: false });
-        found = true;
-    } catch (err) {
-        if (!isMissing(err)) {
-            throw err;
-        }
+    const synced = getSyncedPath(LOCAL_PROFILE_ID);
+    for (const file of await filesIn(synced)) {
+        found = (await copy(path.join(synced, file), path.join(getSyncedPath(profileId), file))) || found;
     }
 
     return found;
@@ -94,21 +131,13 @@ export async function adoptLocalProfile(profileId: string): Promise<boolean> {
 
 /**
  * Fixes the profile for the life of the process, so before anything reads a profile's files. A Steam
- * profile's first run copies the local profile, if no other Steam profile has.
+ * profile's first run copies the local profile, if no other Steam profile has. When that fails, this run uses the
+ * local profile itself: the Steam one would fill up with defaults, which the next try would then keep.
  */
 export async function initProfile({ steamEdition, steamId }: { steamEdition: boolean; steamId?: string }): Promise<string> {
     const store = await new FileStore<typeof profilesSchema>(path.join(CONFIG_PATH, "profiles.json"), profilesSchema).init();
     const profileId = chooseProfile({ steamEdition, steamId, lastSteamProfile: store.model.lastSteamProfile });
-    setProfileId(profileId);
-    log.info(`Using the ${profileId} profile`);
-    if (profileId !== steamId) {
-        return profileId;
-    }
-
-    if (store.model.lastSteamProfile !== profileId) {
-        await store.update({ lastSteamProfile: profileId });
-    }
-    if (store.model.localAdoptedBy === undefined) {
+    if (profileId === steamId && store.model.localAdoptedBy === undefined) {
         try {
             const copied = await adoptLocalProfile(profileId);
             await store.update({ localAdoptedBy: profileId });
@@ -118,8 +147,17 @@ export async function initProfile({ steamEdition, steamId }: { steamEdition: boo
                     : `The ${LOCAL_PROFILE_ID} profile has nothing to copy into the ${profileId} profile, which starts from the defaults`
             );
         } catch (err) {
-            log.error(`Could not copy the ${LOCAL_PROFILE_ID} profile into the ${profileId} profile; trying again next run`, err);
+            log.error(`Could not copy the ${LOCAL_PROFILE_ID} profile into the ${profileId} profile; using the ${LOCAL_PROFILE_ID} profile and trying again next run`, err);
+            setProfileId(LOCAL_PROFILE_ID);
+
+            return LOCAL_PROFILE_ID;
         }
+    }
+    setProfileId(profileId);
+    log.info(`Using the ${profileId} profile`);
+    // Not before the copy: without Steam, the next run would start this profile from the defaults.
+    if (profileId === steamId && store.model.lastSteamProfile !== profileId) {
+        await store.update({ lastSteamProfile: profileId });
     }
 
     return profileId;

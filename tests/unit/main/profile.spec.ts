@@ -124,19 +124,46 @@ describe("starting a profile", () => {
         expect(fs.existsSync(file(`saves/${STEAM_B}`))).toBe(false);
     });
 
-    it("tries the copy again next run when it failed, keeping what it already copied", async () => {
+    it("uses the local profile when the copy fails, and copies what it has by then on the next run", async () => {
         write(`saves/${STEAM_A}`, "a file where the folder should be");
-        await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A });
+        expect(await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A })).toBe("local");
 
-        expect(read("config/profiles.json")).toEqual({ lastSteamProfile: STEAM_A });
-        write(`profiles/${STEAM_A}/settings.json`, { sfxVolume: 70 });
+        expect(state.profileId).toBe("local");
+        expect(read("config/profiles.json")).toEqual({});
+        expect(fs.existsSync(file(`profiles/${STEAM_A}/settings.json`))).toBe(false);
+        expect(fs.existsSync(file(`profiles/${STEAM_A}/custom-lobbies.json`))).toBe(false);
+        write("config/settings.json", { sfxVolume: 70 });
         fs.rmSync(file(`saves/${STEAM_A}`));
 
-        await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A });
+        expect(await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A })).toBe(STEAM_A);
 
-        expect(read(`profiles/${STEAM_A}/settings.json`)).toEqual({ sfxVolume: 70 });
+        expect(read(`profiles/${STEAM_A}/settings.json`)).toMatchObject({ sfxVolume: 70 });
+        expect(read(`profiles/${STEAM_A}/custom-lobbies.json`)).toEqual({ tagsServer: "server", autoRefresh: true });
         expect(read(`saves/${STEAM_A}/singleplayer/campaign.json`)).toEqual({ progress: 1 });
         expect(read("config/profiles.json")).toEqual({ lastSteamProfile: STEAM_A, localAdoptedBy: STEAM_A });
+    });
+
+    it("tries again next run when a file can't be opened, rather than starting from the defaults", async () => {
+        fs.rmSync(file("config/settings.json"));
+        fs.mkdirSync(file("config/settings.json"));
+
+        expect(await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A })).toBe("local");
+
+        expect(fs.existsSync(file(`profiles/${STEAM_A}/settings.json`))).toBe(false);
+        expect(read("config/profiles.json")).toEqual({});
+    });
+
+    it("keeps what Steam Cloud already put in the profile, even when the copy fails", async () => {
+        write(`saves/${STEAM_A}/singleplayer/campaign.json`, { progress: 5 });
+        write(`saves/${STEAM_A}/settings`, "a file where the folder should be");
+        await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A });
+        expect(read(`saves/${STEAM_A}/singleplayer/campaign.json`)).toEqual({ progress: 5 });
+
+        fs.rmSync(file(`saves/${STEAM_A}/settings`));
+        await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A });
+
+        expect(read(`saves/${STEAM_A}/singleplayer/campaign.json`)).toEqual({ progress: 5 });
+        expect(read(`saves/${STEAM_A}/settings/engine.json`)).toEqual({ values: { X: "1" } });
     });
 
     it("starts from the defaults, and says so, when the local profile is new", async () => {

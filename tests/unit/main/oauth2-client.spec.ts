@@ -99,7 +99,8 @@ beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
     redirect.start.mockResolvedValue(REDIRECT_URI);
     redirect.waitForCallback.mockResolvedValue(new URL(`${REDIRECT_URI}?code=auth-code`));
-    redirect.close.mockClear();
+    redirect.waitForCallback.mockClear();
+    redirect.close.mockReset();
 });
 
 describe("authorization server metadata", () => {
@@ -219,6 +220,7 @@ describe("token response validation", () => {
             token: "access-1",
             refreshToken: "refresh-0",
             expiresIn: 1800,
+            scope: "tachyon.lobby",
         });
     });
 
@@ -358,26 +360,68 @@ describe("Tachyon metadata extensions", () => {
         expect(meta.scopesSupported).toBeUndefined();
     });
 
-    it.each(["userinfo_endpoint", "tachyon_account_link_endpoint"])("refuses a %s off the authorization server", async (key) => {
-        respondWith(json({ ...metadata, [key]: "https://elsewhere.example.com/x" }));
+    // Signing in uses neither, so a bad one mustn't stop it.
+    it.each([
+        ["userinfo_endpoint", "userinfoEndpoint"],
+        ["tachyon_account_link_endpoint", "accountLinkEndpoint"],
+    ] as const)("ignores a %s off the authorization server, and still signs in", async (key, field) => {
+        const listing = { ...metadata, [key]: "https://elsewhere.example.com/x" };
+        respondWith(json(listing), json(listing), json(tokens));
 
-        expect(await kindOfThrown(() => fetchAuthorizationServerMetadata())).toBe("protocol");
+        expect((await fetchAuthorizationServerMetadata())[field]).toBeUndefined();
+        await expect(authenticate()).resolves.toMatchObject({ token: "access-1" });
     });
 });
 
 describe("offline_access", () => {
     const listing = { ...metadata, scopes_supported: ["tachyon.lobby", "profile", "offline_access"] };
 
-    it("is asked for at sign in and renewal when the server lists it", async () => {
+    it("is asked for at sign in when the server lists it, and at renewal when it was granted", async () => {
         respondWith(json(listing), json(tokens));
-        await authenticate();
+        await expect(authenticate()).resolves.toMatchObject({ scope: "tachyon.lobby offline_access" });
         expect(new URL(openExternal.mock.lastCall![0]).searchParams.get("scope")).toBe("tachyon.lobby offline_access");
         expect(tokenRequestBody().get("scope")).toBe("tachyon.lobby offline_access");
 
         fetchMock.mockReset();
         respondWith(json(listing), json(tokens));
-        await renewAccessToken("refresh-0");
+        await expect(renewAccessToken("refresh-0", "tachyon.lobby offline_access")).resolves.toMatchObject({ scope: "tachyon.lobby offline_access" });
         expect(tokenRequestBody().get("scope")).toBe("tachyon.lobby offline_access");
+    });
+
+    it("isn't asked for when renewing a token from before the server listed it", async () => {
+        respondWith(json(listing), json(tokens));
+
+        await expect(renewAccessToken("refresh-0")).resolves.toMatchObject({ scope: "tachyon.lobby" });
+
+        expect(tokenRequestBody().get("scope")).toBe("tachyon.lobby");
+    });
+
+    it("keeps the scope the server says it granted over the one asked for", async () => {
+        respondWith(json(listing), json({ ...tokens, scope: "tachyon.lobby" }));
+
+        await expect(authenticate()).resolves.toMatchObject({ scope: "tachyon.lobby" });
+    });
+
+    it("doesn't open the browser for a sign-in cancelled before it got that far", async () => {
+        respondWith(json(listing));
+        openExternal.mockClear();
+
+        await expect(authenticate("link", AbortSignal.abort())).rejects.toThrow();
+
+        expect(openExternal).not.toHaveBeenCalled();
+        expect(redirect.close).toHaveBeenCalled();
+    });
+
+    it("stops waiting for the browser when cancelled", async () => {
+        respondWith(json(listing));
+        redirect.waitForCallback.mockReturnValue(new Promise((_, reject) => redirect.close.mockImplementationOnce(() => reject(new Error("closed")))));
+        const cancel = new AbortController();
+
+        const waiting = authenticate("link", cancel.signal);
+        await vi.waitFor(() => expect(redirect.waitForCallback).toHaveBeenCalled());
+        cancel.abort();
+
+        await expect(waiting).rejects.toThrow("closed");
     });
 
     it("is never asked for by the sign-in for linking, which needs no refresh token", async () => {

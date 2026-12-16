@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { getLobbyServer } from "@main/config/server";
 import { AccountLinkError, type AuthorizationServerMetadata, authenticate, fetchAuthorizationServerMetadata, fetchUserInfo, requestAccountLink, TokenRequestError } from "@main/oauth2/oauth2";
 import { accountService } from "@main/services/account.service";
 import { authService } from "@main/services/auth.service";
@@ -19,7 +20,7 @@ const log = logger("account-link.service.ts");
  * stored: it was asked for without a refresh token, since it has no use after the link.
  */
 let linkToken: { token: string; expiresAt: number } | undefined;
-let signingIn = false;
+let signingIn: AbortController | undefined;
 
 const canLink = (meta: AuthorizationServerMetadata) => !!meta.accountLinkEndpoint && !!meta.userinfoEndpoint;
 
@@ -33,7 +34,7 @@ function reasonOf(error: unknown): LinkErrorCode {
 }
 
 async function status(): Promise<LinkStatus> {
-    const linked = accountService.isLinked();
+    const linked = accountService.isLinked(getLobbyServer());
     if (!authService.hasSteamSession()) return { supported: false, linked };
 
     return { supported: canLink(await fetchAuthorizationServerMetadata()), linked };
@@ -43,14 +44,17 @@ async function begin(): Promise<LinkCandidates> {
     if (!authService.hasSteamSession()) throw new AccountLinkError("not-supported", "There is no Steam session to link to");
     if (signingIn) throw new AccountLinkError("error", "A sign-in for linking is already open");
 
-    const meta = await fetchAuthorizationServerMetadata();
-    if (!canLink(meta)) throw new AccountLinkError("not-supported", "The server doesn't offer account linking");
-
     linkToken = undefined;
-    signingIn = true;
+    const attempt = new AbortController();
+    signingIn = attempt;
     try {
-        const { token, expiresIn } = await authenticate("link");
+        const meta = await fetchAuthorizationServerMetadata();
+        if (!canLink(meta)) throw new AccountLinkError("not-supported", "The server doesn't offer account linking");
+        attempt.signal.throwIfAborted();
+
+        const { token, expiresIn } = await authenticate("link", attempt.signal);
         const [steamAccount, barAccount] = await Promise.all([fetchUserInfo(meta, await authService.getAccessToken()), fetchUserInfo(meta, token)]);
+        attempt.signal.throwIfAborted();
         if (steamAccount.sub === barAccount.sub) {
             throw new AccountLinkError("same-account", "Both sign-ins are the same account");
         }
@@ -59,8 +63,12 @@ async function begin(): Promise<LinkCandidates> {
         const steam = steamService.getStatus();
 
         return { steamName: steamAccount.preferredUsername ?? (steam.available ? steam.personaName : ""), barName: barAccount.preferredUsername };
+    } catch (error) {
+        if (attempt.signal.aborted) throw new AccountLinkError("cancelled", "The sign-in for linking was cancelled");
+        throw error;
     } finally {
-        signingIn = false;
+        // A cancelled one may finish after the next has started.
+        if (signingIn === attempt) signingIn = undefined;
     }
 }
 
@@ -86,6 +94,7 @@ async function confirm(): Promise<void> {
         throw new AccountLinkError("invalid-link-token", "The sign-in for linking has expired");
     }
 
+    const server = getLobbyServer();
     try {
         await sendLink(await fetchAuthorizationServerMetadata(), pending.token);
     } catch (error) {
@@ -96,7 +105,7 @@ async function confirm(): Promise<void> {
     linkToken = undefined;
     log.info("Accounts linked; signing in through Steam again");
     try {
-        await accountService.markLinked();
+        await accountService.markLinked(server);
     } catch (error) {
         log.error(`Could not record the link: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -105,6 +114,8 @@ async function confirm(): Promise<void> {
 
 function cancel() {
     linkToken = undefined;
+    signingIn?.abort();
+    signingIn = undefined;
 }
 
 function registerIpcHandlers() {

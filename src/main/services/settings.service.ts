@@ -65,15 +65,17 @@ async function updateSettings(data: Partial<Settings>) {
 
 /**
  * Every setting of this machine and the current profile back to its default, except where the content is
- * installed, the favorite maps, which aren't settings to the player, and the language, which a player who
- * chose one shouldn't lose. Other profiles keep theirs.
+ * installed, the favorite maps, which aren't settings to the player, the language, which a player who
+ * chose one shouldn't lose, and what is chosen outside the settings view: the servers, where a change also signs
+ * the player out, and what the team game follows. Other profiles keep theirs.
  */
 async function resetSettings() {
-    const { assetsPath, favoriteMaps, language } = getSettings();
+    const { assetsPath, favoriteMaps, language, useDefaultServer, lobbyServerOverride, customServerList, teamGameRepository, teamGameBranch } = getSettings();
+    const kept: Partial<Settings> = { assetsPath, favoriteMaps, language, useDefaultServer, lobbyServerOverride, customServerList, teamGameRepository, teamGameBranch };
     // Value.Create leaves out optional keys, so the window's display is written as unset.
     const defaults: Partial<Settings> = { ...Value.Create(deviceSettingsSchema), ...Value.Create(profileSettingsSchema), displayId: undefined };
 
-    return updateSettings({ ...defaults, assetsPath, favoriteMaps, language });
+    return updateSettings({ ...defaults, ...kept });
 }
 
 function registerIpcHandlers() {

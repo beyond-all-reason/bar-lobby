@@ -147,8 +147,8 @@ async function logout() {
 
 // After a link the server has revoked every token of both accounts, and main has dropped them, so the socket
 // belongs to a session that is over. Signing in through Steam again lands on whichever account survived.
-async function reconnectAfterLink() {
-    const wasOnline = connectionStore.wantsConnection;
+// The caller says whether the player was online, since main ending the session has cleared wantsConnection by now.
+async function reconnectAfterLink(wasOnline: boolean) {
     battleHistoryActions.clearBattleHistory();
     await goOffline();
     await syncAuthState();

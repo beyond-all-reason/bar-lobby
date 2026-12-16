@@ -7,6 +7,7 @@ import type { TranslationKey } from "@renderer/i18n";
 import { connectionLogic } from "@renderer/logic/connection";
 import { fromMain } from "@renderer/logic/from-main";
 import { accountLinkActions, accountLinkStore } from "@renderer/store/account-link.store";
+import { connectionStore } from "@renderer/store/connection.store";
 import type { LinkErrorCode, LinkStatus } from "@shared/auth";
 
 const failureKeys: Record<LinkErrorCode, TranslationKey> = {
@@ -26,15 +27,15 @@ async function getStatus(): Promise<LinkStatus> {
     return "data" in result ? result.data : { supported: false, linked: false };
 }
 
+let currentAttempt = 0;
+
 // Signs in to the BAR account in the browser, then asks the player to confirm the two accounts.
 async function start() {
+    const attempt = ++currentAttempt;
     accountLinkActions.set({ step: "signingIn" });
     const result = await fromMain(() => accountLinkApi.begin(), failureKeys, "error");
-    // Closed while the browser was open: the player has moved on.
-    if (accountLinkStore.flow.step !== "signingIn") {
-        if ("data" in result) void accountLinkApi.cancel().catch(() => undefined);
-        return;
-    }
+    // Closed while the browser was open, which cancelled it. The player may have started another since.
+    if (attempt !== currentAttempt) return;
     if ("reason" in result) {
         accountLinkActions.set({ step: "failed", message: failureKeys[result.reason] });
         return;
@@ -43,6 +44,7 @@ async function start() {
 }
 
 async function confirm() {
+    const wasOnline = connectionStore.wantsConnection;
     accountLinkActions.set({ step: "linking" });
     const result = await fromMain(() => accountLinkApi.confirm(), failureKeys, "error");
     if ("reason" in result) {
@@ -51,7 +53,7 @@ async function confirm() {
     }
     accountLinkActions.set({ step: "done" });
     try {
-        await connectionLogic.reconnectAfterLink();
+        await connectionLogic.reconnectAfterLink(wasOnline);
     } catch (error) {
         // The link is done either way; going online again is what the status menu is for.
         console.warn("Could not go online again after linking", error);
@@ -62,7 +64,8 @@ function close() {
     const { step } = accountLinkStore.flow;
     // Linking can't be called back once sent, so its outcome still shows.
     if (step === "linking") return;
-    if (step === "confirm") void accountLinkApi.cancel().catch(() => undefined);
+    currentAttempt++;
+    if (step === "signingIn" || step === "confirm") void accountLinkApi.cancel().catch(() => undefined);
     accountLinkActions.set({ step: "idle" });
 }
 

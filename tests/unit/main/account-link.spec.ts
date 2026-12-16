@@ -37,12 +37,14 @@ const mocks = vi.hoisted(() => ({
     getAccessToken: vi.fn(),
     renewNow: vi.fn(),
     discard: vi.fn(),
-    account: { linked: false, shown: false },
+    account: { linkedOn: [] as string[], shown: false },
+    server: "",
     markLinked: vi.fn(),
     markShown: vi.fn(),
 }));
 
 vi.mock("@main/utils/logger", () => ({ logger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
+vi.mock("@main/config/server", () => ({ getLobbyServer: () => mocks.server }));
 vi.mock("@main/typed-ipc", () => ({ ipcMain: { handle: vi.fn() } }));
 vi.mock("@main/services/steam.service", () => ({ steamService: { getStatus: () => ({ available: true, personaName: "SteamPersona" }) } }));
 vi.mock("@main/oauth2/oauth2", () => ({
@@ -63,7 +65,7 @@ vi.mock("@main/services/auth.service", () => ({
 }));
 vi.mock("@main/services/account.service", () => ({
     accountService: {
-        isLinked: () => mocks.account.linked,
+        isLinked: (server: string) => mocks.account.linkedOn.includes(server),
         wasLinkPromptShown: () => mocks.account.shown,
         markLinked: mocks.markLinked,
         markLinkPromptShown: mocks.markShown,
@@ -81,7 +83,8 @@ beforeEach(() => {
     vi.clearAllMocks();
     vi.useRealTimers();
     mocks.meta = { ...LINKING };
-    mocks.account.linked = false;
+    mocks.account.linkedOn = [];
+    mocks.server = "wss://one.example.com";
     mocks.account.shown = false;
     mocks.hasSteamSession.mockReturnValue(true);
     mocks.getAccessToken.mockResolvedValue("steam-a");
@@ -104,7 +107,41 @@ describe("account linking", () => {
     it("signs in for linking without a refresh token, and names both accounts", async () => {
         await expect(accountLinkService.begin()).resolves.toEqual({ steamName: "Hectate", barName: "Hectate" });
 
-        expect(mocks.authenticate).toHaveBeenCalledWith("link");
+        expect(mocks.authenticate).toHaveBeenCalledWith("link", expect.any(AbortSignal));
+    });
+
+    it("can be started again at once after being cancelled in the browser", async () => {
+        mocks.authenticate.mockImplementationOnce((_mode: string, signal: AbortSignal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("closed")))));
+        const cancelled = codeOf(() => accountLinkService.begin());
+        await vi.waitFor(() => expect(mocks.authenticate).toHaveBeenCalled());
+
+        accountLinkService.cancel();
+        const second = accountLinkService.begin();
+
+        expect(await cancelled).toBe("cancelled");
+        await expect(second).resolves.toEqual({ steamName: "Hectate", barName: "Hectate" });
+        await expect(accountLinkService.confirm()).resolves.toBeUndefined();
+    });
+
+    it("keeps no BAR sign-in that finishes after being cancelled", async () => {
+        let finish!: (value: unknown) => void;
+        mocks.authenticate.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+        const cancelled = codeOf(() => accountLinkService.begin());
+        await vi.waitFor(() => expect(mocks.authenticate).toHaveBeenCalled());
+
+        accountLinkService.cancel();
+        finish({ token: "bar-b", expiresIn: 600 });
+
+        expect(await cancelled).toBe("cancelled");
+        expect(await codeOf(() => accountLinkService.confirm())).toBe("invalid-link-token");
+    });
+
+    it("counts as linked only on the server it was linked on", async () => {
+        mocks.account.linkedOn = ["wss://one.example.com"];
+        await expect(accountLinkService.status()).resolves.toMatchObject({ linked: true });
+
+        mocks.server = "wss://two.example.com";
+        await expect(accountLinkService.status()).resolves.toMatchObject({ linked: false });
     });
 
     it("isn't offered by a server without the link endpoint", async () => {
@@ -128,7 +165,7 @@ describe("account linking", () => {
         await accountLinkService.confirm();
 
         expect(mocks.link).toHaveBeenCalledWith(LINKING, "steam-a", "bar-b");
-        expect(mocks.markLinked).toHaveBeenCalled();
+        expect(mocks.markLinked).toHaveBeenCalledWith("wss://one.example.com");
         expect(mocks.discard).toHaveBeenCalled();
         // The BAR token went with the link.
         expect(await codeOf(() => accountLinkService.confirm())).toBe("invalid-link-token");

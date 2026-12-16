@@ -99,11 +99,12 @@ function scheduleRenewal(delayMs: number) {
 
 // The issuer is the server in use when the request was made. The setting can
 // change while a browser sign in is waiting, so it is not read back afterwards.
-async function storeTokens({ token, refreshToken, expiresIn }: TokenResponse, server: string) {
+async function storeTokens({ token, refreshToken, expiresIn, scope }: TokenResponse, server: string) {
     await accountService.saveTokens({
         token,
         refreshToken,
         expiresAt: Date.now() + expiresIn * 1000,
+        scope,
         server,
     });
 
@@ -171,7 +172,7 @@ async function renewOnce(): Promise<void> {
     const startedIn = session;
     const server = getLobbyServer();
     try {
-        const tokens = await renewAccessToken(refreshToken);
+        const tokens = await renewAccessToken(refreshToken, accountService.getScope());
         if (startedIn !== session) {
             log.info("Discarding a renewal that finished after sign out");
             return;
@@ -216,7 +217,7 @@ async function acquireTokens(interactive: boolean): Promise<TokenResponse> {
     }
 
     try {
-        return await renewAccessToken(refreshToken);
+        return await renewAccessToken(refreshToken, accountService.getScope());
     } catch (error) {
         const kind = kindOf(error);
         // Only invalid_grant says for certain that the token is dead, so only that
@@ -367,12 +368,13 @@ function state(): AuthState {
 // it costs the name shown before the next connection and nothing more, so it is
 // not worth handing back to whoever passed it in.
 async function setIdentity(identity: StoredIdentity) {
+    const server = getLobbyServer();
     if (signsInThroughSteam()) {
         steamIdentity = identity;
-        if (!accountService.isLinked()) return;
+        if (!accountService.isLinked(server)) return;
     }
     try {
-        await accountService.saveIdentity(identity);
+        await accountService.saveIdentity(identity, server);
     } catch (error) {
         log.error(`Could not store the account identity: ${describeError(error)}`);
     }
@@ -396,7 +398,10 @@ async function init() {
 function identity(): StoredIdentity | undefined {
     if (!signsInThroughSteam()) return accountService.getIdentity();
 
-    return steamIdentity ?? (accountService.isLinked() ? accountService.getIdentity() : undefined);
+    if (steamIdentity) return steamIdentity;
+    const server = getLobbyServer();
+
+    return accountService.isLinked(server) && accountService.getIdentityServer() === server ? accountService.getIdentity() : undefined;
 }
 
 function registerIpcHandlers(webContents: BarIpcWebContents) {

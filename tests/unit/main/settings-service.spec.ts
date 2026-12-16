@@ -85,6 +85,20 @@ describe("settings", () => {
         expect(read(deviceFile())).toMatchObject({ sfxVolume: 30, language: "de" });
     });
 
+    it("keeps the servers and what the team game follows on a reset", async () => {
+        const settings = await load(STEAM_A);
+        const chosen = {
+            useDefaultServer: false,
+            lobbyServerOverride: "wss://mine.example.com",
+            customServerList: ["wss://mine.example.com"],
+            teamGameRepository: "https://example.com/game.git",
+            teamGameBranch: "mine",
+        };
+        await settings.updateSettings(chosen);
+
+        expect(await settings.resetSettings()).toMatchObject(chosen);
+    });
+
     it("resets everything in the one file for the local profile", async () => {
         const settings = await load("local");
         await settings.updateSettings({ musicVolume: 90, assetsPath: "D:/assets", language: "de", favoriteMaps: ["Map A"] });

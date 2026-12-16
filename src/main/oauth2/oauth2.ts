@@ -16,10 +16,12 @@ export interface TokenResponse {
     token: string;
     refreshToken: string;
     expiresIn: number;
+    // What the refresh token was granted for. A renewal can't ask for more (RFC 6749 6).
+    scope: string;
 }
 
 // A Steam sign-in has no refresh token: it renews by exchanging a new ticket, so the login follows the Steam session.
-export type AccessTokenResponse = Omit<TokenResponse, "refreshToken">;
+export type AccessTokenResponse = Omit<TokenResponse, "refreshToken" | "scope">;
 
 /**
  * Carries enough detail for the session owner to decide between retrying and dropping the stored credentials.
@@ -98,11 +100,13 @@ export interface AuthorizationServerMetadata {
     scopesSupported?: string[];
 }
 
-// An endpoint we'd send a token to: absent is fine, anywhere but the authorization server is not.
+// An endpoint we'd send a token to, so one off the authorization server is never used. Signing in doesn't need it,
+// so that only turns off what does.
 function optionalEndpoint(value: unknown): string | undefined {
     if (typeof value !== "string" || !value) return undefined;
     if (!isOnAuthorizationServer(value)) {
-        throw new TokenRequestError("protocol", `OAuth2 endpoint ${value} does not belong to the authorization server`);
+        log.warn(`Ignoring the OAuth2 endpoint ${value}, which does not belong to the authorization server`);
+        return undefined;
     }
     return value;
 }
@@ -214,29 +218,30 @@ function parseAccessToken(body: unknown): AccessTokenResponse {
     return { token: access_token, expiresIn: expires_in };
 }
 
-function parseTokenResponse(body: unknown, currentRefreshToken?: string): TokenResponse {
+function parseTokenResponse(body: unknown, requestedScope: string, currentRefreshToken?: string): TokenResponse {
     const { token, expiresIn } = parseAccessToken(body);
-    const { refresh_token } = (body ?? {}) as Record<string, unknown>;
+    const { refresh_token, scope } = (body ?? {}) as Record<string, unknown>;
 
     const refreshToken = typeof refresh_token === "string" && refresh_token ? refresh_token : currentRefreshToken;
     if (!refreshToken) {
         throw new TokenRequestError("protocol", "Token response has no refresh_token");
     }
 
-    return { token, refreshToken, expiresIn };
+    // RFC 6749 5.1: a server that leaves the scope out granted what was asked for.
+    return { token, refreshToken, expiresIn, scope: typeof scope === "string" && scope ? scope : requestedScope };
 }
 
 /**
  * The browser sign-in. `link` signs in to an account only to link it to the Steam one: it asks for no refresh
- * token, and drops one if a server sends it anyway.
+ * token, and drops one if a server sends it anyway. Aborting it stops waiting for the browser.
  */
 export async function authenticate(): Promise<TokenResponse>;
-export async function authenticate(mode: "link"): Promise<AccessTokenResponse>;
-export async function authenticate(mode?: "link"): Promise<TokenResponse | AccessTokenResponse> {
+export async function authenticate(mode: "link", signal?: AbortSignal): Promise<AccessTokenResponse>;
+export async function authenticate(mode?: "link", signal?: AbortSignal): Promise<TokenResponse | AccessTokenResponse> {
     const meta = await fetchAuthorizationServerMetadata();
     const scope = mode === "link" ? LINK_SCOPE : signInScope(meta);
-    const body = await authorizationCodeFlow(meta, scope);
-    if (mode !== "link") return parseTokenResponse(body);
+    const body = await authorizationCodeFlow(meta, scope, signal);
+    if (mode !== "link") return parseTokenResponse(body, scope);
 
     if (typeof (body as Record<string, unknown> | null)?.refresh_token === "string") {
         log.debug("The sign-in for linking came with a refresh token, which is dropped");
@@ -244,13 +249,16 @@ export async function authenticate(mode?: "link"): Promise<TokenResponse | Acces
     return parseAccessToken(body);
 }
 
-async function authorizationCodeFlow({ authorizationEndpoint, tokenEndpoint }: AuthorizationServerMetadata, scope: string): Promise<unknown> {
+async function authorizationCodeFlow({ authorizationEndpoint, tokenEndpoint }: AuthorizationServerMetadata, scope: string, signal?: AbortSignal): Promise<unknown> {
     const [code_verifier, code_challenge] = generatePKCE();
     const state = randomBytes(16).toString("base64url");
     const redirectHandler = new RedirectHandler(state);
+    const stopWaiting = () => redirectHandler.close();
 
     try {
         const redirect_uri = await redirectHandler.start();
+        signal?.throwIfAborted();
+        signal?.addEventListener("abort", stopWaiting);
 
         const authorizationUrl = new URL(authorizationEndpoint);
         authorizationUrl.search = new URLSearchParams({
@@ -284,25 +292,29 @@ async function authorizationCodeFlow({ authorizationEndpoint, tokenEndpoint }: A
             redirect_uri,
         });
     } finally {
+        signal?.removeEventListener("abort", stopWaiting);
         redirectHandler.close();
     }
 }
 
-export async function renewAccessToken(refreshToken: string): Promise<TokenResponse> {
+/**
+ * `scope` is what the refresh token was granted for. It is sent even though RFC 6749 lets it be left out, since
+ * Teiserver takes that to mean every scope the client may have, and refuses any the token wasn't granted.
+ */
+export async function renewAccessToken(refreshToken: string, scope = OAUTH_SCOPE): Promise<TokenResponse> {
     const meta = await fetchAuthorizationServerMetadata();
 
     log.debug("Renewing access token");
 
-    // A server is allowed to keep the current refresh token rather than rotate it.
-    return parseTokenResponse(
-        await requestToken(meta.tokenEndpoint, {
-            grant_type: "refresh_token",
-            client_id: OAUTH_CLIENT_ID,
-            scope: signInScope(meta),
-            refresh_token: refreshToken,
-        }),
-        refreshToken
-    );
+    const body = await requestToken(meta.tokenEndpoint, {
+        grant_type: "refresh_token",
+        client_id: OAUTH_CLIENT_ID,
+        scope,
+        refresh_token: refreshToken,
+    });
+
+    // A server is allowed to keep the current refresh token rather than rotate it. A new one has the same scope.
+    return { ...parseTokenResponse(body, scope, refreshToken), scope };
 }
 
 // The Tachyon extension codes for the Steam exchange. Standard codes keep their RFC meaning.
