@@ -8,6 +8,7 @@ import { initEnginesStore } from "@renderer/store/engine.store";
 import { initGameStore } from "@renderer/store/game.store";
 import { connectionLogic, initConnectionLogic } from "@renderer/logic/connection";
 import { initInfosLogic } from "@renderer/logic/infos";
+import { initLegalLogic } from "@renderer/logic/legal";
 import { initMatchmakingLogic } from "@renderer/logic/matchmaking";
 import { initMeLogic } from "@renderer/logic/me";
 import { initPartyLogic } from "@renderer/logic/party";
@@ -23,9 +24,11 @@ import { initConfigStore } from "@renderer/store/config.store";
 import { initCustomLobbiesStore } from "@renderer/store/custom-lobbies.store";
 
 export async function initPreMountStores() {
+    const settings = initSettingsLogic();
+    const infos = initInfosLogic();
     await Promise.all([
-        Promise.all([initConfigStore(), initSettingsLogic()]).then(() => initCustomLobbiesStore()),
-        initInfosLogic(),
+        Promise.all([initConfigStore(), settings]).then(() => initCustomLobbiesStore()),
+        infos,
         initSingleplayerLogic(),
         initEngineSettingsLogic(),
         initGameStore(),
@@ -37,11 +40,17 @@ export async function initPreMountStores() {
                 initMatchmakingLogic(),
                 initUsersStore(),
                 // The stored identity goes in first, so the user/self a restored socket sends replaces it rather than the other way round.
-                initMeLogic().then(() => connectionLogic.restoreSession()),
+                // The rest is what decides whether to restore one at all.
+                Promise.all([initMeLogic(), initLegalLogic(), settings, infos]).then(restoreSessionInBackground),
                 initLobbyStore(),
                 initChatStore(),
                 initPartyLogic(),
             ])
         ),
     ]);
+}
+
+// Not waited for: it signs in and connects over the network, and the window stays empty until this file is done.
+function restoreSessionInBackground() {
+    connectionLogic.restoreSession().catch((error) => console.error("Could not restore the previous session", error));
 }

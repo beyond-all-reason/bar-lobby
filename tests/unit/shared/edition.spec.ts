@@ -104,6 +104,7 @@ describe("editionFeatures", () => {
             officialContent: false,
             customContent: true,
             steamApi: false,
+            showEula: true,
         });
     });
 
@@ -118,6 +119,7 @@ describe("editionFeatures", () => {
             officialContent: true,
             customContent: true,
             steamApi: true,
+            showEula: true,
         });
     });
 });

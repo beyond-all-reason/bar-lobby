@@ -11,7 +11,9 @@ import { ui } from "@renderer/logic/ui";
 import { battleHistoryActions } from "@renderer/store/battleHistory.store";
 import { configStore } from "@renderer/store/config.store";
 import { connectionActions, connectionStore } from "@renderer/store/connection.store";
+import { legalLogic } from "@renderer/logic/legal";
 import { friendsLogic } from "@renderer/logic/me";
+import { infosStore } from "@renderer/store/infos.store";
 import { settingsStore } from "@renderer/store/settings.store";
 import { subsManager } from "@renderer/store/users.store";
 import { onTachyonConnected } from "@renderer/utils/connection-signal";
@@ -33,6 +35,8 @@ async function syncAuthState() {
 }
 
 async function login(interactive = true) {
+    await legalLogic.confirmForOnline();
+
     let steps: BeforeOnlineStep[];
     try {
         ({ steps } = await authApi.login(interactive));
@@ -64,6 +68,8 @@ async function connect() {
 // Signing in and opening the socket are separate steps, and starting offline
 // leaves the first one undone, so going online has to cover both.
 async function goOnline() {
+    await legalLogic.confirmForOnline();
+
     if (!connectionStore.isAuthenticated) {
         await login(false);
     }
@@ -165,10 +171,13 @@ async function serverChanged() {
     await logout();
 }
 
-// Multiplayer is behind devMode, so outside it there is no session to restore.
+// Steam players are signed in on every launch. Elsewhere multiplayer is behind devMode, so outside it there is no
+// session to restore.
 async function restorePreviousSession() {
-    if (!settingsStore.devMode) return;
+    if (!settingsStore.devMode && !infosStore.features.steamApi) return;
     if (!settingsStore.loginAutomatically) return;
+    // Going online would ask, and at startup there is no UI to ask with yet.
+    if (!legalLogic.allAccepted()) return;
     if (!(await authApi.hasCredentials())) return;
 
     try {
@@ -192,6 +201,13 @@ async function restoreSession() {
     if (connectionStore.isConnected && connectionStore.isAuthenticated) {
         await friendsLogic.fetchFriendList();
     }
+
+    await restorePreviousSession();
+}
+
+// For when startup stayed offline over a document that has been accepted since.
+async function restoreSkippedSession() {
+    if (connectionStore.isConnected) return;
 
     await restorePreviousSession();
 }
@@ -341,5 +357,6 @@ export const connectionLogic = {
     connect,
     goOffline,
     restoreSession,
+    restoreSkippedSession,
     reconnectAfterLink,
 };

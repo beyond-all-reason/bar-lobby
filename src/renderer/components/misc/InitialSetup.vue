@@ -6,35 +6,7 @@ SPDX-License-Identifier: MIT
 
 <template>
     <div class="initial-setup fullsize flex-center">
-        <template v-if="state === 'language-selection'">
-            <h1>{{ t("lobby.components.misc.initialSetup.title") }}</h1>
-            <h4>
-                <span>
-                    <Icon :icon="language" />
-                    {{ t("lobby.navbar.settings.language") }}
-                </span>
-            </h4>
-            <div class="padding-xl">
-                <Select
-                    :modelValue="settingsStore.language"
-                    @update:modelValue="(language: string) => settingsLogic.update({ language })"
-                    :options="localeOptions"
-                    optionLabel="label"
-                    optionValue="value"
-                />
-            </div>
-            <Button class="green" @click="confirmLanguageSelection">{{ t("lobby.components.misc.initialSetup.continue") }}</Button>
-        </template>
-        <template v-else-if="state === 'path-selection'">
-            <h1>{{ t("lobby.components.misc.initialSetup.title") }}</h1>
-            <h4>{{ t("lobby.components.misc.initialSetup.selectAssetsPathDescription") }}</h4>
-            <div class="path-selector">
-                <Textbox :model-value="selectedPath" readonly />
-                <Button @click="browseForFolder">{{ t("lobby.components.misc.initialSetup.browse") }}</Button>
-            </div>
-            <h4 v-if="pathError" class="status-error">{{ pathError }}</h4>
-            <Button class="green" @click="confirmPath">{{ t("lobby.components.misc.initialSetup.continue") }}</Button>
-        </template>
+        <FirstLaunchWizard v-if="wizardSteps" :steps="wizardSteps" @done="() => finishWizard()" />
         <template v-else>
             <h1>{{ t(titleKey) }}</h1>
             <h4 :class="{ 'status-error': stepError, 'status-warning': stepRetrying }">{{ text }}</h4>
@@ -77,7 +49,6 @@ import { randomFromArray } from "$/jaz-ts-utils/object";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useTypedI18n, type TranslationKey } from "@renderer/i18n";
 import Button from "@renderer/components/controls/Button.vue";
-import Textbox from "@renderer/components/controls/Textbox.vue";
 import Loader from "@renderer/components/common/Loader.vue";
 import Progress from "@renderer/components/common/Progress.vue";
 import { audioApi } from "@renderer/audio/audio";
@@ -94,8 +65,8 @@ import { downloadGame, gameStore } from "@renderer/store/game.store";
 import { contentsStore } from "@renderer/store/contents.store";
 import { isInProgress } from "@main/content/content-state";
 import { useDownloadProgress } from "@renderer/composables/useDownloadProgress";
-import { settingsLogic } from "@renderer/logic/settings";
-import { settingsStore } from "@renderer/store/settings.store";
+import { connectionLogic } from "@renderer/logic/connection";
+import { firstLaunchLogic, type FirstLaunchStep } from "@renderer/logic/first-launch";
 import { infosStore } from "@renderer/store/infos.store";
 import { editionLogic } from "@renderer/logic/edition";
 import { diskSpaceLogic } from "@renderer/logic/disk-space";
@@ -105,17 +76,9 @@ import { barNavigationApi } from "@renderer/api/bar-navigation";
 import { contentApi } from "@renderer/api/content";
 import { engineApi } from "@renderer/api/engine";
 import { mapsApi } from "@renderer/api/maps";
-import { pathsApi } from "@renderer/api/paths";
-import Select from "@renderer/components/controls/Select.vue";
-import { Icon } from "@iconify/vue";
-import language from "@iconify-icons/mdi/language";
+import FirstLaunchWizard from "@renderer/components/setup/FirstLaunchWizard.vue";
 
-import { useLocaleOptions } from "@renderer/composables/useLocaleOptions";
-
-const { localeOptions } = useLocaleOptions();
 const { t } = useTypedI18n();
-
-let resolveLanguageSelection: (() => void) | undefined;
 
 const PRELOAD_WEIGHT = 0.05;
 const DOWNLOAD_FILL = 0.8;
@@ -135,9 +98,9 @@ interface DownloadStage {
 
 const titleKey = ref<TranslationKey>("lobby.components.misc.preloader.loading");
 const text = ref("");
-const state = ref<"language-selection" | "path-selection" | "engine" | "game" | "maps" | "update">("engine");
-const selectedPath = ref("");
-const pathError = ref("");
+// The questions being asked, while there are any.
+const wizardSteps = ref<FirstLaunchStep[]>();
+let finishWizard: () => void = () => {};
 const isDownloadPhase = ref(false);
 const stepError = ref("");
 const stepRetrying = ref(false);
@@ -157,8 +120,6 @@ const overallProgress = ref(0);
 let stageStart = 0;
 let stageEnd = 0;
 let currentStage: DownloadStage | null = null;
-
-let resolvePathConfirm: (() => void) | undefined;
 
 const currentDownload = computed(() => allDownloads.value[0] ?? null);
 const isExtracting = computed(() => currentDownload.value?.phase === "extracting");
@@ -303,14 +264,15 @@ function completeStage() {
 currentBackground.value = randomFromArray([...brandingLogic.backgroundPool()]);
 
 // Keys, not strings: these are defined before the user picks a language.
-const preloadSteps: [TranslationKey, () => Promise<unknown>][] = [
-    ["lobby.components.misc.preloader.loadingFonts", loadAllFonts],
+type PreloadStep = [TranslationKey, () => Promise<unknown>];
+const preloadFonts: PreloadStep = ["lobby.components.misc.preloader.loadingFonts", loadAllFonts];
+const preloadSteps: PreloadStep[] = [
     ["lobby.components.misc.preloader.initializingIndexDB", initDb],
     ["lobby.components.misc.preloader.initializingMaps", initMapsStore],
     ["lobby.components.misc.preloader.initializingReplays", initReplaysStore],
 ];
 
-const preloadStepWeight = PRELOAD_WEIGHT / preloadSteps.length;
+const preloadStepWeight = PRELOAD_WEIGHT / (preloadSteps.length + 1);
 
 async function attemptStage(stage: DownloadStage): Promise<"done" | "aborted" | "failed"> {
     try {
@@ -375,59 +337,38 @@ async function runStage(stage: DownloadStage): Promise<boolean> {
     return false;
 }
 
-async function browseForFolder() {
-    try {
-        const chosen = await pathsApi.selectFolder();
-        if (chosen) {
-            pathError.value = "";
-            selectedPath.value = chosen;
-        }
-    } catch {
-        pathError.value = t("lobby.components.misc.initialSetup.pathUnusable");
-    }
+async function runWizard() {
+    const steps = firstLaunchLogic.steps();
+    if (steps.length === 0) return;
+
+    await new Promise<void>((resolve) => {
+        finishWizard = resolve;
+        wizardSteps.value = steps;
+    });
+    wizardSteps.value = undefined;
+    // Startup stays offline while a document is unaccepted, which may be settled now.
+    void connectionLogic.restoreSkippedSession();
 }
 
-async function confirmPath() {
-    pathError.value = "";
-
+async function preload([labelKey, thing]: PreloadStep) {
+    text.value = t(labelKey);
     try {
-        await pathsApi.changePath(selectedPath.value);
-    } catch {
-        pathError.value = t("lobby.components.misc.initialSetup.pathUnusable");
-
-        return;
+        await thing();
+    } catch (error) {
+        console.warn(`Preload step "${labelKey}" failed`, error);
     }
-
-    resolvePathConfirm?.();
-}
-function confirmLanguageSelection() {
-    resolveLanguageSelection?.();
+    overallProgress.value += preloadStepWeight;
 }
 
 onMounted(async () => {
     console.debug("Initial setup");
-    // Phase 0: Language selection
-    if (!settingsStore.language) {
-        state.value = "language-selection";
-        const detectedLanguage = Intl.DateTimeFormat().resolvedOptions().locale.split("-")[0];
-        const supported = localeOptions.value.some((option) => option.value === detectedLanguage);
-        settingsLogic.update({ language: supported ? detectedLanguage : "en" });
-        await new Promise<void>((resolve) => {
-            resolveLanguageSelection = resolve;
-        });
-        state.value = "engine";
-    }
+    // Before the wizard, so that the documents show in their own fonts.
+    await preload(preloadFonts);
+    await runWizard();
 
     // Phase 1: Preload (local-first; failures degrade gracefully inside each step)
-    for (const [labelKey, thing] of preloadSteps) {
-        if (abortSignal.aborted) break;
-        text.value = t(labelKey);
-        try {
-            await thing();
-        } catch (error) {
-            console.warn(`Preload step "${labelKey}" failed`, error);
-        }
-        overallProgress.value += preloadStepWeight;
+    for (const step of preloadSteps) {
+        await preload(step);
     }
     audioApi.load();
     barNavigationApi.signalReady();
@@ -443,17 +384,6 @@ onMounted(async () => {
         stepError.value = "incomplete";
         text.value = t("lobby.components.misc.initialSetup.installationIncomplete");
         return;
-    }
-
-    const needsEngine = installedEngineVersions.value.length === 0;
-
-    if (needsEngine && infosStore.features.changeAssetsPath) {
-        selectedPath.value = await pathsApi.getCurrentAssetsPath().catch(() => "");
-        state.value = "path-selection";
-        await new Promise<void>((resolve) => {
-            resolvePathConfirm = resolve;
-        });
-        state.value = "engine";
     }
 
     const stageEnabled: Record<DownloadStage["id"], boolean> = {
@@ -630,18 +560,5 @@ async function loadFont(url: string) {
 
 .play-offline-action {
     margin-top: 16px;
-}
-
-.path-selector {
-    display: flex;
-    flex-direction: row;
-    gap: 8px;
-    align-items: center;
-    width: 500px;
-    margin-bottom: 16px;
-
-    .textbox {
-        flex: 1;
-    }
 }
 </style>

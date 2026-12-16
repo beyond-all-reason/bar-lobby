@@ -31,6 +31,7 @@ import type { TachyonEvent, TachyonResponse } from "tachyon-protocol";
 import { ipcRenderer as electronIpcRenderer, ipcMain as electronIpcMain } from "electron";
 import { Config } from "@main/services/config.service";
 import type { IpcResult } from "@shared/ipc-result";
+import type { LegalDocument, LegalDocumentId } from "@shared/legal";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
 import type { TeamGameEditor, TeamGameProgress, TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
 import type { InsufficientSpace } from "@shared/disk-space";
@@ -103,6 +104,9 @@ export type IPCCommands = {
     "game:launchScript": (script: string, gameVersion: string, engineVersion: string) => void;
     "game:uninstallVersion": (version: string) => void;
     "info:get": () => Info;
+    "legal:getDocuments": () => IpcResult<LegalDocument[]>;
+    "legal:accept": (id: LegalDocumentId, version: string, locale: string) => IpcResult<LegalDocument[]>;
+    "legal:postpone": (id: LegalDocumentId, version: string) => IpcResult<LegalDocument[]>;
     "log:log": (fileName: string, level: logLevels, msg: string) => void;
     "log:pack": () => string;
     "log:purge": () => string[];

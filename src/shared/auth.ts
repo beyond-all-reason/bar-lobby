@@ -43,4 +43,6 @@ export interface LinkCandidates {
 export interface LinkStatus {
     supported: boolean;
     linked: boolean;
+    // The one-time offer to link has been answered.
+    offered: boolean;
 }

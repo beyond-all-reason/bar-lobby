@@ -26,15 +26,7 @@ SPDX-License-Identifier: MIT
                     <!-- Wrapped so the cell, not the slider, takes gridform's positional rule for
             the label column. See #716. -->
                     <div>
-                        <Range
-                            :modelValue="shownScalePercent"
-                            commitOnRelease
-                            :min="UI_SCALE_MIN * 100"
-                            :max="UI_SCALE_MAX * 100"
-                            :step="UI_SCALE_STEP * 100"
-                            @preview="(value: number | number[]) => (draggedScalePercent = value as number)"
-                            @update:modelValue="commitScalePercent"
-                        />
+                        <UiScaleRange />
                     </div>
 
                     <div class="section-header">{{ t("lobby.navbar.settings.sectionSound") }}</div>
@@ -79,7 +71,7 @@ SPDX-License-Identifier: MIT
                         @update:modelValue="(skipIntro) => settingsLogic.update({ skipIntro })"
                     />
 
-                    <template v-if="settingsStore.devMode">
+                    <template v-if="settingsStore.devMode || infosStore.features.steamApi">
                         <div>{{ t("lobby.navbar.settings.loginAutomatically") }}</div>
                         <Checkbox
                             :modelValue="settingsStore.loginAutomatically"
@@ -219,6 +211,7 @@ import Textbox from "@renderer/components/controls/Textbox.vue";
 import OverlayPanel from "primevue/overlaypanel";
 import TabPanel from "primevue/tabpanel";
 import TabView from "@renderer/components/common/TabView.vue";
+import UiScaleRange from "@renderer/components/settings/UiScaleRange.vue";
 import EngineSettingsSection from "@renderer/components/settings/EngineSettingsSection.vue";
 import { IpcCallError } from "@renderer/api/ipc-call";
 import { mainWindowApi } from "@renderer/api/main-window";
@@ -229,14 +222,7 @@ import { settingsLogic } from "@renderer/logic/settings";
 import { accountLinkLogic } from "@renderer/logic/account-link";
 import type { LinkStatus } from "@shared/auth";
 import { settingsStore } from "@renderer/store/settings.store";
-import {
-    MIN_WINDOW_SIZE,
-    SUPPORTED_ASPECT_RATIOS,
-    UI_SCALE_MAX,
-    UI_SCALE_MIN,
-    UI_SCALE_STEP,
-    WINDOW_HEIGHT_STEPS,
-} from "@main/config/window";
+import { MIN_WINDOW_SIZE, SUPPORTED_ASPECT_RATIOS, WINDOW_HEIGHT_STEPS } from "@main/config/window";
 import { contentsStore } from "@renderer/store/contents.store";
 import { infosStore } from "@renderer/store/infos.store";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
@@ -374,7 +360,7 @@ async function deleteSaves() {
 }
 
 // Asked each time the menu opens, since it depends on the session and the server in use.
-const linkStatus = ref<LinkStatus>({ supported: false, linked: false });
+const linkStatus = ref<LinkStatus>({ supported: false, linked: false, offered: false });
 
 watch(
     () => props.modelValue,
@@ -504,32 +490,6 @@ const selectedDisplay = computed<number | undefined>({
         await loadDisplays();
     },
 });
-
-const scaleRange = ref({ min: 1, max: 1, os: 1 });
-
-// The achievable range moves with the window, so the control has to follow it.
-const stopFollowingScaleRange = mainWindowApi.onScaleRangeChanged((range) => (scaleRange.value = range));
-onUnmounted(stopFollowingScaleRange);
-
-onMounted(async () => {
-    scaleRange.value = await mainWindowApi.getScaleRange();
-});
-
-// Null means the user has never set one, and the OS scale is what to start them at.
-const uiScalePercent = computed(() => Math.round((settingsStore.uiScale ?? scaleRange.value.os) * 100));
-
-const draggedScalePercent = ref<number | null>(null);
-const shownScalePercent = computed(() => draggedScalePercent.value ?? uiScalePercent.value);
-
-function commitScalePercent(value: number | number[]) {
-    const percent = Math.round(value as number);
-
-    draggedScalePercent.value = null;
-    // Against what the slider showed, not the stored value, which is null until first set.
-    if (percent === uiScalePercent.value) return;
-
-    settingsLogic.update({ uiScale: percent / 100 });
-}
 
 // Same source as the move and the size list, so a detached monitor cannot be offered.
 // The monitor's own resolution rather than the OS-scaled one, since that is what players know it by.

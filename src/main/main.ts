@@ -13,6 +13,7 @@ import { createWindow, windowIcon } from "@main/main-window";
 import { installAppImageDesktopEntry } from "@main/desktop-integration";
 import { installApplicationMenu } from "@main/browser-behaviours";
 import { settingsService } from "./services/settings.service";
+import { legalService } from "./services/legal.service";
 import { customLobbiesService } from "./services/custom-lobbies.service";
 import { infoService } from "./services/info.service";
 import { logService } from "@main/services/log.service";
@@ -183,6 +184,7 @@ app.whenReady().then(async () => {
     const steam = steamService.getStatus();
     await initProfile({ steamEdition: EDITION_FEATURES.steamApi, steamId: steam.available ? steam.steamId : undefined });
     await settingsService.init();
+    await legalService.init();
     const { lobbyServerOverride, customServerList } = settingsService.getSettings();
     const reconciledServers = reconcileCustomServers(lobbyServerOverride, customServerList, configService.getConfig().defaultServers);
     if (reconciledServers.join("\n") !== customServerList.join("\n")) {
@@ -215,6 +217,7 @@ app.whenReady().then(async () => {
     logService.registerIpcHandlers();
     infoService.registerIpcHandlers();
     settingsService.registerIpcHandlers();
+    legalService.registerIpcHandlers();
     customLobbiesService.registerIpcHandlers();
     authService.registerIpcHandlers(webContents);
     accountLinkService.registerIpcHandlers();

@@ -26,6 +26,7 @@ import { StoredIdentity } from "@main/model/user";
 import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } from "@shared/content/save";
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
 import type { EngineSettingsView } from "@shared/engine-settings/view";
+import type { LegalDocument, LegalDocumentId } from "@shared/legal";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
 import type { LinkCandidates, LinkStatus, SignInResult } from "@shared/auth";
 import type { TeamGameEditor, TeamGameProgress, TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
@@ -250,6 +251,15 @@ const engineSettingsApi = {
 };
 export type EngineSettingsApi = typeof engineSettingsApi;
 contextBridge.exposeInMainWorld("engineSettings", engineSettingsApi);
+
+// Each answers with every document as main kept it.
+const legalApi = {
+    getDocuments: (): Promise<IpcResult<LegalDocument[]>> => ipcRenderer.invoke("legal:getDocuments"),
+    accept: (id: LegalDocumentId, version: string, locale: string): Promise<IpcResult<LegalDocument[]>> => ipcRenderer.invoke("legal:accept", id, version, locale),
+    postpone: (id: LegalDocumentId, version: string): Promise<IpcResult<LegalDocument[]>> => ipcRenderer.invoke("legal:postpone", id, version),
+};
+export type LegalApi = typeof legalApi;
+contextBridge.exposeInMainWorld("legal", legalApi);
 
 const steamApi = {
     getStatus: (): Promise<SteamStatus> => ipcRenderer.invoke("steam:getStatus"),

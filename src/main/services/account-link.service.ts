@@ -33,10 +33,10 @@ function reasonOf(error: unknown): LinkErrorCode {
 }
 
 async function status(): Promise<LinkStatus> {
-    const linked = accountService.isLinked();
-    if (!authService.hasSteamSession()) return { supported: false, linked };
+    const known = { linked: accountService.isLinked(), offered: accountService.wasLinkPromptShown() };
+    if (!authService.hasSteamSession()) return { supported: false, ...known };
 
-    return { supported: canLink(await fetchAuthorizationServerMetadata()), linked };
+    return { supported: canLink(await fetchAuthorizationServerMetadata()), ...known };
 }
 
 async function begin(): Promise<LinkCandidates> {

@@ -19,6 +19,7 @@ const standalone: EditionFeatures = {
     officialContent: false,
     customContent: true,
     steamApi: false,
+    showEula: true,
 };
 const steam: EditionFeatures = {
     selfUpdate: false,
@@ -30,6 +31,7 @@ const steam: EditionFeatures = {
     officialContent: true,
     customContent: true,
     steamApi: true,
+    showEula: true,
 };
 
 const { missing, ensure, edition } = vi.hoisted(() => ({ missing: vi.fn(), ensure: vi.fn(), edition: { features: {} as EditionFeatures } }));

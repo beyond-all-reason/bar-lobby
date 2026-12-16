@@ -1,6 +1,13 @@
 {
     "lobby": {
         "logic": {
+            "legal": {
+                "failures": {
+                    "loadFailed": "The demtnucos you need to aepcct coludn't be lodaed.",
+                    "invalidDocument": "Tihs deumcont has cngeahd. Raertst the cenlit to see the crerunt veoirsn.",
+                    "saveFailed": "Your asnewr coludn't be seavd. Try agian."
+                }
+            },
             "teamGame": {
                 "failures": {
                     "devModeOnly": "Dev mode olny.",
@@ -201,7 +208,8 @@
                 "steamRejected": "The sveerr didn't aepcct your Steam sign-in. You can slitl paly ofiflne.",
                 "steamBanned": "Tihs Steam anccout can't sign in to tihs sveerr. You can slitl paly ofiflne.",
                 "steamNotOwned": "Tihs Steam anccout deosn't own the gmae, so it can't sign in. You can slitl paly ofiflne.",
-                "steamApiUnavailable": "The sveerr can't raceh Steam rhgit now. Try agian in a few mntuies. You can slitl paly ofiflne."
+                "steamApiUnavailable": "The sveerr can't raceh Steam rhgit now. Try agian in a few mntuies. You can slitl paly ofiflne.",
+                "documentsDeclined": "You need to aepcct the Tmers of Siervce and Code of Ccdunot to go oninle. You can slitl paly ofiflne."
             }
         },
         "library": {
@@ -1003,6 +1011,28 @@
                 "devlogEntry": {
                     "title": "Deolvg Title",
                     "description": "Deolvg Deitipocrsn"
+                },
+                "firstLaunch": {
+                    "progress": "Setp {step} of {total}",
+                    "back": "Back",
+                    "menuSound": "Suond in the meuns",
+                    "gameSound": "Suond in the gmae",
+                    "signingIn": "Sgiinng in troghuh Steam…",
+                    "linkTitle": "Your Anucoct",
+                    "linkBody": "Alaerdy hvae a BAR anccout? Lnik it to your Steam anccout, so that both are one anccout. You can also do tihs letar in the seinttgs.",
+                    "link": "Lnik a BAR Anucoct"
+                },
+                "legal": {
+                    "titles": {
+                        "eula": "End User Lcsneie Agreenemt",
+                        "tos": "Tmers of Siervce",
+                        "coc": "Code of Ccdunot"
+                    },
+                    "accept": "I Acepct",
+                    "notNow": "Not Now",
+                    "updated": "Tihs deumcont has cngeahd sicne you lsat aceetcpd it.",
+                    "otherLanguage": "Tihs deumcont isn't aablviale in your lgguanae yet.",
+                    "neededOnline": "You need to aepcct tihs to go oninle. You can slitl paly ofiflne whoutit it."
                 },
                 "initialSetup": {
                     "title": "Iniaitl Stuep",
