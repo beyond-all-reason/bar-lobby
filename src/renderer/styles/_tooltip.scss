@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-$color: #222;
+$color: var(--bg-2);
 
 .p-tooltip {
     z-index: 10;
@@ -12,10 +12,10 @@ $color: #222;
     pointer-events: none;
     &-text {
         background: $color;
-        padding: 2px 7px;
-        box-shadow: 0 2px 12px 0 rgb(0 0 0 / 10%);
-        border-radius: 3px;
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        padding: var(--space-xs) var(--space-sm);
+        box-shadow: 0 2px 12px 0 var(--shadow-1);
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--line-subtle);
         pointer-events: none;
     }
     &-arrow {

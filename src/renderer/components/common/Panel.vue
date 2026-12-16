@@ -28,24 +28,25 @@ defineProps<{
 </script>
 
 <style lang="scss" scoped>
+@use "@renderer/styles/_mixins.scss" as *;
 .panel {
     position: relative;
     max-height: 100%;
     display: flex;
     flex-direction: column;
-    background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.6));
+    background: linear-gradient(var(--scrim-3), var(--scrim-2), var(--scrim-4));
     backdrop-filter: blur(10px) brightness(1) saturate(2); //doesn't support opacity transition
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-top: 1px solid rgba(255, 255, 255, 0.3);
-    border-bottom: 1px solid rgba(124, 124, 124, 0.3);
+    border: 1px solid var(--line-strong);
+    border-top: 1px solid var(--line-emphasis);
+    border-bottom: 1px solid var(--line-strong);
     box-shadow:
-        -1px 0 0 rgba(0, 0, 0, 0.3),
-        1px 0 0 rgba(0, 0, 0, 0.3),
-        0 1px 0 rgba(0, 0, 0, 0.3),
-        0 -1px 0 rgba(0, 0, 0, 0.3),
-        inset 0 0 50px rgba(255, 255, 255, 0.15),
-        inset 0 3px 8px rgba(255, 255, 255, 0.1),
-        3px 3px 10px rgba(0, 0, 0, 0.8);
+        -1px 0 0 var(--shadow-2),
+        1px 0 0 var(--shadow-2),
+        0 1px 0 var(--shadow-2),
+        0 -1px 0 var(--shadow-2),
+        inset 0 0 50px var(--highlight-2),
+        inset 0 3px 8px var(--highlight-2),
+        3px 3px 10px var(--shadow-4);
     &.empty {
         background: transparent;
         backdrop-filter: none;
@@ -70,7 +71,7 @@ defineProps<{
         justify-content: space-between;
         width: 100%;
         z-index: 1;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        border-bottom: 1px solid var(--line-subtle);
         :deep(.control.button) {
             align-self: unset;
         }
@@ -80,15 +81,15 @@ defineProps<{
             box-shadow: none;
             &:hover,
             &.active {
-                background: rgba(255, 255, 255, 0.1);
-                box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.3);
+                background: var(--surface-2);
+                box-shadow: 0 -1px 0 var(--highlight-2);
             }
         }
     }
 }
 
 .panel:after {
-    @extend .fullsize;
+    @include fullsize;
     left: 0;
     top: 0;
     background-image: url("/src/renderer/assets/images/squares.png");

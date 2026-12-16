@@ -27,17 +27,18 @@ const isDownloading = computed(() => allDownloads.value.length > 0);
 </script>
 
 <style lang="scss" scoped>
+@use "@renderer/styles/_mixins.scss" as *;
 .download-button {
     position: relative;
     &:before {
-        @extend .fullsize;
+        @include fullsize;
         width: calc(100% - 2px);
         top: 0;
         left: 1px;
         z-index: -1;
         background:
-            radial-gradient(ellipse at top, hsla(69, 100%, 50%, 0.685), transparent),
-            radial-gradient(ellipse at bottom, #2c4e0547, transparent);
+            radial-gradient(ellipse at top, color-mix(in srgb, var(--data-positive) 68.5%, transparent), transparent),
+            radial-gradient(ellipse at bottom, color-mix(in srgb, var(--accent-confirm) 27.8%, transparent), transparent);
         background-repeat: no-repeat;
         background-position: 0 100%;
         background-size: 100% var(--downloadPercent);
@@ -46,8 +47,8 @@ const isDownloading = computed(() => allDownloads.value.length > 0);
     }
     &:hover:before {
         background:
-            radial-gradient(ellipse at top, hsla(69, 100%, 50%, 0.884), transparent),
-            radial-gradient(ellipse at bottom, #4b830a, transparent);
+            radial-gradient(ellipse at top, color-mix(in srgb, var(--data-positive) 88.4%, transparent), transparent),
+            radial-gradient(ellipse at bottom, var(--accent-confirm), transparent);
         background-size: 100% var(--downloadPercent);
         background-repeat: no-repeat;
         background-position: 0 100%;
@@ -63,7 +64,11 @@ const isDownloading = computed(() => allDownloads.value.length > 0);
         bottom: var(--downloadPercent);
         height: var(--failedPercent);
         z-index: -1;
-        background: linear-gradient(to top, rgba(199, 30, 30, 0.75), rgba(199, 30, 30, 0.35));
+        background: linear-gradient(
+            to top,
+            color-mix(in srgb, var(--accent-danger) 75%, transparent),
+            color-mix(in srgb, var(--accent-danger) 35%, transparent)
+        );
         transform: scaleX(105%);
         transition:
             bottom 300ms cubic-bezier(0.23, 0.29, 0.04, 1),
@@ -73,13 +78,13 @@ const isDownloading = computed(() => allDownloads.value.length > 0);
 
 @keyframes pulse {
     0% {
-        background-color: rgba(255, 255, 255, 0);
+        background-color: transparent;
     }
     50% {
-        background-color: rgba(255, 255, 255, 0.03);
+        background-color: var(--surface-1);
     }
     100% {
-        background-color: rgba(255, 255, 255, 0);
+        background-color: transparent;
     }
 }
 </style>

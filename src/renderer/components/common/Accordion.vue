@@ -19,16 +19,16 @@ import Accordion from "primevue/accordion";
 .p-accordion {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-md);
     &-tab {
         display: flex;
         flex-direction: column;
-        gap: 5px;
+        gap: var(--space-sm);
     }
     &-header-link {
         display: flex;
         flex-direction: row;
-        gap: 5px;
+        gap: var(--space-sm);
     }
 }
 </style>

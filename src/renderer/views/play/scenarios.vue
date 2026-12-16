@@ -209,27 +209,27 @@ async function launch() {
 }
 
 .scenarios-main-panel {
-    padding: 30px;
+    padding: var(--space-3xl);
     padding-left: 0;
     padding-bottom: 0;
     height: 100%;
 }
 
 .scenarios {
-    padding-left: 30px;
-    padding-bottom: 30px;
-    margin-bottom: 30px;
+    padding-left: var(--space-3xl);
+    padding-bottom: var(--space-3xl);
+    margin-bottom: var(--space-3xl);
     width: 100%;
     display: grid;
-    grid-gap: 15px;
+    grid-gap: var(--space-lg);
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    padding-right: 10px;
+    padding-right: var(--space-md);
 }
 
 .scenario-preview {
     width: 600px;
     height: 100%;
-    padding-bottom: 30px;
+    padding-bottom: var(--space-3xl);
 }
 
 .launch-button {

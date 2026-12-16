@@ -139,13 +139,13 @@ async function commit(committed: Value) {
 
 <style lang="scss" scoped>
 .label-cell {
-    gap: 2px;
+    gap: var(--space-xs);
 }
 
 .label-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-sm);
 }
 
 .device-only {
@@ -155,14 +155,14 @@ async function commit(committed: Value) {
 .description {
     max-width: 320px;
     opacity: 0.6;
-    font-size: 11px;
+    font-size: var(--font-size-11);
     white-space: pre-line;
 }
 
 .control-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-sm);
 
     .text,
     .select {
@@ -171,15 +171,15 @@ async function commit(committed: Value) {
 }
 
 .overridden {
-    color: #ffcc00;
+    color: var(--accent-primary);
     :deep(.p-slider-handle),
     :deep(.p-slider-range) {
-        background-color: #ffcc00;
+        background-color: var(--accent-primary);
     }
 }
 
 .error {
-    color: #ff6b6b;
-    font-size: 11px;
+    color: var(--accent-danger-text);
+    font-size: var(--font-size-11);
 }
 </style>

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { ipcCall } from "@renderer/api/ipc-call";
+import type { MissionEnded } from "@shared/content/mission-result";
 import type { SaveChange, ReportedResult } from "@shared/content/save";
 import type { Difficulty } from "@shared/content/schema/common";
 import type { ChosenVersions, SingleplayerItemRef, SingleplayerKind } from "@shared/content/singleplayer";
@@ -32,4 +33,6 @@ export const singleplayerApi = {
         ipcCall("singleplayer:deleteSuspended", () => window.singleplayer.deleteSuspended(kind, source, rootId, id)),
     // Every change to a suspended mission, such as one kept when a game closes. Gives the function that unsubscribes.
     onSuspendedChanged: (handler: (change: SuspendedChange) => void) => window.singleplayer.onSuspendedChanged(handler),
+    // Every mission's game once it has closed, with its result if the mission was won or lost. Gives the function that unsubscribes.
+    onMissionEnded: (handler: (ended: MissionEnded) => void) => window.singleplayer.onMissionEnded(handler),
 };

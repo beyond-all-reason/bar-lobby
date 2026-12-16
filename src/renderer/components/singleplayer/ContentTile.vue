@@ -59,7 +59,7 @@ const emit = defineEmits<{
         opacity: 0.6;
     }
     &.selected {
-        outline: 1px solid rgba(255, 255, 255, 0.6);
+        outline: 1px solid var(--line-bright);
         // Drawn inside the tile, so a scroll container's edge doesn't clip it.
         outline-offset: -1px;
     }
@@ -72,6 +72,6 @@ const emit = defineEmits<{
 }
 
 .completed {
-    font-weight: bold;
+    font-weight: var(--font-weight-bold);
 }
 </style>

@@ -255,7 +255,7 @@ function onGameSelected(gameVersion: string) {
     height: auto;
 }
 .datagridstripe {
-    background-color: #00000033;
+    background-color: var(--scrim-1);
 }
 .start-game {
     display: flex;
@@ -263,7 +263,7 @@ function onGameSelected(gameVersion: string) {
 .options {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-md);
     height: 100%;
 }
 .lobby-body {
@@ -273,7 +273,7 @@ function onGameSelected(gameVersion: string) {
     min-height: 0;
 }
 .title {
-    font-size: 28px;
+    font-size: var(--font-size-30);
     line-height: 1.2em;
     white-space: nowrap;
     text-overflow: ellipsis;

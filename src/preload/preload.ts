@@ -23,6 +23,7 @@ import { logLevels } from "@shared/log-levels";
 import { Config } from "@main/services/config.service";
 import { AuthState } from "@main/services/auth.service";
 import { StoredIdentity } from "@main/model/user";
+import type { MissionEnded } from "@shared/content/mission-result";
 import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } from "@shared/content/save";
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
 import type { EngineSettingsView } from "@shared/engine-settings/view";
@@ -230,6 +231,8 @@ const singleplayerApi = {
     deleteSuspended: (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string): Promise<IpcResult> => ipcRenderer.invoke("singleplayer:deleteSuspended", kind, source, rootId, id),
     // Every change to a suspended mission, such as one kept when a game closes.
     onSuspendedChanged: (callback: (change: SuspendedChange) => void) => subscribe("singleplayer:suspendedChanged", callback),
+    // Every mission's game once it has closed, with its result if the mission was won or lost.
+    onMissionEnded: (callback: (ended: MissionEnded) => void) => subscribe("singleplayer:missionEnded", callback),
 };
 export type SingleplayerApi = typeof singleplayerApi;
 contextBridge.exposeInMainWorld("singleplayer", singleplayerApi);
