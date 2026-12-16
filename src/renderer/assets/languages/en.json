@@ -2274,9 +2274,9 @@
                 "difficulty": "Difficulty",
                 "difficulties": {
                     "story": "Story",
-                    "easy": "Easy",
-                    "medium": "Medium",
-                    "hard": "Hard"
+                    "easy": "Balanced",
+                    "medium": "Challenging",
+                    "hard": "Hardcore"
                 },
                 "saveFromOlderVersion": "Your saved progress was made with an older version of this campaign, which isn't compatible with the version you have now. To play it, delete your save and start over.",
                 "saveFromNewerVersion": "Your saved progress was made with a newer version of this campaign than the one you have now. Update the campaign to continue, or delete your save to start over with this version.",
