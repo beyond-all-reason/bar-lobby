@@ -44,12 +44,13 @@ onKeyDown(
 </script>
 
 <style lang="scss" scoped>
+// The drawer runs from the top of the window down to the bottom bar's tabs. Its panel fills it, so the logo stands on
+// the panel, and what the panel holds starts beneath the logo.
 .lobby-drawer {
     position: absolute;
-    bottom: 0;
+    top: 0;
+    bottom: var(--bottom-bar-reserve);
     left: 0;
-    height: 100%;
-    padding-top: 96px;
     width: 900px;
     transform: translateX(-100%);
     transition: all 0.4s ease-out;
@@ -57,7 +58,7 @@ onKeyDown(
     &.is-open {
         transform: translateX(0);
     }
-    box-shadow: 0 0 8px 1px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 0 8px 1px var(--shadow-4);
 }
 
 .backdrop {
@@ -74,10 +75,11 @@ onKeyDown(
 
 .panel {
     height: 100%;
-    padding: 20px;
-    background: linear-gradient(rgb(61 61 61), rgb(28 24 30), rgb(0 0 0));
+    padding: var(--space-xl);
+    padding-top: calc(var(--top-corners-reserve) + var(--space-md));
+    background: linear-gradient(var(--bg-3), var(--bg-2), var(--bg));
     border: none;
-    border-right: 2px solid rgba(255, 255, 255, 0.1);
+    border-right: 2px solid var(--line-subtle);
     box-shadow: none;
 }
 </style>

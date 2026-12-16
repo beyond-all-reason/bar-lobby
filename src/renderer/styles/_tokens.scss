@@ -1,0 +1,308 @@
+/*
+ * SPDX-FileCopyrightText: 2026 The BAR Lobby Authors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+// Design tokens: the one place a style value is written. Components use these, never literals.
+:root {
+    // Backgrounds, surfaces and scrims
+    --bg: #111;
+    --bg-2: #222;
+    --bg-3: #333;
+    --surface-1: rgba(255, 255, 255, 0.05);
+    --surface-2: rgba(255, 255, 255, 0.1);
+    --surface-3: rgba(255, 255, 255, 0.15);
+    --surface-4: rgba(255, 255, 255, 0.2);
+    --surface-5: rgba(255, 255, 255, 0.3);
+    --surface-6: rgba(255, 255, 255, 0.5);
+    --surface-inverse: #eee;
+    --scrim-1: rgba(0, 0, 0, 0.2);
+    --scrim-2: rgba(0, 0, 0, 0.3);
+    --scrim-3: rgba(0, 0, 0, 0.5);
+    --scrim-4: rgba(0, 0, 0, 0.65);
+    --scrim-5: rgba(0, 0, 0, 0.8);
+    --scrim-6: rgba(0, 0, 0, 0.95);
+
+    // Lines
+    --line-subtle: rgba(255, 255, 255, 0.1);
+    --line-strong: rgba(255, 255, 255, 0.2);
+    --line-emphasis: rgba(255, 255, 255, 0.3);
+    --line-bright: rgba(255, 255, 255, 0.5);
+
+    // Text
+    --text-primary: #fff;
+    --text-secondary: rgba(255, 255, 255, 0.7);
+    --text-muted: rgba(255, 255, 255, 0.5);
+    --text-disabled: rgba(255, 255, 255, 0.3);
+    --text-inverse: #111;
+
+    // Shadows and highlights
+    --shadow-1: rgba(0, 0, 0, 0.1);
+    --shadow-2: rgba(0, 0, 0, 0.3);
+    --shadow-3: rgba(0, 0, 0, 0.5);
+    --shadow-4: rgba(0, 0, 0, 0.8);
+    --highlight-1: rgba(255, 255, 255, 0.05);
+    --highlight-2: rgba(255, 255, 255, 0.15);
+    --highlight-3: rgba(255, 255, 255, 0.6);
+
+    // Accents and states
+    --accent-primary: #ffcc00;
+    --accent-confirm: #22c55e;
+    --accent-confirm-strong: #16a34a;
+    --accent-danger: #d82e2e;
+    --accent-danger-text: #ff6b6b;
+    --accent-info: rgb(14, 109, 199);
+    --state-choice: rgb(135, 69, 176);
+    --state-limited: #ff9500;
+    --data-positive: rgb(121, 226, 0);
+
+    // Fonts
+    --font-body: Poppins, sans-serif;
+    --font-display: Rajdhani, sans-serif;
+
+    // Spacing steps. The utility classes use the same names (gap-md is --space-md).
+    --space-xxs: 1px;
+    --space-xs: 2px;
+    --space-sm: 5px;
+    --space-md: 10px;
+    --space-lg: 15px;
+    --space-xl: 20px;
+    --space-xxl: 25px;
+    --space-3xl: 30px;
+    --space-4xl: 40px;
+    --space-5xl: 50px;
+
+    // Font size
+    --font-size-11: 11px;
+    --font-size-12: 12px;
+    --font-size-13: 13px;
+    --font-size-14: 14px;
+    --font-size-16: 16px;
+    --font-size-18: 18px;
+    --font-size-20: 20px;
+    --font-size-24: 24px;
+    --font-size-30: 30px;
+    --font-size-32: 32px;
+    --font-size-36: 36px;
+    --font-size-42: 42px;
+    --font-size-48: 48px;
+
+    // Font weight
+    --font-weight-light: 300;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+
+    // Line height and letter spacing
+    --line-height-none: 1;
+    --line-height-tight: 1.2;
+    --line-height-normal: 1.4;
+    --letter-spacing-wide: 0.08em;
+
+    // Radius
+    --radius-sm: 3px;
+    --radius-md: 5px;
+    --radius-lg: 15px;
+    --radius-pill: 999px;
+    --radius-round: 50%;
+
+    // Bottom bar layout. Defaults follow today's navigation bar: its main entries and its section tabs.
+    --top-corners-inset-x: 48px;
+    --top-corners-inset-y: 26px;
+    --top-corners-gap: 16px;
+    --top-corners-button-hover: var(--surface-2);
+    // What the views keep clear of at the top: down to the bottom edge of the logo, the taller of the two corners.
+    --top-corners-reserve: calc(var(--top-corners-inset-y) + var(--top-logo-height));
+    --top-logo-height: 83.95px;
+    --top-cluster-icon: var(--text-secondary);
+    --top-cluster-icon-hover: var(--text-primary);
+    --top-cluster-icon-size: 20px;
+    --top-portrait-size: 52px;
+    --top-portrait-radius: var(--radius-round);
+    --top-portrait-fill: var(--surface-1);
+    --top-portrait-edge: var(--line-strong);
+    --top-portrait-edge-width: 1px;
+    --top-badge-size: 10px;
+    --top-badge-inset: var(--space-sm);
+    --top-badge: var(--accent-danger);
+    --home-scrim-top-height: 200px;
+    --home-scrim-top: linear-gradient(var(--scrim-5), transparent);
+    --home-scrim-bottom-height: 360px;
+    --home-scrim-bottom: linear-gradient(transparent, var(--scrim-5));
+    --bottom-bar-height: 96px;
+    --bottom-bar-reserve: calc(var(--bottom-bar-height) + var(--sub-menu-height));
+    --bottom-bar-tabs-left: 195px;
+    --bottom-bar-pad-x: 48px;
+    --bottom-bar-gap: 56px;
+    --bottom-bar-fill: linear-gradient(var(--scrim-5), var(--scrim-6));
+    --bottom-bar-rule: var(--line-subtle);
+    --bottom-bar-rule-width: 1px;
+
+    --main-menu-pad-x: 0px;
+    --main-menu-gap: 12px;
+    --main-menu-label-family: var(--font-display);
+    --main-menu-label-size: 20px;
+    --main-menu-label-weight: var(--font-weight-semibold);
+    --main-menu-label-tracking: normal;
+    --main-menu-label-case: uppercase;
+    --main-menu-label: var(--text-secondary);
+    --main-menu-label-hover: var(--text-primary);
+    --main-menu-label-selected: var(--text-primary);
+    --main-menu-label-fill-selected: none;
+    --main-menu-underline-height: 2px;
+    --main-menu-underline: transparent;
+    --main-menu-underline-hover: transparent;
+    --main-menu-underline-selected: transparent;
+    --main-menu-disabled-opacity: 0.4;
+
+    --sub-menu-height: 36px;
+    --sub-menu-gap: 32px;
+    --sub-menu-pad-x: var(--sub-menu-gap);
+    --sub-menu-fill: linear-gradient(var(--scrim-1), var(--scrim-2));
+    --sub-menu-edge: var(--line-strong);
+    --sub-menu-edge-width: 1px;
+
+    --sub-tab-pad-x: 0px;
+    --sub-tab-gap: 8px;
+    --sub-tab-label-family: var(--font-display);
+    --sub-tab-label-size: 15px;
+    --sub-tab-label-weight: var(--font-weight-semibold);
+    --sub-tab-label-tracking: normal;
+    --sub-tab-label-case: uppercase;
+    --sub-tab-label: var(--text-muted);
+    --sub-tab-label-hover: var(--text-primary);
+    --sub-tab-label-selected: var(--text-primary);
+    --sub-tab-label-fill-selected: none;
+    --sub-tab-underline-height: 2px;
+    --sub-tab-underline: transparent;
+    --sub-tab-underline-hover: transparent;
+    --sub-tab-underline-selected: transparent;
+
+    // Campaign screens. Defaults follow today's panels, text and accents.
+    --campaign-edge-x: 96px;
+    --campaign-edge-y: 96px;
+    --campaign-select-top: var(--space-5xl);
+    --campaign-select-gap: var(--space-md);
+    --campaign-select-title-size: var(--font-size-36);
+    --campaign-select-block-width: calc(var(--space-5xl) * 9);
+    --campaign-select-art-width: 460px;
+    --campaign-select-art-ratio: 16 / 9;
+    --campaign-select-scrim: linear-gradient(transparent, var(--scrim-3));
+    --campaign-scrim-top-height: 20%;
+    --campaign-scrim-top: linear-gradient(var(--scrim-4), transparent);
+    --campaign-scrim-bottom-height: 35%;
+    --campaign-scrim-bottom: linear-gradient(transparent, var(--scrim-4));
+    --campaign-plate-width: 650px;
+    --campaign-plate-pad-x: var(--space-4xl);
+    --campaign-plate-pad-y: var(--space-lg);
+    --campaign-plate-fill: var(--scrim-5);
+    --campaign-plate-shape: none;
+    --campaign-kicker-font: var(--font-display);
+    --campaign-kicker-size: var(--font-size-14);
+    --campaign-kicker-tracking: var(--letter-spacing-wide);
+    --campaign-kicker: var(--text-muted);
+    --campaign-accent: var(--accent-primary);
+    --campaign-title-font: var(--font-display);
+    --campaign-title-size: var(--font-size-32);
+    --campaign-title-weight: var(--font-weight-semibold);
+    --campaign-title: var(--text-primary);
+    --campaign-name-size: var(--font-size-36);
+    --campaign-body-size: var(--font-size-16);
+    --campaign-body: var(--text-secondary);
+    --campaign-small-size: var(--font-size-14);
+    --campaign-muted: var(--text-disabled);
+    --campaign-warning: var(--state-limited);
+    --campaign-warning-lines: 2;
+    --campaign-panel-top: 194px;
+    --campaign-panel-pad: var(--space-xl);
+    --campaign-panel-fill: var(--scrim-4);
+    --campaign-panel-edge: var(--line-strong);
+    --campaign-actions-width: 420px;
+    --campaign-actions-gap: var(--space-md);
+    --campaign-action-height: 56px;
+    --campaign-action-size: var(--font-size-20);
+    --campaign-action-weight: var(--font-weight-semibold);
+    --campaign-primary-fill: var(--accent-confirm);
+    --campaign-primary-fill-hover: var(--accent-confirm-strong);
+    --campaign-primary-edge: transparent;
+    --campaign-primary-label: var(--text-primary);
+    --campaign-button-font: var(--font-display);
+    --campaign-button-size: var(--font-size-16);
+    --campaign-button-pad-x: var(--space-xl);
+    --campaign-button-pad-y: var(--space-md);
+    --campaign-button-fill: var(--scrim-3);
+    --campaign-button-edge: var(--line-strong);
+    --campaign-button-edge-width: 1px;
+    --campaign-button-label: var(--text-secondary);
+    --campaign-button-label-hover: var(--text-primary);
+    --campaign-intel-width: 509px;
+    --campaign-intel-bottom: calc(var(--campaign-edge-y) + var(--campaign-action-height) + var(--campaign-select-gap));
+    --campaign-start-blur: blur(7px);
+    --campaign-start-scrim: var(--scrim-3);
+    --campaign-results-scrim: var(--scrim-4);
+    --campaign-outcome-size: var(--font-size-48);
+    --campaign-victory: var(--accent-confirm);
+    --campaign-defeat: var(--accent-danger-text);
+    --campaign-slide-in: 0.5s;
+    --campaign-slide-stagger: 220ms;
+    --campaign-slide-distance: 140px;
+    --tutorial-rail: var(--line-strong);
+    --tutorial-rail-width: 1px;
+    --tutorial-rail-angle: 7.75deg;
+    --tutorial-rail-in: 700ms;
+    --tutorial-rail-out: 320ms;
+    --tutorial-modal-width: 600px;
+    --tutorial-modal-pad-x: var(--space-5xl);
+    --tutorial-modal-pad-y: var(--space-4xl);
+    --tutorial-modal-fill: var(--bg-2);
+    --tutorial-modal-lean: 52px;
+    --callout-gap: var(--space-5xl);
+    --callout-inner-gap: var(--space-md);
+    --callout-text-gap: var(--space-xs);
+    --callout-label: var(--text-secondary);
+    --callout-name-size: var(--font-size-20);
+    --callout-ring-size: var(--space-4xl);
+    --callout-ring-width: 2px;
+    --callout-ring: var(--line-bright);
+    --callout-halo-width: var(--space-sm);
+    --callout-halo: var(--surface-1);
+    --callout-ring-next: var(--accent-primary);
+    --callout-ring-next-fill: transparent;
+    --callout-ring-done-fill: var(--surface-3);
+    --necklace-gap: var(--space-md);
+    --necklace-pearl-gap: 84px;
+    --necklace-pad-x: var(--space-xl);
+    --necklace-pearl-inner-gap: var(--space-xs);
+    --necklace-track: var(--line-strong);
+    --necklace-track-width: 1px;
+    --necklace-label: var(--text-secondary);
+    --necklace-next-label: var(--accent-primary);
+    --necklace-back-size: var(--font-size-24);
+    --necklace-number-font: var(--font-display);
+    --necklace-number-size: var(--font-size-12);
+    --necklace-pearl-size: 28px;
+    --necklace-next-size: 40px;
+    --necklace-pearl-fill: var(--surface-3);
+    --necklace-pearl-edge: var(--line-emphasis);
+    --necklace-pearl-edge-width: 1px;
+    --necklace-on-show-edge: var(--text-primary);
+    --necklace-next-edge: var(--accent-primary);
+    --necklace-rank-size: 8px;
+    --necklace-rank-edge: var(--accent-primary);
+    --necklace-rank-fill: var(--accent-primary);
+
+    --headlines-gap: 8px;
+    --headlines-right: 48px;
+    --headlines-bottom: 136px;
+    --headlines-font: var(--font-display);
+    --headlines-kicker-size: 11px;
+    --headlines-kicker-weight: var(--font-weight-semibold);
+    --headlines-kicker-tracking: var(--letter-spacing-wide);
+    --headlines-kicker-case: uppercase;
+    --headlines-kicker: var(--text-muted);
+    --headlines-item-size: 14px;
+    --headlines-item-weight: var(--font-weight-medium);
+    --headlines-item: var(--text-secondary);
+    --headlines-item-hover: var(--text-primary);
+}

@@ -5,7 +5,7 @@
  */
 
 p {
-    font-size: 16px;
+    font-size: var(--font-size-16);
     text-transform: initial;
 }
 i,
@@ -14,7 +14,7 @@ em {
 }
 b,
 strong {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
 }
 ul,
 ol {
@@ -22,44 +22,44 @@ ol {
     flex-direction: column;
     list-style: disc;
     padding-left: 1em;
-    margin: 10px 20px;
+    margin: var(--space-md) var(--space-xl);
 }
 li {
     display: list-item;
     text-transform: initial;
 }
 h1 {
-    font-size: 48px;
+    font-size: var(--font-size-48);
 }
 h2 {
-    font-size: 42px;
+    font-size: var(--font-size-42);
 }
 h3 {
-    font-size: 36px;
+    font-size: var(--font-size-36);
 }
 h4 {
-    font-size: 30px;
+    font-size: var(--font-size-30);
 }
 h5 {
-    font-size: 24px;
+    font-size: var(--font-size-24);
 }
 h6 {
-    font-size: 18px;
+    font-size: var(--font-size-18);
 }
 .txt-xs {
-    font-size: 12px;
+    font-size: var(--font-size-12);
 }
 .txt-sm {
-    font-size: 14px;
+    font-size: var(--font-size-14);
 }
 .txt-md {
-    font-size: 16px;
+    font-size: var(--font-size-16);
 }
 .txt-lg {
-    font-size: 18px;
+    font-size: var(--font-size-18);
 }
 .txt-xl {
-    font-size: 20px;
+    font-size: var(--font-size-20);
 }
 .txt-left {
     text-align: left;
@@ -72,7 +72,7 @@ h6 {
 }
 
 .txt-error {
-    color: rgb(255, 100, 100);
+    color: var(--accent-danger-text);
 }
 
 .txt-multiline {

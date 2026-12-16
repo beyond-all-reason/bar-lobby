@@ -57,3 +57,16 @@ path = ["tests/fixtures/content-sdz/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Beyond All Reason contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+# The BAR planet renderer's own code, vendored unchanged for the planet scene; see SOURCE.md beside it.
+path = ["src/renderer/scene3d/stage/planet/vendor/config.js", "src/renderer/scene3d/stage/planet/vendor/effects.js", "src/renderer/scene3d/stage/planet/vendor/LICENSE"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Martijn (iX Studios), TimB and the Beyond All Reason Team"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["src/renderer/scene3d/stage/planet/vendor/SOURCE.md"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The BAR Lobby Authors"
+SPDX-License-Identifier = "MIT"

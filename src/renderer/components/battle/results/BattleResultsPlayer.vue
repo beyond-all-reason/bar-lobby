@@ -123,11 +123,11 @@ async function messagePlayer() {
     white-space: nowrap;
 }
 .me {
-    border-color: rgba(255, 255, 255, 0.35);
-    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--line-emphasis);
+    background: var(--surface-2);
     &.winner {
-        border-color: rgba(255, 215, 0, 0.5);
-        background: rgba(255, 215, 0, 0.08);
+        border-color: color-mix(in srgb, var(--accent-primary) 50%, transparent);
+        background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
     }
 }
 </style>

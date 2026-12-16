@@ -34,6 +34,41 @@ SPDX-License-Identifier: MIT
         <Button @click="nextBackground">
             {{ t("lobby.components.misc.debugSidebar.nextBackground") }} ({{ backgroundIndex + 1 }}/{{ backgrounds.length }})
         </Button>
+        <Button v-if="brandingLogic.packInstalled.value" @click="toggleBranded">
+            {{
+                brandingLogic.isBranded.value
+                    ? t("lobby.components.misc.debugSidebar.brandedOn")
+                    : t("lobby.components.misc.debugSidebar.brandedOff")
+            }}
+        </Button>
+        <Button v-if="infosStore.features.officialContent" @click="toggleOfficialContent">
+            {{
+                editionLogic.officialContent.value
+                    ? t("lobby.components.misc.debugSidebar.officialContentOn")
+                    : t("lobby.components.misc.debugSidebar.officialContentOff")
+            }}
+        </Button>
+        <!-- The campaign: open any mission of it, and pass or fail the one on show without playing it. -->
+        <template v-if="missionOptions.length">
+            <Select
+                :modelValue="shownMissionId"
+                :options="missionOptions"
+                optionLabel="label"
+                optionValue="id"
+                :label="t('lobby.components.misc.debugSidebar.campaignMission')"
+                :placeholder="t('lobby.components.misc.debugSidebar.campaignMissionPick')"
+                class="fullwidth"
+                @update:model-value="openMission"
+            />
+            <div class="pair">
+                <Button :disabled="!canFinish" @click="reportResult('victory')">{{
+                    t("lobby.components.misc.debugSidebar.passMission")
+                }}</Button>
+                <Button :disabled="!canFinish" @click="reportResult('failure')">{{
+                    t("lobby.components.misc.debugSidebar.failMission")
+                }}</Button>
+            </div>
+        </template>
 
         <Select
             :modelValue="gameStore.selectedGameVersion"
@@ -55,6 +90,7 @@ SPDX-License-Identifier: MIT
             @update:model-value="selectEngineVersion"
         />
         <Button @click="serverSettingsOpen = true">{{ t("lobby.components.misc.debugSidebar.lobbyServerSettings") }}</Button>
+        <Button v-for="tool in sceneDevToolsOffered" :key="tool.id" @click="sceneDevToolsOpen[tool.id] = true">{{ tool.label }}</Button>
         <Button @click="teamGameOpen = true">{{ t("lobby.components.misc.debugSidebar.teamGame") }}</Button>
         <Button :disabled="launchingEditor" @click="launchEditor('map')">{{ t("lobby.components.misc.debugSidebar.mapEditor") }}</Button>
         <Button :disabled="launchingEditor" @click="launchEditor('mission')">{{
@@ -87,7 +123,23 @@ import type { TeamGameEditor } from "@shared/team-game";
 import { alertRequestFailure } from "@renderer/utils/alert-request-failure";
 import { shellApi } from "@renderer/api/shell";
 import { brandingLogic } from "@renderer/logic/branding";
+import { CAMPAIGN_PATH } from "@renderer/composables/useCampaignRoute";
+import { useContentText } from "@renderer/composables/useContentText";
+import {
+    campaignFlow,
+    campaignFlowLogic,
+    canFinish,
+    currentCampaign,
+    devCampaign,
+    devMissions,
+    onShow,
+} from "@renderer/logic/campaign-flow";
+import { editionLogic } from "@renderer/logic/edition";
+import { infosStore } from "@renderer/store/infos.store";
 import { currentBackground } from "@renderer/logic/background";
+import { forgetScenePictures } from "@renderer/logic/scene";
+import { sceneDevToolsOffered } from "@renderer/logic/scene-driver";
+import type { MissionOutcome } from "@shared/content/campaign-progress";
 const { t } = useTypedI18n();
 
 const active = ref(false);
@@ -96,6 +148,7 @@ const teamGameOpen = ref(false);
 const launchingEditor = ref(false);
 
 const serverSettingsOpen = inject<Ref<boolean>>("serverSettingsOpen")!;
+const sceneDevToolsOpen = inject<Record<string, boolean>>("sceneDevToolsOpen")!;
 
 const router = useRouter();
 const routes = router.getRoutes().sort((a, b) => a.path.localeCompare(b.path));
@@ -140,6 +193,43 @@ function openSyncLobbyContentTool() {
 
 const backgrounds = brandingLogic.backgroundPool();
 const backgroundIndex = ref(backgrounds.findIndex((url) => url === currentBackground.value));
+
+// Branded or unbranded, as an install with no pack would look. The pictures are chosen again from the mode's pool.
+function toggleBranded() {
+    brandingLogic.toggleBrandedMode();
+    forgetScenePictures();
+    backgroundIndex.value = 0;
+    currentBackground.value = brandingLogic.backgroundPool()[0];
+}
+
+// Official content shown or not, as an edition without it would look. The campaign goes back to its select screen,
+// which is where that edition differs.
+function toggleOfficialContent() {
+    editionLogic.toggleOfficialContent();
+    campaignFlowLogic.toSelect();
+}
+
+// Every mission of the campaign the flow has open, or else of the first campaign, in the campaign's order, those the
+// save has not reached among them. Choosing one opens its overview, on the campaign's view.
+const text = useContentText();
+const missionOptions = computed(() =>
+    devMissions.value.map((entry) => ({
+        id: entry.id,
+        label: `${entry.number} · ${entry.id} · ${text(entry.titleKey, ...entry.language)}`,
+    }))
+);
+// The mission on show, while a campaign's mission is.
+const shownMissionId = computed(() => (campaignFlow.step !== "select" && currentCampaign.value ? onShow.value?.id : undefined));
+async function openMission(missionId: string) {
+    if (!devCampaign.value) return;
+    campaignFlowLogic.openMission(devCampaign.value, missionId);
+    if (router.currentRoute.value.path !== CAMPAIGN_PATH) await router.push(CAMPAIGN_PATH);
+}
+
+// A win or a loss for the mission on show, recorded and shown as a played one is. Not while a result is on show.
+async function reportResult(outcome: MissionOutcome) {
+    if (canFinish.value) await campaignFlowLogic.finish(outcome);
+}
 
 function nextBackground() {
     if (!backgrounds.length) return;
@@ -188,18 +278,26 @@ function causeError() {
     width: 300px;
     height: 100%;
     z-index: 15;
-    background: #111;
-    border-left: 1px solid #222;
+    background: var(--bg);
+    border-left: 1px solid var(--line-strong);
     transform: translateX(100%);
     transition: transform 0.1s;
-    padding: 10px;
+    padding: var(--space-md);
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    gap: 10px;
+    gap: var(--space-md);
     &.active {
         transform: translateX(0);
-        box-shadow: -5px 0 5px rgba(0, 0, 0, 0.5);
+        box-shadow: -5px 0 5px var(--shadow-3);
+    }
+    // Two buttons side by side, sharing the row.
+    .pair {
+        display: flex;
+        gap: var(--space-md);
+        > * {
+            flex: 1;
+        }
     }
     .toggle {
         position: absolute;
@@ -207,13 +305,13 @@ function causeError() {
         left: 0;
         :deep(.button) {
             transform: translateX(-100%);
-            background: #111;
-            border: 1px solid #222;
+            background: var(--bg);
+            border: 1px solid var(--line-strong);
             border-right: none;
             border-bottom: none;
-            box-shadow: -5px 2px 5px rgba(0, 0, 0, 0.5);
+            box-shadow: -5px 2px 5px var(--shadow-3);
             &:hover {
-                background: #222;
+                background: var(--bg-2);
             }
         }
     }

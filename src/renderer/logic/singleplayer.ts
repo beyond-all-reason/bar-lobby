@@ -17,6 +17,7 @@ import { singleplayerStore, singleplayerActions } from "@renderer/store/singlepl
 import { CampaignState, campaignState as stateOf, campaignVariables, hasWon, ItemProgress, MissionOutcome } from "@shared/content/campaign-progress";
 import { chosenDifficulty, ReportedResult, SaveCompatibility, saveCompatibility, SaveFailure, saveKey, SaveVariables, SaveVariableValue, SingleplayerSave } from "@shared/content/save";
 import { describeCompatibility, isCompatible } from "@shared/content/compatibility";
+import type { MissionEnded } from "@shared/content/mission-result";
 import { FALLBACK_LOCALE, type LanguageTables, resolveContentText } from "@shared/content/content-text";
 import { type Compatibility, DEV_COMPATIBILITY, DIFFICULTIES, type Difficulty, type ItemCompatibility } from "@shared/content/schema/common";
 import type {
@@ -54,6 +55,7 @@ export function initSingleplayerLogic() {
 
     singleplayerApi.onSaveChanged(({ item, save }) => inOrder(() => singleplayerActions.saveChanged(saveKey(item.kind, item), save)));
     singleplayerApi.onSuspendedChanged(({ item, suspended }) => singleplayerActions.suspendedChanged(saveKey(item.kind, item), suspended));
+    singleplayerApi.onMissionEnded(missionEnded);
     logUnplayable();
     isInitialized = true;
 }
@@ -290,10 +292,10 @@ async function setDifficulty(kind: SingleplayerKind, item: SingleplayerItemRef, 
 }
 
 /**
- * Records the result of a played campaign mission, with the variables the mission reported. Whatever reports
- * a finished game calls this, as do the pass and fail buttons until missions can be launched. `finishedNow`
- * is true when this result is the one that finished the campaign. A result that couldn't be saved leaves the
- * state as it was.
+ * Records the result of a played campaign mission, with the variables the mission reported. The pass and fail
+ * buttons call this; the result of a game that was played is recorded by missionEnded. `finishedNow` is true
+ * when this result is the one that finished the campaign. A result that couldn't be saved leaves the state as
+ * it was.
  */
 async function recordCampaignResult(campaign: SingleplayerCampaign, missionId: string, outcome: MissionOutcome, variables?: SaveVariables): Promise<{ state: CampaignState; finishedNow: boolean }> {
     const wasFinished = campaignCompleted(campaign);
@@ -306,6 +308,42 @@ async function recordCampaignResult(campaign: SingleplayerCampaign, missionId: s
 // Records the result of a played scenario or tutorial, the same way as recordCampaignResult.
 async function recordItemResult(item: ItemRef, outcome: MissionOutcome) {
     await saveResult(item.kind, item, { missionId: item.id, outcome });
+}
+
+/**
+ * Told of each mission's game once it has closed. A listener is called before the game's result is recorded,
+ * so it sees the progress the mission was launched from. What it gives back is called once the result is in
+ * the save, or at once for a game with no result.
+ */
+export type MissionEndListener = (ended: MissionEnded) => (() => void) | undefined;
+
+const missionEndListeners = new Set<MissionEndListener>();
+
+// Gives the function that stops the listener being told.
+function onMissionEnded(listener: MissionEndListener) {
+    missionEndListeners.add(listener);
+
+    return () => {
+        missionEndListeners.delete(listener);
+    };
+}
+
+/**
+ * A launched mission's game has closed, as main reports it. A game that was won or lost has its result recorded
+ * here, once, whichever view launched it, as one reported by hand is, with the variables a campaign's mission
+ * reported. A game with no result, which the player quit, records nothing.
+ */
+async function missionEnded(ended: MissionEnded) {
+    const afterwards = [...missionEndListeners].map((listener) => listener(ended));
+    if (ended.result) {
+        const { outcome, variables } = ended.result;
+        // Variables are a campaign's: a scenario or tutorial has nowhere to keep them.
+        const reported = ended.item.kind === "campaign" && variables ? { variables } : {};
+        await saveResult(ended.item.kind, ended.item, { missionId: ended.missionId, outcome, ...reported });
+    }
+    for (const then of afterwards) {
+        then?.();
+    }
 }
 
 async function deleteSave(kind: SingleplayerKind, ref: SingleplayerItemRef) {
@@ -504,8 +542,8 @@ function chooseVersions(kind: SingleplayerKind, item: SingleplayerItemRef, missi
 }
 
 // Starts a mission, or says why main didn't. Main checks again what the views only showed. A save main found it
-// can't use is marked as such, as when it refuses a result. No result is read back after the game yet, so Pass
-// and Fail still record one. Outside dev mode, launch picks the engine and game.
+// can't use is marked as such, as when it refuses a result. Once the game has closed main reports how the mission
+// ended, to missionEnded. Outside dev mode, launch picks the engine and game.
 async function launch(kind: SingleplayerKind, item: SingleplayerItemRef, missionId?: string): Promise<TranslationKey | undefined> {
     const versions = settingsStore.devMode ? chosenVersions(kind, item, missionId) : {};
     const launched = await fromMain<void, SingleplayerLaunchFailure>(() => singleplayerApi.launch(kind, item, missionId, me.username, versions), launchFailureKeys, "launch_failed");
@@ -571,6 +609,7 @@ export const singleplayerLogic = {
     tutorialsCompleted,
     recordCampaignResult,
     recordItemResult,
+    onMissionEnded,
     deleteSave,
     deleteTutorialSaves,
     deleteUnusableTutorialSaves,

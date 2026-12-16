@@ -66,39 +66,39 @@ function toggle() {
 .ally-team {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: var(--space-sm);
     min-width: 0;
 }
 .header {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 5px 8px;
-    font-weight: 600;
-    background: rgba(255, 255, 255, 0.05);
+    gap: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    font-weight: var(--font-weight-semibold);
+    background: var(--surface-1);
     border: 1px solid transparent;
-    border-bottom-color: rgba(255, 255, 255, 0.1);
+    border-bottom-color: var(--line-subtle);
     &.collapsible {
         cursor: pointer;
         &:hover {
-            background: rgba(255, 255, 255, 0.1);
+            background: var(--surface-3);
         }
     }
 }
 .mine .header {
-    border-color: rgba(255, 255, 255, 0.35);
-    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--line-emphasis);
+    background: var(--surface-2);
 }
 .winner .header {
-    border-bottom-color: rgba(255, 215, 0, 0.6);
+    border-bottom-color: color-mix(in srgb, var(--accent-primary) 60%, transparent);
 }
 .crown,
 .winner-label {
-    color: gold;
+    color: var(--accent-primary);
 }
 .winner-label {
     text-transform: uppercase;
-    font-size: 14px;
+    font-size: var(--font-size-14);
 }
 .count {
     margin-left: auto;
@@ -107,6 +107,6 @@ function toggle() {
 .members {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: var(--space-xs);
 }
 </style>

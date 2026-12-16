@@ -56,7 +56,7 @@ const gameTypeOptions: GameType[] = [
     flex-flow: row wrap;
 }
 .game-type-option {
-    padding: 6px;
+    padding: var(--space-sm);
     flex-grow: 0;
 }
 </style>

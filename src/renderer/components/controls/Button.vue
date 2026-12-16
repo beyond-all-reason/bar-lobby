@@ -57,9 +57,9 @@ async function onClick() {
     &.slim {
         min-height: unset;
         align-self: center;
-        border-radius: 2px;
-        font-size: 14px;
-        font-weight: 300;
+        border-radius: var(--radius-sm);
+        font-size: var(--font-size-14);
+        font-weight: var(--font-weight-light);
     }
 }
 .p-button {
@@ -67,33 +67,33 @@ async function onClick() {
     height: 100%;
     display: flex;
     justify-content: center;
-    padding: 0 8px;
+    padding: 0 var(--space-md);
 }
 
 $btnColors: (
-    "blue": rgb(14, 109, 199),
-    "red": rgb(165, 30, 30),
-    "green": rgb(120, 189, 57),
-    "yellow": rgb(243, 213, 79),
-    "purple": rgb(199, 14, 199),
-    "orange": rgb(199, 109, 14),
-    "black": rgb(0, 0, 0),
-    "white": rgb(255, 255, 255),
-    "gray": rgb(128, 128, 128),
+    "blue": var(--accent-info),
+    "red": var(--accent-danger),
+    "green": var(--accent-confirm),
+    "yellow": var(--accent-primary),
+    "purple": var(--state-choice),
+    "orange": var(--state-limited),
+    "black": var(--bg),
+    "white": var(--text-primary),
+    "gray": var(--text-muted),
 );
 
 @each $colorKey, $color in $btnColors {
     .control.#{$colorKey} {
-        background-color: rgba($color, 0.6);
-        border-color: rgba(255, 255, 255, 0.15);
+        background-color: color-mix(in srgb, #{$color} 60%, transparent);
+        border-color: var(--line-strong);
         box-shadow:
-            1px 1px 3px rgba(49, 47, 47, 0.1),
-            inset 0 -17px 0 rgba(0, 0, 0, 0.05);
+            1px 1px 3px var(--shadow-1),
+            inset 0 -17px 0 var(--shadow-1);
         &:hover {
-            background-color: rgba($color, 0.8);
+            background-color: color-mix(in srgb, #{$color} 80%, transparent);
             box-shadow:
-                1px 1px 3px rgba(0, 0, 0, 0.1),
-                inset 0 -17px 0 rgba(0, 0, 0, 0.05);
+                1px 1px 3px var(--shadow-1),
+                inset 0 -17px 0 var(--shadow-1);
         }
     }
 }

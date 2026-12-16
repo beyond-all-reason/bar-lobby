@@ -41,7 +41,7 @@ const open = ref(false);
 summary {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-md);
     cursor: pointer;
     list-style: none;
     &::-webkit-details-marker {

@@ -310,7 +310,7 @@ function resetResize() {
     box-sizing: border-box;
     transition: all 0.1s ease;
     will-change: transform, width, height, top, left;
-    border: 2px dashed rgba(255, 255, 255, 0.8);
+    border: 2px dashed var(--text-primary);
 
     &.dragging,
     &.resizing {
@@ -321,9 +321,9 @@ function resetResize() {
     &.dragging,
     &.resizing {
         box-shadow:
-            0 0 8px rgba(200, 200, 200, 0.6),
-            0 0 15px rgba(200, 200, 200, 0.5);
-        background-color: rgba(200, 200, 200, 0.3);
+            0 0 8px var(--highlight-3),
+            0 0 15px var(--highlight-3);
+        background-color: var(--surface-4);
     }
 }
 
@@ -332,8 +332,8 @@ function resetResize() {
     display: flex;
     justify-content: center;
     align-items: center;
-    color: white;
-    font-size: 1.5rem;
+    color: var(--text-primary);
+    font-size: var(--font-size-24);
     position: relative;
 
     cursor:
@@ -343,24 +343,24 @@ function resetResize() {
 
 .box-tooltip-side,
 .box-tooltip-corner {
-    border-radius: 100%;
+    border-radius: var(--radius-round);
     position: absolute;
 }
 
 .box-tooltip-side:hover,
 .box-tooltip-corner:hover {
     box-shadow:
-        0 0 8px rgba(200, 200, 200, 0.4),
-        0 0 15px rgba(200, 200, 200, 0.3);
-    background-color: rgba(200, 200, 200, 0.3);
+        0 0 8px var(--highlight-3),
+        0 0 15px var(--highlight-2);
+    background-color: var(--surface-4);
 }
 
 .box-tooltip-side:active,
 .box-tooltip-corner:active {
     box-shadow:
-        0 0 8px rgba(200, 200, 200, 0.6),
-        0 0 15px rgba(200, 200, 200, 0.5);
-    background-color: rgba(200, 200, 200, 0.6);
+        0 0 8px var(--highlight-3),
+        0 0 15px var(--highlight-3);
+    background-color: var(--surface-6);
 }
 
 .box.disabled .box-tooltip-side:hover,
@@ -462,24 +462,24 @@ $sideLength: calc(100% - $sideWidth);
     0%,
     100% {
         box-shadow:
-            0 0 8px rgba(200, 200, 200, 0.4),
-            0 0 15px rgba(200, 200, 200, 0.3);
-        background-color: rgba(200, 200, 200, 0.1);
+            0 0 8px var(--highlight-3),
+            0 0 15px var(--highlight-2);
+        background-color: var(--surface-1);
     }
     50% {
         box-shadow:
-            0 0 15px rgba(200, 200, 200, 0.5),
-            0 0 25px rgba(200, 200, 200, 0.4);
-        background-color: rgba(200, 200, 200, 0.15);
+            0 0 15px var(--highlight-3),
+            0 0 25px var(--highlight-3);
+        background-color: var(--surface-2);
     }
 }
 
 .highlight {
-    border: 2px dashed rgba(255, 255, 255, 1);
+    border: 2px dashed var(--text-primary);
     box-shadow:
-        0 0 15px rgba(200, 200, 200, 0.5),
-        0 0 25px rgba(200, 200, 200, 0.4);
-    background-color: rgba(200, 200, 200, 0.15);
+        0 0 15px var(--highlight-3),
+        0 0 25px var(--highlight-3);
+    background-color: var(--surface-2);
     // animation: subtleGlow 1.5s infinite ease-in-out; // super resource intensive unfortunately
     transition: all 0.2s ease;
     will-change: width, height, top, left;

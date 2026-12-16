@@ -172,32 +172,32 @@ async function runAction(action: ServerAction | undefined) {
     z-index: 20;
     min-width: 100%;
     white-space: nowrap;
-    background: #111;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    box-shadow: 0 5px 10px rgba(0, 0, 0, 0.5);
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 5px 10px var(--shadow-3);
 
     // Button's own active prop applies a class that nothing styles, so the
     // current entry is marked here instead.
     .current {
-        background-color: rgba(255, 255, 255, 0.25);
-        font-weight: bold;
+        background-color: var(--surface-5);
+        font-weight: var(--font-weight-bold);
     }
 }
 
 .server-status-dot {
-    font-size: 12px;
-    margin-right: 4px;
+    font-size: var(--font-size-12);
+    margin-right: var(--space-sm);
 
     &.online {
-        color: rgb(121, 226, 0);
+        color: var(--data-positive);
     }
 
     &.busy {
-        color: rgb(226, 170, 0);
+        color: var(--accent-primary);
     }
 
     &.offline {
-        color: rgb(216, 46, 46);
+        color: var(--accent-danger-text);
     }
 }
 </style>
