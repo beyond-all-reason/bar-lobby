@@ -42,7 +42,7 @@ describe("Main Process Lifecycle", () => {
         logService: { registerIpcHandlers: vi.fn() },
         infoService: { registerIpcHandlers: vi.fn() },
         authService: { init: vi.fn().mockResolvedValue(undefined), registerIpcHandlers: vi.fn() },
-        accountLinkService: { init: vi.fn(), registerIpcHandlers: vi.fn() },
+        accountLinkService: { registerIpcHandlers: vi.fn() },
         tachyonService: { registerIpcHandlers: vi.fn() },
         shellService: { registerIpcHandlers: vi.fn() },
         miscService: { registerIpcHandlers: vi.fn() },

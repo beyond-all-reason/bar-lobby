@@ -205,7 +205,6 @@ app.whenReady().then(async () => {
     // After content, which lists the installed engines. Not awaited: launches and the settings view wait for it.
     void engineConfig.init();
     await Promise.all([authService.init(), replaysService.init(), autoUpdaterService.init()]);
-    accountLinkService.init();
 
     // Before the window maps, so the desktop can find its icon on native Wayland.
     installAppImageDesktopEntry(windowIcon());

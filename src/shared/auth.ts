@@ -14,11 +14,13 @@ export interface AuthState {
 
 /**
  * Something the renderer does after signing in and before going online, in the order given. The list is nearly
- * empty for now. It is where policy steps go once the server decides on them, such as accepting the terms, before
- * or after the account is created. `noop` only shows the runner works: dev mode adds it to every Steam sign-in.
- * `offerLink` asks, once, whether to link the account this install last signed in to through the browser.
+ * empty for now. It is where policy steps go once the server decides on them, before or after the account is
+ * created. `noop` only shows the runner works: dev mode adds it to every Steam sign-in.
+ *
+ * A step can't wait for the player. The automatic sign-in at startup runs before there is a UI to answer in, and
+ * the UI waits for it.
  */
-export type BeforeOnlineStep = { kind: "noop" } | { kind: "offerLink"; localName: string };
+export type BeforeOnlineStep = { kind: "noop" };
 
 export interface SignInResult {
     steps: BeforeOnlineStep[];

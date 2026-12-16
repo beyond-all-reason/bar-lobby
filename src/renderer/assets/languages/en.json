@@ -3156,10 +3156,6 @@
                 }
             },
             "accountLink": {
-                "offerTitle": "Link your BAR account?",
-                "offerBody": "This computer was last signed in to the BAR account below. You can link it to your Steam account, so that both are one account.",
-                "offerLink": "Link accounts",
-                "offerLater": "Not now",
                 "signingInTitle": "Sign in to your BAR account",
                 "signingInBody": "Sign in to the BAR account you want to link in the browser window that just opened.",
                 "confirmTitle": "Link these two accounts?",

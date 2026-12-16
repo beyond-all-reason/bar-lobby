@@ -610,13 +610,13 @@ describe("auth session policy", () => {
         it("adds the steps other services register, and skips one that fails", async () => {
             steam.acquire.mockResolvedValueOnce(steamToken("1"));
             const { authService } = await loadService();
-            authService.addBeforeOnlineStep(async () => ({ kind: "offerLink", localName: "Old" }));
+            authService.addBeforeOnlineStep(async () => ({ kind: "noop" }));
             authService.addBeforeOnlineStep(async () => {
                 throw new Error("user info down");
             });
             authService.addBeforeOnlineStep(async () => undefined);
 
-            await expect(signIn(true)).resolves.toEqual({ steps: [{ kind: "offerLink", localName: "Old" }] });
+            await expect(signIn(true)).resolves.toEqual({ steps: [{ kind: "noop" }] });
         });
 
         it("ends the session after a link without signing out, ready to sign in again", async () => {

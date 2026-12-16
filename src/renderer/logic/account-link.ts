@@ -60,38 +60,10 @@ async function confirm() {
 
 function close() {
     const { step } = accountLinkStore.flow;
-    if (step === "offer") return answer(false);
     // Linking can't be called back once sent, so its outcome still shows.
     if (step === "linking") return;
     if (step === "confirm") void accountLinkApi.cancel().catch(() => undefined);
     accountLinkActions.set({ step: "idle" });
 }
 
-let answerOffer: (() => void) | undefined;
-
-/**
- * The one-time question after a Steam sign-in. It waits for an answer, so going online follows it, but not for the
- * link itself: that runs alongside, and goes online again when it's done.
- */
-function offer(localName: string): Promise<void> {
-    accountLinkActions.set({ step: "offer", localName });
-
-    return new Promise((resolve) => {
-        answerOffer = resolve;
-    });
-}
-
-function answer(link: boolean) {
-    // Either way the question isn't asked again; the settings still offer linking.
-    void accountLinkApi.dismissPrompt().catch(() => undefined);
-    const resolve = answerOffer;
-    answerOffer = undefined;
-    if (link) {
-        void start();
-    } else {
-        accountLinkActions.set({ step: "idle" });
-    }
-    resolve?.();
-}
-
-export const accountLinkLogic = { getStatus, start, confirm, close, offer, answer };
+export const accountLinkLogic = { getStatus, start, confirm, close };

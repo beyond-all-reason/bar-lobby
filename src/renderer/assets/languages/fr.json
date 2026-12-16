@@ -5161,10 +5161,6 @@
                 }
             },
             "accountLink": {
-                "offerTitle": null,
-                "offerBody": null,
-                "offerLink": null,
-                "offerLater": null,
                 "signingInTitle": null,
                 "signingInBody": null,
                 "confirmTitle": null,

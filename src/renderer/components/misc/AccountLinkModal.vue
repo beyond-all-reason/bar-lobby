@@ -7,24 +7,7 @@ SPDX-License-Identifier: MIT
 <template>
     <Modal :modelValue="flow.step !== 'idle'" :title="title" @update:modelValue="(open: boolean) => !open && accountLinkLogic.close()">
         <div class="account-link flex-col gap-md">
-            <template v-if="flow.step === 'offer'">
-                <div>{{ t("lobby.components.accountLink.offerBody") }}</div>
-                <div class="account">
-                    <img :src="brandingLogic.logoMark()" class="account-icon" />
-                    <span class="account-name">{{ flow.localName }}</span>
-                    <span class="account-tag">{{ t("lobby.components.accountLink.barTag") }}</span>
-                </div>
-                <div class="flex-row gap-md">
-                    <Button class="fullwidth" @click="accountLinkLogic.answer(false)">{{
-                        t("lobby.components.accountLink.offerLater")
-                    }}</Button>
-                    <Button class="fullwidth green" @click="accountLinkLogic.answer(true)">{{
-                        t("lobby.components.accountLink.offerLink")
-                    }}</Button>
-                </div>
-            </template>
-
-            <div v-else-if="flow.step === 'signingIn'">{{ t("lobby.components.accountLink.signingInBody") }}</div>
+            <div v-if="flow.step === 'signingIn'">{{ t("lobby.components.accountLink.signingInBody") }}</div>
 
             <template v-else-if="flow.step === 'confirm'">
                 <div>{{ t("lobby.components.accountLink.confirmBody") }}</div>
@@ -74,8 +57,6 @@ const flow = computed(() => accountLinkStore.flow);
 
 const title = computed(() => {
     switch (flow.value.step) {
-        case "offer":
-            return t("lobby.components.accountLink.offerTitle");
         case "signingIn":
             return t("lobby.components.accountLink.signingInTitle");
         case "linking":

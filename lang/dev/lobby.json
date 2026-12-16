@@ -1325,10 +1325,6 @@
                 }
             },
             "accountLink": {
-                "offerTitle": "Lnik your BAR anccout?",
-                "offerBody": "Tihs coputemr was lsat sgneid in to the BAR anccout boelw. You can lnik it to your Steam anccout, so that both are one anccout.",
-                "offerLink": "Lnik atucocns",
-                "offerLater": "Not now",
                 "signingInTitle": "Sign in to your BAR anccout",
                 "signingInBody": "Sign in to the BAR anccout you wnat to lnik in the bwerosr wnodiw that jsut opened.",
                 "confirmTitle": "Lnik teshe two atucocns?",

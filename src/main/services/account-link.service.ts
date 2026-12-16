@@ -2,7 +2,6 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { getLobbyServer } from "@main/config/server";
 import { AccountLinkError, type AuthorizationServerMetadata, authenticate, fetchAuthorizationServerMetadata, fetchUserInfo, requestAccountLink, TokenRequestError } from "@main/oauth2/oauth2";
 import { accountService } from "@main/services/account.service";
 import { authService } from "@main/services/auth.service";
@@ -10,7 +9,7 @@ import { steamService } from "@main/services/steam.service";
 import { ipcMain } from "@main/typed-ipc";
 import { logger } from "@main/utils/logger";
 import { overIpc } from "@main/utils/over-ipc";
-import type { BeforeOnlineStep, LinkCandidates, LinkErrorCode, LinkStatus } from "@shared/auth";
+import type { LinkCandidates, LinkErrorCode, LinkStatus } from "@shared/auth";
 
 const log = logger("account-link.service.ts");
 
@@ -108,29 +107,6 @@ function cancel() {
     linkToken = undefined;
 }
 
-/**
- * Offered once per Steam profile: the browser sign-in this install keeps in `local`, for the same server, is
- * someone the Steam account isn't linked to yet. User info answers that before the socket opens.
- */
-async function offerLinkStep(): Promise<BeforeOnlineStep | undefined> {
-    if (accountService.isLinked() || accountService.wasLinkPromptShown()) return undefined;
-
-    const local = await accountService.readStandaloneIdentity(getLobbyServer());
-    if (!local) return undefined;
-
-    const meta = await fetchAuthorizationServerMetadata();
-    if (!canLink(meta)) return undefined;
-
-    const steamAccount = await fetchUserInfo(meta, await authService.getAccessToken());
-    if (steamAccount.sub === local.userId) return undefined;
-
-    return { kind: "offerLink", localName: local.displayName || local.username };
-}
-
-function init() {
-    authService.addBeforeOnlineStep(offerLinkStep);
-}
-
 function registerIpcHandlers() {
     ipcMain.handle("auth:link:status", () => overIpc(status, reasonOf));
     ipcMain.handle("auth:link:begin", () => overIpc(begin, reasonOf));
@@ -140,7 +116,6 @@ function registerIpcHandlers() {
 }
 
 export const accountLinkService = {
-    init,
     registerIpcHandlers,
     status,
     begin,

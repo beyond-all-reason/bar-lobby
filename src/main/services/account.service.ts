@@ -2,12 +2,11 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { getProfileConfigPath, LOCAL_PROFILE_ID } from "@main/config/app";
+import { getProfileConfigPath } from "@main/config/app";
 import { FileStore } from "@main/json/file-store";
 import { accountSchema } from "@main/json/model/account";
 import { logger } from "@main/utils/logger";
 import { safeStorage } from "electron";
-import fs from "fs/promises";
 import path from "path";
 import type { Static } from "@sinclair/typebox";
 import type { StoredIdentity } from "@main/model/user";
@@ -24,10 +23,8 @@ export interface StoredTokens {
     server: string;
 }
 
-const accountPath = (profileId?: string) => path.join(getProfileConfigPath(profileId), "account.json");
-
 async function init() {
-    accountStore = new FileStore<typeof accountSchema>(accountPath(), accountSchema);
+    accountStore = new FileStore<typeof accountSchema>(path.join(getProfileConfigPath(), "account.json"), accountSchema);
     await accountStore.init();
 }
 
@@ -117,19 +114,6 @@ async function markLinkPromptShown() {
     await accountStore.update({ linkPromptShown: true });
 }
 
-/**
- * Who the browser sign-in kept in the `local` profile belongs to, if one from this server is still stored. Read
- * straight from the file and never opened as a store: a Steam profile only looks at it, to offer linking it.
- */
-async function readStandaloneIdentity(server: string): Promise<StoredIdentity | undefined> {
-    try {
-        const stored = JSON.parse(await fs.readFile(accountPath(LOCAL_PROFILE_ID), "utf8")) as Partial<Account>;
-        return stored.refreshToken && stored.server === server && stored.identity?.userId ? stored.identity : undefined;
-    } catch {
-        return undefined;
-    }
-}
-
 // Signing out takes the identity with the credentials, so the next sign in
 // doesn't start by showing whoever used the client last.
 async function wipe() {
@@ -156,6 +140,5 @@ export const accountService = {
     wasLinkPromptShown,
     markLinked,
     markLinkPromptShown,
-    readStandaloneIdentity,
     wipe,
 };

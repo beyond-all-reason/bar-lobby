@@ -37,15 +37,12 @@ const mocks = vi.hoisted(() => ({
     getAccessToken: vi.fn(),
     renewNow: vi.fn(),
     discard: vi.fn(),
-    addStep: vi.fn(),
-    account: { linked: false, shown: false, standalone: undefined as unknown },
+    account: { linked: false, shown: false },
     markLinked: vi.fn(),
     markShown: vi.fn(),
-    readStandalone: vi.fn(),
 }));
 
 vi.mock("@main/utils/logger", () => ({ logger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
-vi.mock("@main/config/server", () => ({ getLobbyServer: () => "wss://server5.example" }));
 vi.mock("@main/typed-ipc", () => ({ ipcMain: { handle: vi.fn() } }));
 vi.mock("@main/services/steam.service", () => ({ steamService: { getStatus: () => ({ available: true, personaName: "SteamPersona" }) } }));
 vi.mock("@main/oauth2/oauth2", () => ({
@@ -62,7 +59,6 @@ vi.mock("@main/services/auth.service", () => ({
         getAccessToken: mocks.getAccessToken,
         renewSteamSessionNow: mocks.renewNow,
         discardSteamSessionAfterLink: mocks.discard,
-        addBeforeOnlineStep: mocks.addStep,
     },
 }));
 vi.mock("@main/services/account.service", () => ({
@@ -71,7 +67,6 @@ vi.mock("@main/services/account.service", () => ({
         wasLinkPromptShown: () => mocks.account.shown,
         markLinked: mocks.markLinked,
         markLinkPromptShown: mocks.markShown,
-        readStandaloneIdentity: mocks.readStandalone,
     },
 }));
 
@@ -93,7 +88,6 @@ beforeEach(() => {
     mocks.authenticate.mockResolvedValue({ token: "bar-b", expiresIn: 600 });
     mocks.userInfo.mockImplementation(async (_meta: unknown, token: string) => users[token]);
     mocks.link.mockResolvedValue(undefined);
-    mocks.readStandalone.mockResolvedValue(undefined);
     accountLinkService.cancel();
 });
 
@@ -170,32 +164,5 @@ describe("account linking", () => {
 
         expect(mocks.discard).not.toHaveBeenCalled();
         expect(mocks.markLinked).not.toHaveBeenCalled();
-    });
-});
-
-describe("the one-time offer to link", () => {
-    const offerLinkStep = () => {
-        accountLinkService.init();
-        return mocks.addStep.mock.lastCall![0] as () => Promise<unknown>;
-    };
-    const stored = { userId: "2", username: "hectate", displayName: "Hectate", countryCode: "" };
-
-    it("offers the browser sign-in stored on this install", async () => {
-        mocks.readStandalone.mockResolvedValue(stored);
-
-        await expect(offerLinkStep()()).resolves.toEqual({ kind: "offerLink", localName: "Hectate" });
-        expect(mocks.readStandalone).toHaveBeenCalledWith("wss://server5.example");
-    });
-
-    it.each([
-        ["no login is stored", () => mocks.readStandalone.mockResolvedValue(undefined)],
-        ["it's the same account", () => mocks.readStandalone.mockResolvedValue({ ...stored, userId: "1" })],
-        ["it was answered before", () => ((mocks.account.shown = true), mocks.readStandalone.mockResolvedValue(stored))],
-        ["the account is linked", () => ((mocks.account.linked = true), mocks.readStandalone.mockResolvedValue(stored))],
-        ["the server can't link", () => ((mocks.meta = { authorizationEndpoint: "a", tokenEndpoint: "t" }), mocks.readStandalone.mockResolvedValue(stored))],
-    ])("is skipped when %s", async (_case, arrange) => {
-        arrange();
-
-        await expect(offerLinkStep()()).resolves.toBeUndefined();
     });
 });
