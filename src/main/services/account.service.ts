@@ -20,6 +20,7 @@ export interface StoredTokens {
     token: string;
     refreshToken: string;
     expiresAt: number;
+    scope: string;
     server: string;
 }
 
@@ -57,7 +58,7 @@ async function readStoredValue(value: string, label: string): Promise<string> {
 
 // The server drops the old refresh token as soon as a renewal succeeds, so the
 // pair is written in a single update. Half-applied state locks the user out.
-async function saveTokens({ token, refreshToken, expiresAt, server }: StoredTokens) {
+async function saveTokens({ token, refreshToken, expiresAt, scope, server }: StoredTokens) {
     const encrypted = await safeStorage.isAsyncEncryptionAvailable();
     if (!encrypted) {
         log.warn("Encryption is not available, storing tokens in plain text");
@@ -70,6 +71,7 @@ async function saveTokens({ token, refreshToken, expiresAt, server }: StoredToke
         refreshToken: await encode(refreshToken),
         expiresAt,
         encrypted,
+        scope,
         server,
     });
 }
@@ -86,28 +88,36 @@ function getExpiresAt(): number {
     return accountStore.model.expiresAt;
 }
 
+function getScope(): string | undefined {
+    return accountStore.model.scope;
+}
+
 function getServer(): string | undefined {
     return accountStore.model.server;
 }
 
-async function saveIdentity(identity: StoredIdentity) {
-    await accountStore.update({ identity });
+async function saveIdentity(identity: StoredIdentity, server: string) {
+    await accountStore.update({ identity, identityServer: server });
 }
 
 function getIdentity(): StoredIdentity | undefined {
     return accountStore.model.identity;
 }
 
-function isLinked(): boolean {
-    return accountStore.model.linked === true;
+function getIdentityServer(): string | undefined {
+    return accountStore.model.identityServer;
+}
+
+function isLinked(server: string): boolean {
+    return accountStore.model.linkedServers?.includes(server) ?? false;
 }
 
 function wasLinkPromptShown(): boolean {
     return accountStore.model.linkPromptShown === true;
 }
 
-async function markLinked() {
-    await accountStore.update({ linked: true, linkPromptShown: true });
+async function markLinked(server: string) {
+    await accountStore.update({ linkedServers: [...new Set([...(accountStore.model.linkedServers ?? []), server])], linkPromptShown: true });
 }
 
 async function markLinkPromptShown() {
@@ -121,8 +131,10 @@ async function wipe() {
         token: "",
         refreshToken: "",
         expiresAt: 0,
+        scope: undefined,
         server: undefined,
         identity: undefined,
+        identityServer: undefined,
     });
 }
 
@@ -133,9 +145,11 @@ export const accountService = {
     getToken,
     getRefreshToken,
     getExpiresAt,
+    getScope,
     getServer,
     saveIdentity,
     getIdentity,
+    getIdentityServer,
     isLinked,
     wasLinkPromptShown,
     markLinked,

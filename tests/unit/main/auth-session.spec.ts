@@ -26,25 +26,40 @@ const oauth2 = vi.hoisted(() => ({
 }));
 
 const account = vi.hoisted(() => {
-    const state = { token: "", refreshToken: "", expiresAt: 0, server: undefined as string | undefined, identity: undefined as unknown, linked: false };
+    const state = {
+        token: "",
+        refreshToken: "",
+        expiresAt: 0,
+        server: undefined as string | undefined,
+        scope: undefined as string | undefined,
+        identity: undefined as unknown,
+        identityServer: undefined as string | undefined,
+        linkedOn: [] as string[],
+    };
 
     return {
         state,
         service: {
             init: vi.fn(async () => {}),
-            saveIdentity: vi.fn(async (identity: unknown) => void (state.identity = identity)),
+            saveIdentity: vi.fn(async (identity: unknown, server: string) => {
+                state.identity = identity;
+                state.identityServer = server;
+            }),
             getIdentity: () => state.identity,
-            saveTokens: vi.fn(async ({ token, refreshToken, expiresAt, server }: any) => {
+            getIdentityServer: () => state.identityServer,
+            saveTokens: vi.fn(async ({ token, refreshToken, expiresAt, scope, server }: any) => {
                 state.token = token;
                 state.refreshToken = refreshToken;
                 state.expiresAt = expiresAt;
+                state.scope = scope;
                 state.server = server;
             }),
             getToken: async () => state.token,
             getRefreshToken: async () => state.refreshToken,
             getExpiresAt: () => state.expiresAt,
+            getScope: () => state.scope,
             getServer: () => state.server,
-            isLinked: () => state.linked,
+            isLinked: (server: string) => state.linkedOn.includes(server),
             wipe: vi.fn(async () => {
                 state.token = "";
                 state.refreshToken = "";
@@ -88,6 +103,7 @@ const freshTokens = (suffix: string) => ({
     token: `access-${suffix}`,
     refreshToken: `refresh-${suffix}`,
     expiresIn: LIFETIME_SECONDS,
+    scope: "tachyon.lobby offline_access",
 });
 
 async function loadService() {
@@ -114,7 +130,9 @@ describe("auth session policy", () => {
         account.state.expiresAt = 0;
         account.state.server = undefined;
         account.state.identity = undefined;
-        account.state.linked = false;
+        account.state.scope = undefined;
+        account.state.identityServer = undefined;
+        account.state.linkedOn = [];
         lobby.server = "wss://server4.beyondallreason.info";
         steam.edition.steamApi = false;
         steam.available = true;
@@ -135,6 +153,17 @@ describe("auth session policy", () => {
 
         expect(account.service.saveTokens).toHaveBeenCalledWith(expect.objectContaining({ token: "access-1", refreshToken: "refresh-1" }));
         expect(account.state.refreshToken).toBe("refresh-1");
+    });
+
+    it("renews with the scope the refresh token was granted", async () => {
+        oauth2.authenticate.mockResolvedValue(freshTokens("1"));
+        oauth2.renewAccessToken.mockResolvedValue(freshTokens("2"));
+
+        await loadService();
+        await signIn();
+        await vi.advanceTimersByTimeAsync(RENEWAL_DUE_MS);
+
+        expect(oauth2.renewAccessToken).toHaveBeenCalledWith("refresh-1", "tachyon.lobby offline_access");
     });
 
     it("records which server issued the tokens", async () => {
@@ -415,7 +444,7 @@ describe("auth session policy", () => {
 
         await authService.setIdentity({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" });
 
-        expect(account.service.saveIdentity).toHaveBeenCalledWith({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" });
+        expect(account.service.saveIdentity).toHaveBeenCalledWith({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" }, lobby.server);
         expect(ipc.handlers.get("auth:identity")!()).toEqual({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" });
     });
 
@@ -637,7 +666,8 @@ describe("auth session policy", () => {
         });
 
         it("keeps the identity on disk once the account is linked", async () => {
-            account.state.linked = true;
+            account.state.linkedOn = [lobby.server];
+            account.state.identityServer = lobby.server;
             account.state.identity = { userId: "9", username: "kept", displayName: "Kept", countryCode: "" };
             steam.acquire.mockResolvedValueOnce(steamToken("1"));
             const { authService } = await loadService();
@@ -647,7 +677,20 @@ describe("auth session policy", () => {
             const identity = { userId: "1", username: "player", displayName: "Player", countryCode: "" };
             await authService.setIdentity(identity);
 
-            expect(account.service.saveIdentity).toHaveBeenCalledWith(identity);
+            expect(account.service.saveIdentity).toHaveBeenCalledWith(identity, lobby.server);
+        });
+
+        it("neither shows nor replaces a linked account's identity on another server", async () => {
+            account.state.linkedOn = [lobby.server];
+            account.state.identityServer = lobby.server;
+            account.state.identity = { userId: "9", username: "kept", displayName: "Kept", countryCode: "" };
+            lobby.server = "wss://other.example.com";
+            const { authService } = await loadService();
+
+            expect(ipc.handlers.get("auth:identity")!()).toBeUndefined();
+            await authService.setIdentity({ userId: "1", username: "player", displayName: "Player", countryCode: "" });
+
+            expect(account.service.saveIdentity).not.toHaveBeenCalled();
         });
 
         it("keeps nothing from a Steam sign in that finishes after sign out", async () => {

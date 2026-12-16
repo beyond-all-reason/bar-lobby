@@ -13,6 +13,9 @@ export const accountSchema = Type.Object({
     // Deliberately has no default: absent means the file predates this field and
     // we have to work out for ourselves whether the values are encrypted.
     encrypted: Type.Optional(Type.Boolean()),
+    // What the refresh token was granted for. Absent means the file predates this field, when only the basic
+    // scope was ever asked for.
+    scope: Type.Optional(Type.String()),
     // The server that issued the stored tokens. The active server can change
     // between runs without the user touching it, when config brings a new
     // default, and the tokens must not be offered to a server that didn't issue
@@ -29,9 +32,11 @@ export const accountSchema = Type.Object({
             countryCode: Type.String({ default: "" }),
         })
     ),
-    // A Steam profile's account has been linked to a BAR account. Its identity is then kept here like a
-    // browser sign-in's, since it no longer changes with every Steam session.
-    linked: Type.Optional(Type.Boolean()),
+    // The server the identity is from, as a Steam profile has no stored tokens to tell by.
+    identityServer: Type.Optional(Type.String()),
+    // The servers on which a Steam profile's account has been linked to a BAR account. The identity there is then
+    // kept here like a browser sign-in's, since it no longer changes with every Steam session.
+    linkedServers: Type.Optional(Type.Array(Type.String())),
     // The one-time offer to link a BAR account has been answered, either way.
     linkPromptShown: Type.Optional(Type.Boolean()),
 });

@@ -203,7 +203,7 @@
                 "playOffline": "Play Offline",
                 "needToLogIn": "log in?",
                 "needToLogInToAccess": "You need to log in to access online features.",
-                "steamUnavailable": "Steam isn't running or is offline, so you can't go online. Start Steam and sign in to it, then try again. You can still play offline.",
+                "steamUnavailable": "Steam isn't running or is offline, so you can't go online. Start Steam and sign in to it, then restart the client. You can still play offline.",
                 "steamDisabled": "Signing in with Steam is turned off on this server for now. You can still play offline.",
                 "steamRejected": "The server didn't accept your Steam sign-in. You can still play offline.",
                 "steamBanned": "This Steam account can't sign in to this server. You can still play offline.",
