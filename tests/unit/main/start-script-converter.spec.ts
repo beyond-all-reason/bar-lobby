@@ -2,7 +2,11 @@
 //
 // SPDX-License-Identifier: MIT
 
+import fs from "fs/promises";
+import os from "os";
+import path from "path";
 import zlib from "zlib";
+import { DemoParser } from "sdfz-demo-parser";
 import { describe, expect, it } from "vitest";
 
 import { BattleWithMetadata, GameModeID, StartPosType } from "@main/game/battle/battle-types";
@@ -152,5 +156,57 @@ describe("start script polygon startbox modoptions", () => {
             { x: 100, y: 140 },
             { x: 200, y: 200 },
         ]);
+    });
+});
+
+function buildMinimalSdfz(script: string): Buffer {
+    const scriptBuf = Buffer.from(script, "utf8");
+    const header = Buffer.alloc(352);
+    header.write("spring demofile", 0, "ascii");
+    header.writeInt32LE(5, 16);
+    header.writeInt32LE(352, 20);
+    header.write("test", 24, "ascii");
+    header.writeInt32LE(scriptBuf.length, 304);
+    return zlib.gzipSync(Buffer.concat([header, scriptBuf]));
+}
+
+describe("start script empty groups", () => {
+    it("omits [ais] when a skirmish has no bots", async () => {
+        const script = await startScriptConverter.generateScriptStr(twoTeamBattle({ startPosType: StartPosType.Fixed }));
+
+        expect(script).not.toMatch(/\[ais\]/i);
+        expect(script).not.toMatch(/\[ai\d+\]/i);
+        expect(script).toMatch(/\[player0\]\s*\{/);
+    });
+
+    it("produces a botless skirmish script that sdfz-demo-parser can parse", async () => {
+        const script = await startScriptConverter.generateScriptStr(twoTeamBattle({ startPosType: StartPosType.Fixed }));
+        const dir = await fs.mkdtemp(path.join(os.tmpdir(), "bar-lobby-sdfz-"));
+        const demoPath = path.join(dir, "botless.sdfz");
+
+        try {
+            await fs.writeFile(demoPath, buildMinimalSdfz(script));
+            const demo = await new DemoParser({ skipPackets: true }).parseDemo(demoPath);
+
+            expect(demo.info.ais).toEqual([]);
+            expect(demo.info.players).toHaveLength(2);
+        } finally {
+            await fs.rm(dir, { recursive: true, force: true });
+        }
+    });
+
+    it("omits any empty group arrays passed to generateScriptString", () => {
+        const script = startScriptConverter.generateScriptString({
+            gametype: "test",
+            mapname: "Test Map",
+            ishost: 1,
+            myplayername: "p1",
+            allyTeams: [],
+            teams: [],
+            players: [],
+            ais: [],
+        });
+
+        expect(script).not.toMatch(/\[(allyTeams|teams|players|ais)\]/i);
     });
 });
