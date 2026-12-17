@@ -192,6 +192,19 @@ function campaignSaveStatus(campaign: SingleplayerCampaign): SaveCompatibility |
     return save ? saveCompatibility(save, campaign.config.saveVersion) : "compatible";
 }
 
+const campaignSaveProblemKeys: Record<Exclude<ReturnType<typeof campaignSaveStatus>, "compatible">, TranslationKey> = {
+    older: "lobby.singleplayer.content.saveFromOlderVersion",
+    newer: "lobby.singleplayer.content.saveFromNewerVersion",
+    unusable: "lobby.singleplayer.content.campaignSaveUnusable",
+};
+
+// Why the campaign can't be played with the save it has, if it can't, as the message to show.
+function campaignSaveProblem(campaign: SingleplayerCampaign): TranslationKey | undefined {
+    const status = campaignSaveStatus(campaign);
+
+    return status === "compatible" ? undefined : campaignSaveProblemKeys[status];
+}
+
 // A save that can't be used counts as no progress until the player starts over.
 function campaignProgress(campaign: SingleplayerCampaign): ItemProgress {
     return (campaignSaveStatus(campaign) === "compatible" && saveOf("campaign", campaign)) || noProgress;
@@ -381,13 +394,15 @@ async function missionEnded(ended: MissionEnded) {
     }
 }
 
-async function deleteSave(kind: SingleplayerKind, ref: SingleplayerItemRef) {
+// Gives the message to show if it couldn't be deleted.
+async function deleteSave(kind: SingleplayerKind, ref: SingleplayerItemRef): Promise<TranslationKey | undefined> {
     const deleted = await fromMain(() => singleplayerApi.deleteSave(kind, ref), saveFailureKeys, "save_failed");
     if ("reason" in deleted) {
         singleplayerActions.saveFailed(saveKey(kind, ref), deleted.reason);
-        return;
+        return saveFailureKeys[deleted.reason];
     }
     await inOrder(() => singleplayerActions.saveRemoved(saveKey(kind, ref)));
+    return undefined;
 }
 
 // Deletes the save of every tutorial in one root, which are shown and completed as one group.
@@ -630,6 +645,7 @@ export const singleplayerLogic = {
     saveUnusable,
     refusedAsNewer,
     campaignSaveStatus,
+    campaignSaveProblem,
     campaignState,
     campaignStarted,
     startCampaign,

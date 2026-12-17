@@ -145,10 +145,11 @@ export const devCampaign = computed(() => currentCampaign.value ?? campaigns.val
 /** Development only: every mission of that campaign in its order, reached or not. */
 export const devMissions = computed<MissionEntry[]>(() => (devCampaign.value ? campaignEntries(devCampaign.value) : []));
 
-// The mission of the campaign left part-way, where it can be continued.
+// The mission of the campaign left part-way, where it can be continued. Its result goes in the campaign's save, so
+// main doesn't launch it over one that can't be used.
 function savedMissionOf(campaign: SingleplayerCampaign): string | undefined {
     const suspended = singleplayerLogic.suspendedOf("campaign", campaign);
-    return suspended && !suspended.unusable ? suspended.missionId : undefined;
+    return suspended && !suspended.unusable && singleplayerLogic.campaignSaveStatus(campaign) === "compatible" ? suspended.missionId : undefined;
 }
 
 /** Whether the player has the campaign under way: started and not finished, or with a mission to continue. */

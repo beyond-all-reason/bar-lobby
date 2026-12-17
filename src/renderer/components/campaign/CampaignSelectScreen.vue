@@ -46,15 +46,16 @@ every value is a token.
                 </div>
                 <h2 class="name">{{ text(campaign.config.titleKey, campaign.language) }}</h2>
                 <p class="pitch">{{ text(campaign.config.descriptionKey, campaign.language) }}</p>
-                <p v-if="unplayableNote(campaign)" class="status warning">{{ unplayableNote(campaign) }}</p>
+                <p v-if="warning(campaign)" class="status warning">{{ warning(campaign) }}</p>
                 <p v-else-if="started(campaign)" class="status">
                     {{ t("lobby.campaignFlow.nextMission", { mission: nextTitle(campaign) }) }}
                 </p>
-                <UiTenebriumButton @click="campaignFlowLogic.open(campaign)">
+                <UiTenebriumButton @click="openCampaign(campaign)">
                     {{ started(campaign) ? t("lobby.campaignFlow.continueCampaign") : t("lobby.campaignFlow.startCampaign") }}
                 </UiTenebriumButton>
             </section>
         </div>
+        <StartOverModal :campaign="startingOver" @close="startingOver = undefined" />
 
         <button class="main-menu" type="button" @click="router.push('/play/menu')">{{ t("lobby.campaignFlow.mainMenu") }}</button>
     </div>
@@ -62,6 +63,7 @@ every value is a token.
 
 <script lang="ts" setup>
 import { computed, ref } from "vue";
+import StartOverModal from "@renderer/components/campaign/StartOverModal.vue";
 import SteamOfferModal from "@renderer/components/campaign/SteamOfferModal.vue";
 import TutorialModal from "@renderer/components/campaign/TutorialModal.vue";
 import { useRouter } from "vue-router";
@@ -124,7 +126,17 @@ const nextTitle = (campaign: SingleplayerCampaign) => {
     const next = openingEntry(campaign);
     return next ? text(next.titleKey, ...next.language) : "";
 };
-const unplayableNote = (campaign: SingleplayerCampaign) => {
+
+// The campaign the player is asked to start over, as it can't be played with the save it has.
+const startingOver = ref<SingleplayerCampaign>();
+function openCampaign(campaign: SingleplayerCampaign) {
+    if (singleplayerLogic.campaignSaveProblem(campaign)) startingOver.value = campaign;
+    else campaignFlowLogic.open(campaign);
+}
+
+const warning = (campaign: SingleplayerCampaign) => {
+    const saveProblem = singleplayerLogic.campaignSaveProblem(campaign);
+    if (saveProblem) return t(saveProblem);
     const reason = singleplayerLogic.campaignUnplayable(campaign);
     if (!reason) return undefined;
     const { key, params } = singleplayerLogic.unplayableText(reason);

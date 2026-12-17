@@ -29,6 +29,7 @@ vi.mock("@renderer/logic/singleplayer", () => ({
         loadErrorOf: () => undefined,
         campaignState: () => ({ available: ["mission01"], completed: [], finished: false, removed: [] }),
         campaignCompleted: () => false,
+        campaignSaveProblem: () => undefined,
         campaignUnplayable: () => undefined,
         tutorialsCompleted,
     },
