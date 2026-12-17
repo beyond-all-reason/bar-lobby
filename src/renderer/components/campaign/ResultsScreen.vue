@@ -80,9 +80,7 @@ drawn when the result has it. Structure only; every value is a token.
                 </div>
                 <div class="buttons">
                     <template v-if="won">
-                        <UiButton type="neutral" size="small" @click="router.push('/play/menu')">{{
-                            t("lobby.campaignFlow.mainMenu")
-                        }}</UiButton>
+                        <UiButton type="neutral" size="small" @click="toMainMenu">{{ t("lobby.campaignFlow.mainMenu") }}</UiButton>
                         <UiButton type="neutral" size="small" disabled>{{ t("lobby.campaignFlow.battleStats") }}</UiButton>
                         <UiButton type="neutral" size="small" @click="campaignFlowLogic.retry()">{{
                             t("lobby.campaignFlow.replayMission")
@@ -125,6 +123,14 @@ const props = defineProps<{ result?: ShownMissionResult }>();
 
 const { t, locale } = useTypedI18n();
 const router = useRouter();
+
+// The results have been seen, so coming back is to campaign select. Reset only once the page has changed: the flow's
+// place is written to the address while the campaign is on show, which would call the change off. A result still to be
+// saved stays, as the player may be off to delete the save that can't take it.
+async function toMainMenu() {
+    await router.push("/play/menu");
+    if (!campaignFlow.unsaved) campaignFlowLogic.toSelect();
+}
 
 const won = computed(() => campaignFlow.outcome === "victory");
 const mission = computed(() => onShow.value && missionContentOf(onShow.value, locale.value));

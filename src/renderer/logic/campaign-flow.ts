@@ -279,6 +279,7 @@ export const campaignFlowLogic = {
     },
     /** Open a campaign on the mission to continue, or else its next. */
     open(campaign: SingleplayerCampaign) {
+        clearResult();
         campaignFlow.tutorial = undefined;
         campaignFlow.campaign = { source: campaign.source, rootId: campaign.rootId, id: campaign.id };
         campaignFlow.missionId = openingEntry(campaign)?.id;
