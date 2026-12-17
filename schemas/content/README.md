@@ -188,6 +188,17 @@ A campaign's missions are shown in the order `missions` lists them, with one exc
 
 By convention, ids are a name with a zero-padded number, such as `Mission01`, `Mission02` and so on, with enough digits for every mission. Ids like these keep their place in `missions` and also sort in the intended order.
 
+## Official campaigns are linear
+
+The client plays official campaigns in their own campaign screens, which expect a linear campaign: each mission leads to the next, and the last one in `missions` is the only final mission. This is a known and accepted limitation, as the official campaigns don't branch. In an official campaign that does branch, or that has optional missions:
+
+- The campaign screens count it as finished only once every mission is won, not once a `finalMission` is.
+- They can offer a mission that is locked or that a result has removed, and let the player start it.
+
+They also let the player replay any mission they have won, whatever `replayable` and `replayableMissions` say.
+
+These screens need to change before an official campaign can branch. The schema and saved progress already support branches. Custom campaigns don't use these screens, so none of this applies to them.
+
 ## Ids are permanent
 
 Saved progress is keyed by campaign id and records mission ids. Once content is released, renaming a campaign or mission id loses players' progress for it.
