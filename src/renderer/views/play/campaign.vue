@@ -66,7 +66,10 @@ function place() {
     show(placement.value);
 }
 watch(placement, place);
-onActivated(place);
+onActivated(() => {
+    place();
+    singleplayerLogic.loadWhatFailed();
+});
 onMounted(() => {
     place();
     singleplayerLogic.loadContent();

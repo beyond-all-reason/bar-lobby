@@ -374,6 +374,33 @@ describe("singleplayer logic", () => {
         });
     });
 
+    describe("loadWhatFailed", () => {
+        it("reads the saves again when they couldn't be, and the content again when it couldn't be", async () => {
+            api.getSaves.mockResolvedValueOnce({ status: "failed", reason: "load_failed" });
+            await singleplayerLogic.loadContent();
+            expect(singleplayerLogic.savesLoadErrorOf()).toBeDefined();
+
+            await singleplayerLogic.loadWhatFailed();
+            expect(singleplayerLogic.savesLoadErrorOf()).toBeUndefined();
+            expect(api.list).toHaveBeenCalledTimes(1);
+
+            api.list.mockResolvedValueOnce({ status: "failed", reason: "load_failed" });
+            await singleplayerLogic.loadContent();
+            expect(singleplayerLogic.loadErrorOf()).toBeDefined();
+            await singleplayerLogic.loadWhatFailed();
+            expect(singleplayerLogic.loadErrorOf()).toBeUndefined();
+            expect(api.list).toHaveBeenCalledTimes(3);
+        });
+
+        it("leaves a load under way to it", async () => {
+            const loading = singleplayerLogic.loadContent();
+            await singleplayerLogic.loadWhatFailed();
+            await loading;
+
+            expect(api.list).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe("unusable saves", () => {
         it("marks the saves main couldn't use, until one is deleted", async () => {
             api.getSaves.mockResolvedValueOnce(succeeded({ saves: [], unusable: [officialItem] }));
@@ -384,6 +411,21 @@ describe("singleplayer logic", () => {
 
             await singleplayerLogic.deleteSave("campaign", official);
             expect(singleplayerLogic.campaignSaveStatus(official)).toBe("compatible");
+        });
+
+        it("are read again with the next load, as a file may only have been held by another program", async () => {
+            api.getSaves.mockResolvedValueOnce(succeeded({ saves: [], unusable: [officialItem] }));
+            await singleplayerLogic.loadContent();
+            expect(singleplayerLogic.campaignSaveStatus(official)).toBe("unusable");
+
+            await singleplayerLogic.loadWhatFailed();
+            expect(singleplayerLogic.campaignSaveStatus(official)).toBe("compatible");
+            expect(api.list).toHaveBeenCalledTimes(1);
+
+            // All of it is loaded now.
+            await singleplayerLogic.loadWhatFailed();
+            expect(api.getSaves).toHaveBeenCalledTimes(2);
+            expect(api.list).toHaveBeenCalledTimes(1);
         });
 
         it("marks a save main refused a result for as unusable, rather than as a failed save", async () => {

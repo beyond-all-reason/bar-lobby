@@ -211,6 +211,15 @@ describe("singleplayer saves", () => {
         });
     });
 
+    it("gives no saves for a folder that isn't there, but throws for one that can't be listed", async () => {
+        expect(await readSaves(path.join(dir, "none"))).toEqual({ saves: [], problems: [] });
+
+        await fs.mkdir(dir, { recursive: true });
+        const file = path.join(dir, "a-file");
+        await fs.writeFile(file, "");
+        await expect(readSaves(file)).rejects.toThrow(expect.objectContaining({ code: "ENOTDIR" }));
+    });
+
     describe("startSave", () => {
         it("creates a save with nothing played, for the content's save version", async () => {
             const save = await startSave(dir, "campaign", official, 2);

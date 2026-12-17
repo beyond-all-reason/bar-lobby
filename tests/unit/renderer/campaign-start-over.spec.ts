@@ -14,7 +14,7 @@ import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/
 import { editionFeatures } from "@shared/edition";
 import { sampleCampaign } from "./sample-campaign";
 
-const api = vi.hoisted(() => ({ deleteSave: vi.fn() }));
+const api = vi.hoisted(() => ({ deleteSave: vi.fn(), getSaves: vi.fn() }));
 vi.mock("@renderer/api/singleplayer", () => ({ singleplayerApi: api }));
 vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -58,6 +58,8 @@ describe("a campaign whose save can't be used", () => {
         infosActions.set({ edition: "steam", features: editionFeatures("steam"), lobby: {} } as unknown as Info);
         singleplayerActions.clear();
         Object.assign(campaignFlow, { step: "select", campaign: undefined, tutorial: undefined, missionId: undefined });
+        api.getSaves.mockReset();
+        api.getSaves.mockResolvedValue({ status: "success", data: { saves: [], unusable: [item] } });
         api.deleteSave.mockReset();
         api.deleteSave.mockResolvedValue({ status: "success", data: undefined });
     });
@@ -76,6 +78,7 @@ describe("a campaign whose save can't be used", () => {
         expect(shown.find(".campaign .status").text()).toContain(words);
 
         await shown.find(".campaign button").trigger("click");
+        await flushPromises();
 
         expect(modal().find("h1").text()).toBe("Sample Campaign");
         expect(modal().text()).toContain(words);
@@ -116,6 +119,27 @@ describe("a campaign whose save can't be used", () => {
 
         expect(modal().find(".error").text()).toBe("Your saved progress couldn't be changed. The log has the details.");
         expect(campaignFlow.step).toBe("select");
+    });
+
+    it("opens with its progress, rather than offering to delete it, when the save can be read by now", async () => {
+        const shown = await showSelect(1, [], [item]);
+        api.getSaves.mockResolvedValue({ status: "success", data: { saves: [save(1)], unusable: [] } });
+
+        await shown.find(".campaign button").trigger("click");
+        await flushPromises();
+
+        expect(modal().exists()).toBe(false);
+        expect(campaignFlow.step).toBe("overview");
+        expect(campaignUnderWay.value?.id).toBe(base.id);
+    });
+
+    it("is told apart from saves that couldn't be loaded, which campaign select says", async () => {
+        const shown = await showSelect(1, []);
+        expect(shown.find(".note").exists()).toBe(false);
+
+        singleplayerActions.savesLoadFailed("load_failed");
+        await flushPromises();
+        expect(shown.find(".note").text()).toBe("Your saved progress couldn't be loaded. The log has the details.");
     });
 
     it("isn't offered to be continued, even with a saved game waiting", async () => {

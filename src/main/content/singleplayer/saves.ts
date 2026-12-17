@@ -80,14 +80,18 @@ async function readSaveFile(filePath: string): Promise<ReadSave> {
 
 /**
  * Every save in the folder. A file this client can't use is reported and left as it is: it may be half
- * synced, or written by a newer client on another machine, and only deleting the save replaces it.
+ * synced, or written by a newer client on another machine, and only deleting the save replaces it. No folder is no
+ * saves, but one that is there and can't be read throws, so progress isn't taken to be missing.
  */
 export async function readSaves(dir: string): Promise<{ saves: SingleplayerSave[]; problems: ContentProblem[] }> {
     let names: string[];
     try {
         names = await fs.readdir(dir);
-    } catch {
-        return { saves: [], problems: [] };
+    } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+            return { saves: [], problems: [] };
+        }
+        throw err;
     }
 
     const saves: SingleplayerSave[] = [];

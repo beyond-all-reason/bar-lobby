@@ -27,6 +27,8 @@ const tutorialsCompleted = vi.hoisted(() => vi.fn(() => false));
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
         loadErrorOf: () => undefined,
+        savesLoadErrorOf: () => undefined,
+        saveUnusable: () => false,
         campaignState: () => ({ available: ["mission01"], completed: [], finished: false, removed: [] }),
         campaignCompleted: () => false,
         campaignSaveProblem: () => undefined,

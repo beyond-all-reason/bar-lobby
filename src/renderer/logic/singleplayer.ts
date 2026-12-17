@@ -110,12 +110,16 @@ const suspendedUnusableKeys: Record<SuspendedUnusable, TranslationKey> = {
 // finishes after it would otherwise put back older content.
 let latestLoad = 0;
 
-// Rescans the content roots, so content added since the last load shows up. Saves are read the first time
-// only: main writes every change to them, and the store already has each one it returned.
+// Whether every save was read and can be used. Main writes every change to them, and the store already has each one
+// it returned, so these needn't be read again.
+const savesSound = () => singleplayerStore.savesLoaded && !singleplayerStore.savesLoadError && singleplayerStore.unusableSaves.size === 0;
+
+// Rescans the content roots, so content added since the last load shows up. Saves are read the first time, and
+// again while there is something wrong with them.
 async function loadContent() {
     const load = ++latestLoad;
     singleplayerActions.loading();
-    const [listed] = await Promise.all([fromMain(() => singleplayerApi.list(), contentLoadFailureKeys, "load_failed"), singleplayerStore.savesLoaded ? undefined : loadSaves()]);
+    const [listed] = await Promise.all([fromMain(() => singleplayerApi.list(), contentLoadFailureKeys, "load_failed"), loadSaves()]);
     if (load !== latestLoad) {
         return;
     }
@@ -127,6 +131,18 @@ async function loadContent() {
     await loadSuspended();
 }
 
+// Loads again what the last load couldn't: the content, or saves that weren't read or couldn't be used.
+async function loadWhatFailed() {
+    if (singleplayerStore.isLoading) {
+        return;
+    }
+    if (!singleplayerStore.content || singleplayerStore.loadError) {
+        await loadContent();
+    } else {
+        await loadSaves();
+    }
+}
+
 // Read again on every content load, after it: whether one can be continued depends on the content and the
 // installed engines and games. One that can't be read is as if there were none, so a failure only goes to the log.
 async function loadSuspended() {
@@ -136,11 +152,12 @@ async function loadSuspended() {
     }
 }
 
-// A failure is kept apart from the content's own, so the content still shows, and is tried again next load.
+// Reads the saves unless they were all read and can be used: a file that couldn't be read may only have been held by
+// another program. A failure is kept apart from the content's own, so the content still shows.
 function loadSaves() {
     return inOrder(async () => {
-        // A load queued behind another that succeeded has nothing left to do.
-        if (singleplayerStore.savesLoaded) {
+        // Asked here, as a load queued behind another that succeeded has nothing left to do.
+        if (savesSound()) {
             return;
         }
         const read = await fromMain(() => singleplayerApi.getSaves(), savesLoadFailureKeys, "load_failed");
@@ -640,6 +657,8 @@ async function deleteSuspended(kind: SingleplayerKind, item: SingleplayerItemRef
 
 export const singleplayerLogic = {
     loadContent,
+    loadWhatFailed,
+    loadSaves,
     loadErrorOf,
     savesLoadErrorOf,
     saveUnusable,

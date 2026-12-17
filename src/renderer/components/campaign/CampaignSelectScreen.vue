@@ -30,6 +30,7 @@ every value is a token.
         <SteamOfferModal v-if="!official" @leave="router.push('/play/menu')" />
 
         <p v-if="loadError" class="note">{{ t(loadError) }}</p>
+        <p v-if="savesLoadError" class="note">{{ t(savesLoadError) }}</p>
         <div v-if="campaignsShown" class="campaigns">
             <section
                 v-for="(campaign, index) in campaigns"
@@ -80,6 +81,7 @@ const { t } = useTypedI18n();
 const text = useContentText();
 const router = useRouter();
 const loadError = computed(() => singleplayerLogic.loadErrorOf());
+const savesLoadError = computed(() => singleplayerLogic.savesLoadErrorOf());
 
 // The campaigns, and the tutorial that is part of them, are official content. An edition without it shows neither:
 // the Steam announcement stands where the tutorial offer would.
@@ -129,7 +131,9 @@ const nextTitle = (campaign: SingleplayerCampaign) => {
 
 // The campaign the player is asked to start over, as it can't be played with the save it has.
 const startingOver = ref<SingleplayerCampaign>();
-function openCampaign(campaign: SingleplayerCampaign) {
+async function openCampaign(campaign: SingleplayerCampaign) {
+    // Read again first, so a save that can be read by now isn't offered to be deleted.
+    if (singleplayerLogic.saveUnusable("campaign", campaign)) await singleplayerLogic.loadSaves();
     if (singleplayerLogic.campaignSaveProblem(campaign)) startingOver.value = campaign;
     else campaignFlowLogic.open(campaign);
 }

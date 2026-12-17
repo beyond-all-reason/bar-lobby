@@ -8,12 +8,13 @@
 
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { nextTick, ref } from "vue";
+import { defineComponent, h, KeepAlive, nextTick, ref } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
 import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/singleplayer";
 
 vi.mock("@renderer/logic/branding", () => ({ brandingLogic: { backgroundPool: () => ["a.jpg", "b.jpg"], has: () => false, planetsBase: () => undefined } }));
+const loadWhatFailed = vi.hoisted(() => vi.fn());
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
         campaignState: () => ({ available: ["m1", "m2"], completed: [], finished: false, removed: [] }),
@@ -24,6 +25,7 @@ vi.mock("@renderer/logic/singleplayer", () => ({
         launch: async () => undefined,
         continueMission: async () => undefined,
         loadContent: () => undefined,
+        loadWhatFailed,
         onMissionEnded: () => () => undefined,
     },
 }));
@@ -143,6 +145,24 @@ describe("the campaign's view over the scene", () => {
     afterEach(() => {
         view?.unmount();
         view = undefined;
+    });
+
+    it("loads again what couldn't be loaded each time it is come back to", async () => {
+        const shown = ref(true);
+        const Elsewhere = defineComponent({ render: () => h("p") });
+        await router.push(CAMPAIGN_PATH);
+        view = mount(defineComponent({ setup: () => () => h(KeepAlive, null, { default: () => (shown.value ? h(CampaignView) : h(Elsewhere)) }) }), {
+            global: { plugins: [router], stubs: { DiscardSavedGameModal: true } },
+        });
+        await flushPromises();
+        loadWhatFailed.mockClear();
+
+        shown.value = false;
+        await nextTick();
+        expect(loadWhatFailed).not.toHaveBeenCalled();
+        shown.value = true;
+        await nextTick();
+        expect(loadWhatFailed).toHaveBeenCalledOnce();
     });
 
     describe("over still pictures", () => {
