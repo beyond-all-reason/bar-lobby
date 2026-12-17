@@ -42,8 +42,7 @@ export default function install(registry: SceneRegistry): void {
         skip: planetDirector.skip,
         sameBody: planetDirector.sameWorldBody,
         canvas: SceneCanvas,
-        // Another pack is another canvas.
-        canvasKey: computed(() => planetDirector.pack.value?.base),
+        canvasKey: computed(() => planetDirector.canvasKey.value ?? undefined),
     });
 
     registry.registerDevTool({ id: "camera", label: "Scene Camera", panel: SceneCameraSettings });

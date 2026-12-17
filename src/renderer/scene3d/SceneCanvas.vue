@@ -9,6 +9,10 @@ The planet scene's canvas. Each frame it advances the director and draws what it
 the camera moves or a planet is loading, a few times a second at rest (fewer while the background is blurred
 behind a screen), and not at all while the window is hidden. It says `ready` once, when the planet the camera first
 rests on has been read in and drawn, so whatever covers the canvas until then can be lifted.
+
+The graphics card can drop all it holds for the canvas, as when its driver resets. The planets' pictures are let go of
+once they are on the card, so there is nothing to fill it again from: the canvas is made anew when the card is back,
+and reads the planets in again. If it isn't back soon, the scene goes to the still pictures.
 -->
 
 <template>
@@ -29,6 +33,9 @@ const props = defineProps<{
 const RESTING_FPS = 20;
 const RESTING_BLURRED_FPS = 8;
 
+/** Milliseconds the graphics context may stay lost before the still pictures are used instead. */
+const LOST_LONGEST = 10000;
+
 const emit = defineEmits<{ ready: [] }>();
 
 const canvas = ref<HTMLCanvasElement>();
@@ -38,6 +45,8 @@ let rafHandle = 0;
 let timerHandle = 0;
 let lastTime = 0;
 let stopWatch: (() => void) | undefined;
+let lost = false;
+let lostHandle = 0;
 
 function wantsFullRate(): boolean {
     return planetDirector.busy.value || !!stage?.loading;
@@ -50,7 +59,8 @@ function draw(now: number): void {
     lastTime = now;
     try {
         const frame = planetDirector.frame(seconds);
-        if (frame) {
+        // Without its context there is nothing to draw on, but the camera goes on, so the interface isn't kept back.
+        if (frame && !lost) {
             stage.setTurns(frame.turns);
             stage.setSiteOnShow(frame.site);
             stage.render(frame.camera, frame.style, frame.sun, frame.bound);
@@ -107,6 +117,24 @@ function onVisibility(): void {
     }
 }
 
+// The renderer asks for the context back, which the browser then gives when it can.
+function onContextLost(): void {
+    lost = true;
+    clearTimeout(lostHandle);
+    lostHandle = window.setTimeout(() => {
+        // Nobody sees the canvas of a hidden window, so it can wait.
+        if (document.hidden) onContextLost();
+        else planetDirector.fail(new Error("The graphics context was lost and did not come back"));
+    }, LOST_LONGEST);
+}
+
+function onContextRestored(): void {
+    clearTimeout(lostHandle);
+    // Lost before it had drawn anything, it may be the scene that the card can't take: not tried over and over.
+    if (toldReady) planetDirector.renew();
+    else planetDirector.fail(new Error("The graphics context was lost while the scene was loading"));
+}
+
 onMounted(() => {
     const pack = planetDirector.pack.value;
     if (!canvas.value || !pack) return;
@@ -116,6 +144,8 @@ onMounted(() => {
         planetDirector.fail(error);
         return;
     }
+    canvas.value.addEventListener("webglcontextlost", onContextLost);
+    canvas.value.addEventListener("webglcontextrestored", onContextRestored);
     stopWatch = watch(
         planetDirector.pack,
         (next) => {
@@ -131,6 +161,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
     stop();
     stopWatch?.();
+    clearTimeout(lostHandle);
+    canvas.value?.removeEventListener("webglcontextlost", onContextLost);
+    canvas.value?.removeEventListener("webglcontextrestored", onContextRestored);
     document.removeEventListener("visibilitychange", onVisibility);
     stage?.dispose();
     stage = null;

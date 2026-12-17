@@ -7,7 +7,7 @@
 // canvas draws whatever it says each frame and advances it with frame(). Nothing else moves the camera, but for
 // skip(): where no frames can come (a hidden window gets none), it ends the move without playing it.
 
-import { computed, reactive, shallowRef } from "vue";
+import { computed, reactive, ref, shallowRef } from "vue";
 import { findStyle, ftlGone, ftlWindow, placeFrame, prepare, resolveShot, stillState, validate } from "@renderer/scene3d/rig";
 import type { CameraState, MoveContext, PoseRef, SceneData, Style, StylesFile, Vec3 } from "@renderer/scene3d/rig";
 import { placeSun, swingSun } from "@renderer/scene3d/stage/planet/choose";
@@ -43,6 +43,8 @@ const state = reactive({
 
 const pack = shallowRef<PlanetPack | null>(null);
 const move = shallowRef<MoveContext | null>(null);
+/** How many times the canvas has been made anew for the same pack. */
+const renewals = ref(0);
 let resolve: ((to: ClientPlacement) => PoseRef) | null = null;
 /** The world placement a caller asked to be held at, until asked again without the hold. */
 let holding: PoseRef | null = null;
@@ -351,11 +353,17 @@ export const planetDirector = {
     busy: computed(() => state.mode === "move"),
     report,
     pack: computed(() => pack.value),
+    /** What the canvas is drawn under: another pack is another canvas, and so is one that was renewed. */
+    canvasKey: computed(() => pack.value && `${pack.value.base}#${renewals.value}`),
     use,
     show,
     frame,
     skip,
     sameWorldBody,
+    /** Have the canvas made anew, as what it had on the graphics card is gone. The camera stays as it is. */
+    renew(): void {
+        renewals.value++;
+    },
     /** The scene cannot be drawn here (no WebGL, or the 3D code failed to load): fall back to the still pictures. */
     fail(reason: unknown): void {
         console.warn("The planet scene cannot be drawn; the still pictures are used instead.", reason);

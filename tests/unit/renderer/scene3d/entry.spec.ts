@@ -34,7 +34,7 @@ describe("the planet scene's entry", () => {
         planetDirector.useLoaded({ base: "bar://pack/planets/", data: sceneData(), placements, planets: [] });
         expect(driver.usable.value).toBe(true);
         expect(driver.ready.value).toBe(true);
-        expect(driver.canvasKey.value).toBe("bar://pack/planets/");
+        expect(driver.canvasKey.value).toContain("bar://pack/planets/");
 
         planetDirector.fail("no WebGL here");
         expect(driver.usable.value).toBe(false);
