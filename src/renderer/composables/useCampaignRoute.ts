@@ -14,8 +14,10 @@
 // one is not a request for campaign select: whatever asked for the campaign has already said where in it, so the
 // flow's place is written to the address instead.
 //
-// A mission's result is not in the address, so an address cannot ask for a debrief or results on its own: it gets the
-// place the mission is played from.
+// Only the game, or the player asking for it, moves the flow on to a mission's start, debrief or results. An address
+// with one of those steps may be an old one, such as the section's remembered address once the game has closed, and
+// taking up its start would launch the mission again. For the mission the flow is on it gets the flow's place, and for
+// any other the place the mission is played from.
 
 import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -72,11 +74,13 @@ function takeUp(query: LocationQuery): void {
         campaignFlowLogic.toSelect();
         return;
     }
+    const passing = PASSING.includes(step);
+    const here = queryOfFlow();
+    if (passing && sameQuery({ ...query, step: here.step }, here)) return;
     campaignFlow.tutorial = tutorial ? { source: tutorial.source, rootId: tutorial.rootId } : undefined;
     campaignFlow.campaign = tutorial || !campaign ? undefined : { source: campaign.source, rootId: campaign.rootId, id: campaign.id };
     campaignFlow.missionId = text(query.mission);
-    const resultless = (step === "debrief" || step === "results") && !campaignFlow.outcome;
-    campaignFlow.step = resultless ? (tutorial ? "hub" : "overview") : step;
+    campaignFlow.step = passing ? (tutorial ? "hub" : "overview") : step;
 }
 
 /** For the campaign's view: keeps the flow and the address as one while it is shown. */

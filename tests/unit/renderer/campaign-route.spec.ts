@@ -16,6 +16,7 @@ vi.mock("@renderer/logic/singleplayer", () => ({
         campaignState: () => ({ available: ["m1", "m2"], completed: [], finished: false, removed: [] }),
         campaignCompleted: () => false,
         tutorialsOf: () => [],
+        suspendedOf: () => undefined,
         onMissionEnded: () => () => undefined,
     },
 }));
@@ -141,6 +142,77 @@ describe("the campaign flow in the address", () => {
 
         expect(campaignFlow.step).toBe("overview");
         expect(router.currentRoute.value.query.step).toBe("overview");
+    });
+
+    describe("with the address of a mission being started", () => {
+        const start = { path: CAMPAIGN_PATH, query: { campaign: "line", mission: "m1", step: "start" } };
+
+        // The player starts the mission, then leaves the campaign for another page while the game runs.
+        async function startAndLeave() {
+            await router.push(CAMPAIGN_PATH);
+            await showCampaign();
+            campaignFlowLogic.open(campaign);
+            await flushPromises();
+            campaignFlowLogic.start();
+            await flushPromises();
+            expect(router.currentRoute.value.query).toEqual(start.query);
+            await router.push("/play/menu");
+        }
+
+        it("does not start it again once its game was left unfinished", async () => {
+            await startAndLeave();
+            campaignFlowLogic.gameClosed("m1");
+
+            await router.push(start);
+            await flushPromises();
+
+            expect(campaignFlow.step).toBe("overview");
+            expect(router.currentRoute.value.query).toEqual({ campaign: "line", mission: "m1", step: "overview" });
+        });
+
+        it("shows the debrief of a game won meanwhile", async () => {
+            await startAndLeave();
+            campaignFlowLogic.gameClosed("m1", { outcome: "victory" });
+
+            await router.push(start);
+            await flushPromises();
+
+            expect(campaignFlow).toMatchObject({ step: "debrief", outcome: "victory", missionId: "m1" });
+            expect(router.currentRoute.value.query).toEqual({ campaign: "line", mission: "m1", step: "debrief" });
+        });
+
+        it("stays at the start while the game still runs", async () => {
+            await startAndLeave();
+
+            await router.push(start);
+            await flushPromises();
+
+            expect(campaignFlow.step).toBe("start");
+        });
+
+        it("gives the overview of a mission the flow is not on", async () => {
+            await router.push(CAMPAIGN_PATH);
+            await showCampaign();
+
+            await router.push(start);
+            await flushPromises();
+            expect(campaignFlow).toMatchObject({ step: "overview", missionId: "m1" });
+
+            await router.push({ path: CAMPAIGN_PATH, query: { ...start.query, mission: "m2" } });
+            await flushPromises();
+            expect(campaignFlow).toMatchObject({ step: "overview", missionId: "m2" });
+        });
+
+        it("gives a tutorial's planet screen", async () => {
+            singleplayerActions.loaded({ ...content, tutorials: [{ kind: "tutorial", source: "official", rootId: "basics", id: "t1" }] } as unknown as SingleplayerContent);
+            await router.push(CAMPAIGN_PATH);
+            await showCampaign();
+
+            await router.push({ path: CAMPAIGN_PATH, query: { tutorial: "basics", mission: "t1", step: "start" } });
+            await flushPromises();
+
+            expect(campaignFlow.step).toBe("hub");
+        });
     });
 
     it("goes to campaign select for an address naming a campaign the install does not have", async () => {
