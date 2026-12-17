@@ -4256,6 +4256,7 @@
                 "saveFromNewerVersion": null,
                 "campaignSaveUnusable": null,
                 "scenarioSaveUnusable": null,
+                "tutorialSaveUnusable": null,
                 "tutorialSavesUnusable": null,
                 "deleteUnusableSaves": null,
                 "startOver": null,

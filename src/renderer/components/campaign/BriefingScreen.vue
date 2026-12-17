@@ -81,7 +81,7 @@ token.
                 <UiTenebriumButton v-if="continuable" :disabled="!!unplayable" @click="campaignFlowLogic.continueMission()">{{
                     t("lobby.campaignFlow.continueMission")
                 }}</UiTenebriumButton>
-                <UiTenebriumButton v-else :disabled="!!unplayable" @click="campaignFlowLogic.start()">{{
+                <UiTenebriumButton v-else :disabled="!!unplayable" @click="start">{{
                     t("lobby.campaignFlow.startMission")
                 }}</UiTenebriumButton>
             </template>
@@ -91,6 +91,7 @@ token.
                 }}</UiButton>
             </template>
         </CampaignFrame>
+        <StartOverModal :item="startingOver" @started-over="campaignFlowLogic.start()" @close="startingOver = undefined" />
     </CampaignStage>
 </template>
 
@@ -99,6 +100,7 @@ import { computed, ref, watch, type ComponentPublicInstance } from "vue";
 import CampaignFrame from "@renderer/components/campaign/CampaignFrame.vue";
 import CampaignStage from "@renderer/components/campaign/CampaignStage.vue";
 import ConversationControls from "@renderer/components/campaign/ConversationControls.vue";
+import StartOverModal from "@renderer/components/campaign/StartOverModal.vue";
 import { useLeader } from "@renderer/components/campaign/leader";
 import { missionContentOf } from "@renderer/components/campaign/mission-content";
 import { useSpokenLines, type SpokenLine } from "@renderer/components/campaign/spoken-lines";
@@ -112,9 +114,18 @@ import { useContentText } from "@renderer/composables/useContentText";
 import { useMissionPresentation } from "@renderer/composables/useMissionPresentation";
 import { useSoundBite } from "@renderer/composables/useSoundBite";
 import { useTypedI18n } from "@renderer/i18n";
-import { campaignFlowLogic, currentCampaign, onShow, onTutorial, savedGame, unplayableOf } from "@renderer/logic/campaign-flow";
+import {
+    campaignFlowLogic,
+    currentCampaign,
+    onShow,
+    onTutorial,
+    savedGame,
+    tutorialOnShow,
+    unplayableOf,
+} from "@renderer/logic/campaign-flow";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
 import { settingsStore } from "@renderer/store/settings.store";
+import type { SingleplayerScenario } from "@shared/content/singleplayer";
 
 // A conversation to say in place of the one the pack has for the mission.
 const props = defineProps<{ lines?: SpokenLine[] }>();
@@ -177,11 +188,32 @@ const unplayable = computed(() => {
 
 // A tutorial mission's own saved game. A campaign's is continued from the overview of the mission it is of.
 const suspended = computed(() => (onTutorial.value ? savedGame.value : undefined));
-const continuable = computed(() => !!suspended.value && !suspended.value.unusable);
+// A tutorial mission's progress is its own too, and where it can't be read main launches nothing, from a saved game
+// or not. A campaign says so on campaign select.
+const saveProblem = computed(() => tutorialOnShow.value && singleplayerLogic.saveProblem(tutorialOnShow.value));
+const continuable = computed(() => !!suspended.value && !suspended.value.unusable && !saveProblem.value);
 const warning = computed(() => {
+    if (unplayable.value) return unplayable.value;
+    if (saveProblem.value) return t(saveProblem.value);
     const unusable = suspended.value?.unusable;
-    return unplayable.value ?? (unusable && t(singleplayerLogic.suspendedUnusableText(unusable)));
+    return unusable && t(singleplayerLogic.suspendedUnusableText(unusable));
 });
+
+// The tutorial mission the player is asked to start over.
+const startingOver = ref<SingleplayerScenario>();
+async function start() {
+    if (saveProblem.value) {
+        // Read again first, so a save that can be read by now isn't offered to be deleted.
+        await singleplayerLogic.loadSaves();
+        if (saveProblem.value) {
+            startingOver.value = tutorialOnShow.value;
+            return;
+        }
+        // The saved game can be continued after all, which is now offered.
+        if (continuable.value) return;
+    }
+    campaignFlowLogic.start();
+}
 </script>
 
 <style lang="scss" scoped>

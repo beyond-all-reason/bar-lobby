@@ -21,6 +21,7 @@ vi.mock("@renderer/logic/singleplayer", () => ({
         campaignCompleted: () => false,
         tutorialsOf: () => [{ kind: "tutorial", source: "official", rootId: "official", id: "basics", language: {}, manifest: { titleKey: "t", descriptionKey: "d" } }],
         itemCompleted: () => false,
+        saveProblem: () => undefined,
         itemUnplayable: saved.itemUnplayable,
         itemDifficulty: () => "Medium",
         missionUnplayable: saved.missionUnplayable,

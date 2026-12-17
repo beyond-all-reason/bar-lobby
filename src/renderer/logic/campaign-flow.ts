@@ -197,6 +197,9 @@ setContentPictures((to) => {
 
 const tutorialItem = (id?: string) => tutorialItems.value.find((item) => item.id === id);
 
+/** The tutorial mission on show, when the tutorial is open. */
+export const tutorialOnShow = computed(() => tutorialItem(onShow.value?.id));
+
 /** Why a mission cannot be launched here, if it cannot. */
 export function unplayableOf(id?: string): { key: TranslationKey; params: Record<string, string> } | undefined {
     const campaign = currentCampaign.value;

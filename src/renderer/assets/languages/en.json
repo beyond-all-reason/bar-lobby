@@ -2282,6 +2282,7 @@
                 "saveFromNewerVersion": "Your saved progress was made with a newer version of this campaign than the one you have now. Update the campaign to continue, or delete your save to start over with this version.",
                 "campaignSaveUnusable": "Your saved progress for this campaign can't be read. It may be damaged, or saved by a newer version of the lobby. To play it, delete your save and start over.",
                 "scenarioSaveUnusable": "Your saved progress for this scenario can't be read. It may be damaged, or saved by a newer version of the lobby. To play it, delete your save and start over.",
+                "tutorialSaveUnusable": "Your saved progress for this tutorial can't be read. It may be damaged, or saved by a newer version of the lobby. To play it, delete your save and start over.",
                 "tutorialSavesUnusable": "Your saved progress for some of these tutorials can't be read. It may be damaged, or saved by a newer version of the lobby. Those tutorials can't be played until their saves are deleted.",
                 "deleteUnusableSaves": "Delete unreadable saves",
                 "startOver": "Delete save and start over",

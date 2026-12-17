@@ -59,7 +59,11 @@ every value is a token.
                 </UiTenebriumButton>
             </section>
         </div>
-        <StartOverModal :campaign="startingOver" @close="startingOver = undefined" />
+        <StartOverModal
+            :item="startingOver"
+            @started-over="startingOver && campaignFlowLogic.open(startingOver)"
+            @close="startingOver = undefined"
+        />
 
         <button class="main-menu" type="button" @click="router.push('/play/menu')">{{ t("lobby.campaignFlow.mainMenu") }}</button>
     </div>

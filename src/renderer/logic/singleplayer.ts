@@ -222,6 +222,18 @@ function campaignSaveProblem(campaign: SingleplayerCampaign): TranslationKey | u
     return status === "compatible" ? undefined : campaignSaveProblemKeys[status];
 }
 
+// The same for any item. A scenario or tutorial has no save version, so its save is only one that can't be read.
+function saveProblem(item: SingleplayerCampaign | SingleplayerScenario): TranslationKey | undefined {
+    if (item.kind === "campaign") {
+        return campaignSaveProblem(item);
+    }
+    if (!saveUnusable(item.kind, item)) {
+        return undefined;
+    }
+
+    return item.kind === "tutorial" ? "lobby.singleplayer.content.tutorialSaveUnusable" : "lobby.singleplayer.content.scenarioSaveUnusable";
+}
+
 // A save that can't be used counts as no progress until the player starts over.
 function campaignProgress(campaign: SingleplayerCampaign): ItemProgress {
     return (campaignSaveStatus(campaign) === "compatible" && saveOf("campaign", campaign)) || noProgress;
@@ -665,6 +677,7 @@ export const singleplayerLogic = {
     refusedAsNewer,
     campaignSaveStatus,
     campaignSaveProblem,
+    saveProblem,
     campaignState,
     campaignStarted,
     startCampaign,
