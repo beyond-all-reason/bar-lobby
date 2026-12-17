@@ -16,7 +16,7 @@ every value is a token.
         <header v-show="official && !offerTutorial && !offerLeaving" class="heading">
             <div class="kicker">{{ t("lobby.campaignFlow.selectKicker") }}</div>
             <h1 class="title">{{ t("lobby.campaignFlow.selectTitle") }}</h1>
-            <button v-if="tutorialRoot" class="tutorial-again" type="button" @click="campaignFlow.tutorialSkipped = false">
+            <button v-if="tutorialRoot" class="tutorial-again" type="button" @click="tutorialAgain">
                 {{ t("lobby.campaignFlow.tutorialKicker") }}
             </button>
         </header>
@@ -86,16 +86,13 @@ const official = editionLogic.officialContent;
 // The official campaigns, in the order the content lists them. The player's own campaigns are not part of this flow.
 const campaigns = flowCampaigns;
 const tutorialRoot = computed(() => singleplayerStore.content?.tutorials[0]);
+const tutorialCompleted = computed(
+    () => !!tutorialRoot.value && singleplayerLogic.tutorialsCompleted(tutorialRoot.value.source, tutorialRoot.value.rootId)
+);
 
 // A player who has not finished the tutorial is offered it first, until they skip it. While it is offered, the
 // campaigns are not shown: the attention is on the offer. They come in once it has gone.
-const offerTutorial = computed(
-    () =>
-        official.value &&
-        !!tutorialRoot.value &&
-        !campaignFlow.tutorialSkipped &&
-        !singleplayerLogic.tutorialsCompleted(tutorialRoot.value.source, tutorialRoot.value.rootId)
-);
+const offerTutorial = computed(() => official.value && !!tutorialRoot.value && !campaignFlow.tutorialSkipped && !tutorialCompleted.value);
 // After a skip, the campaigns wait until the offer has finished leaving.
 // Either way the offer leaves down the line first: on a skip the campaigns come in, on a start the tutorial opens.
 const offerLeaving = ref(false);
@@ -111,7 +108,15 @@ function startTutorial() {
 }
 function afterOfferLeft() {
     offerLeaving.value = false;
-    if (starting.value && tutorialRoot.value) campaignFlowLogic.openTutorial(tutorialRoot.value.source, tutorialRoot.value.rootId);
+    if (starting.value) openTutorial();
+}
+function openTutorial() {
+    if (tutorialRoot.value) campaignFlowLogic.openTutorial(tutorialRoot.value.source, tutorialRoot.value.rootId);
+}
+// A completed tutorial is not offered again, so it opens at once.
+function tutorialAgain() {
+    if (tutorialCompleted.value) openTutorial();
+    else campaignFlow.tutorialSkipped = false;
 }
 
 const started = (campaign: SingleplayerCampaign) => singleplayerLogic.campaignState(campaign).completed.length > 0;

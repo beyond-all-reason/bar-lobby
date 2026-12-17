@@ -11,28 +11,30 @@ import { Edition, editionFeatures } from "@shared/edition";
 
 // The screen's neighbours are not what is tested: the flow a campaign opens in, and the saves progress is read from.
 vi.mock("@renderer/logic/campaign-flow", async () => {
-    const { computed } = await import("vue");
+    const { computed, reactive } = await import("vue");
     const { singleplayerStore } = await import("@renderer/store/singleplayer.store");
 
     return {
-        campaignFlow: { tutorialSkipped: false },
+        campaignFlow: reactive({ tutorialSkipped: false }),
         campaignFlowLogic: { open: vi.fn(), openTutorial: vi.fn() },
         // As the flow lists them: the official campaigns of the loaded content.
         campaigns: computed(() => (singleplayerStore.content?.campaigns ?? []).filter((listed) => listed.source === "official")),
         nextOf: () => undefined,
     };
 });
+const tutorialsCompleted = vi.hoisted(() => vi.fn(() => false));
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
         loadErrorOf: () => undefined,
         campaignState: () => ({ available: ["mission01"], completed: [], finished: false, removed: [] }),
         campaignUnplayable: () => undefined,
-        tutorialsCompleted: () => false,
+        tutorialsCompleted,
     },
 }));
 const push = vi.hoisted(() => vi.fn());
 vi.mock("vue-router", () => ({ useRouter: () => ({ push }) }));
 
+const { campaignFlow, campaignFlowLogic } = await import("@renderer/logic/campaign-flow");
 const { infosActions } = await import("@renderer/store/infos.store");
 const { settingsActions } = await import("@renderer/store/settings.store");
 const { singleplayerActions } = await import("@renderer/store/singleplayer.store");
@@ -50,11 +52,11 @@ const campaign = {
 const content = { campaigns: [campaign], scenarios: [], tutorials: [], problems: [] } as unknown as SingleplayerContent;
 
 let screen: ReturnType<typeof mount> | undefined;
-async function showCampaignSelect(edition: Edition, devMode: boolean) {
+async function showCampaignSelect(edition: Edition, devMode: boolean, shownContent = content) {
     infosActions.set({ edition, features: editionFeatures(edition) } as Info);
     settingsActions.changed({ devMode } as Partial<Settings>);
     singleplayerActions.clear();
-    singleplayerActions.loaded(content);
+    singleplayerActions.loaded(shownContent);
     screen = mount(CampaignSelectScreen, { global: { stubs: { SteamOfferModal: true, TutorialModal: true, UiTenebriumButton: true } } });
     await flushPromises();
 
@@ -93,5 +95,40 @@ describe.each([false, true])("campaign select with dev mode %s", (devMode) => {
         await flushPromises();
 
         expect(push.mock.calls).toEqual([["/play/menu"]]);
+    });
+});
+
+describe("the tutorial button of campaign select, once the tutorial has been skipped", () => {
+    const withTutorial = { ...content, tutorials: [{ kind: "tutorial", source: "official", rootId: "official", id: "basics" }] } as unknown as SingleplayerContent;
+
+    beforeEach(() => {
+        campaignFlow.tutorialSkipped = true;
+        vi.mocked(campaignFlowLogic.openTutorial).mockReset();
+    });
+
+    afterEach(() => {
+        screen?.unmount();
+        screen = undefined;
+        campaignFlow.tutorialSkipped = false;
+        tutorialsCompleted.mockReturnValue(false);
+    });
+
+    it("offers a tutorial not completed yet again", async () => {
+        const shown = await showCampaignSelect("steam", false, withTutorial);
+        expect(shown.findComponent({ name: "TutorialModal" }).exists()).toBe(false);
+
+        await shown.find(".tutorial-again").trigger("click");
+
+        expect(shown.findComponent({ name: "TutorialModal" }).exists()).toBe(true);
+        expect(campaignFlowLogic.openTutorial).not.toHaveBeenCalled();
+    });
+
+    it("opens a completed tutorial, which is not offered", async () => {
+        tutorialsCompleted.mockReturnValue(true);
+        const shown = await showCampaignSelect("steam", false, withTutorial);
+
+        await shown.find(".tutorial-again").trigger("click");
+
+        expect(campaignFlowLogic.openTutorial).toHaveBeenCalledExactlyOnceWith("official", "official");
     });
 });
