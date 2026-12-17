@@ -12,4 +12,5 @@ export const authApi = {
     getState: () => window.auth.getState(),
     getIdentity: () => window.auth.getIdentity(),
     onChanged: (handler: Parameters<AuthApi["onChanged"]>[0]) => window.auth.onChanged(handler),
+    onBrowserLaunch: (handler: Parameters<AuthApi["onBrowserLaunch"]>[0]) => window.auth.onBrowserLaunch(handler),
 };

@@ -90,6 +90,7 @@ beforeEach(() => {
     redirect.start.mockResolvedValue(REDIRECT_URI);
     redirect.waitForCallback.mockResolvedValue(new URL(`${REDIRECT_URI}?code=auth-code`));
     redirect.close.mockClear();
+    openExternal.mockReset().mockResolvedValue(undefined);
 });
 
 describe("authorization server metadata", () => {
@@ -262,5 +263,33 @@ describe("interactive sign in", () => {
 
         expect(first).toBeTruthy();
         expect(second).not.toBe(first);
+    });
+
+    it("reports the authorization URL and keeps waiting when opening the browser fails", async () => {
+        respondWith(json(metadata), json(tokens));
+        openExternal.mockRejectedValueOnce(new Error("xdg-open exited with code 1"));
+        const onBrowserLaunch = vi.fn();
+
+        const result = await authenticate(onBrowserLaunch);
+
+        expect(result.token).toBe("access-1");
+        expect(onBrowserLaunch).toHaveBeenCalledOnce();
+        expect(onBrowserLaunch).toHaveBeenCalledWith({
+            url: expect.stringContaining(`${SERVER}/oauth/authorize?`),
+            browserOpenFailed: true,
+        });
+    });
+
+    it("reports browserOpenFailed as false when opening the browser succeeds", async () => {
+        respondWith(json(metadata), json(tokens));
+        const onBrowserLaunch = vi.fn();
+
+        await authenticate(onBrowserLaunch);
+
+        expect(onBrowserLaunch).toHaveBeenCalledOnce();
+        expect(onBrowserLaunch).toHaveBeenCalledWith({
+            url: expect.stringContaining(`${SERVER}/oauth/authorize?`),
+            browserOpenFailed: false,
+        });
     });
 });

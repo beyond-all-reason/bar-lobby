@@ -17,6 +17,11 @@ export interface TokenResponse {
     expiresIn: number;
 }
 
+export interface AuthorizationBrowserLaunch {
+    url: string;
+    browserOpenFailed: boolean;
+}
+
 // Carries enough detail for the session owner to decide between retrying and
 // dropping the stored credentials. Everything here is safe to log. "rejected" is
 // the token endpoint turning a request down for a reason other than invalid_grant,
@@ -95,10 +100,16 @@ export async function fetchAuthorizationServerMetadata(): Promise<{
 }
 
 // Careful with shell.openExternal. https://benjamin-altpeter.de/shell-openexternal-dangers/
-function openInBrowser(url: string) {
-    if (!["https:", "http:"].includes(new URL(url).protocol)) return;
-    if (!isOnAuthorizationServer(url)) return;
-    shell.openExternal(url);
+async function openInBrowser(url: string): Promise<boolean> {
+    if (!["https:", "http:"].includes(new URL(url).protocol)) return false;
+    if (!isOnAuthorizationServer(url)) return false;
+    try {
+        await shell.openExternal(url);
+        return true;
+    } catch (error) {
+        log.warn(`Failed to open browser for authorization: ${describeError(error)}`);
+        return false;
+    }
 }
 
 async function requestToken(tokenEndpoint: string, params: Record<string, string>): Promise<unknown> {
@@ -163,7 +174,7 @@ function parseTokenResponse(body: unknown, currentRefreshToken?: string): TokenR
     };
 }
 
-export async function authenticate(): Promise<TokenResponse> {
+export async function authenticate(onBrowserLaunch?: (launch: AuthorizationBrowserLaunch) => void): Promise<TokenResponse> {
     const { authorizationEndpoint, tokenEndpoint } = await fetchAuthorizationServerMetadata();
     const [code_verifier, code_challenge] = generatePKCE();
     const state = randomBytes(16).toString("base64url");
@@ -183,7 +194,9 @@ export async function authenticate(): Promise<TokenResponse> {
             state,
         }).toString();
 
-        openInBrowser(authorizationUrl.toString());
+        const url = authorizationUrl.toString();
+        const opened = await openInBrowser(url);
+        onBrowserLaunch?.({ url, browserOpenFailed: !opened });
 
         const callbackUrl = await redirectHandler.waitForCallback();
         const code = callbackUrl.searchParams.get("code");

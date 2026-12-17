@@ -477,4 +477,43 @@ describe("auth session policy", () => {
 
         expect(heard).toEqual([{ authenticated: true }]);
     });
+
+    it("forwards auth:browserLaunch events during sign in and clears them once sign in finishes", async () => {
+        const { webContents } = await loadService();
+        oauth2.authenticate.mockImplementation(async (onBrowserLaunch: (launch: { url: string; browserOpenFailed: boolean }) => void) => {
+            onBrowserLaunch({ url: "https://lobby.example.com/oauth/authorize?state=1", browserOpenFailed: true });
+            return freshTokens("1");
+        });
+
+        await signIn(true);
+
+        const launchEvents = webContents.send.mock.calls.filter(([channel]) => channel === "auth:browserLaunch").map(([, payload]) => payload);
+        expect(launchEvents).toEqual([{ url: "https://lobby.example.com/oauth/authorize?state=1", browserOpenFailed: true }, null]);
+    });
+
+    it("clears auth:browserLaunch when signing out mid-flow", async () => {
+        const { webContents } = await loadService();
+        let resolveAuth!: (tokens: ReturnType<typeof freshTokens>) => void;
+        let markLaunched!: () => void;
+        const launched = new Promise<void>((resolve) => {
+            markLaunched = resolve;
+        });
+        oauth2.authenticate.mockImplementation(
+            (onBrowserLaunch: (launch: { url: string; browserOpenFailed: boolean }) => void) =>
+                new Promise((resolve) => {
+                    onBrowserLaunch({ url: "https://lobby.example.com/oauth/authorize?state=2", browserOpenFailed: false });
+                    markLaunched();
+                    resolveAuth = resolve;
+                })
+        );
+
+        const pending = signIn(true);
+        await launched;
+        await ipc.handlers.get("auth:logout")!();
+        resolveAuth(freshTokens("late"));
+        await expect(pending).rejects.toThrow("Signed out before sign in finished");
+
+        const launchEvents = webContents.send.mock.calls.filter(([channel]) => channel === "auth:browserLaunch").map(([, payload]) => payload);
+        expect(launchEvents).toEqual([{ url: "https://lobby.example.com/oauth/authorize?state=2", browserOpenFailed: false }, null]);
+    });
 });

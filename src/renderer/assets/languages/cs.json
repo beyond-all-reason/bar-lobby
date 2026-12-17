@@ -2178,7 +2178,12 @@
                 "changeAccount": null,
                 "playOffline": null,
                 "needToLogIn": null,
-                "needToLogInToAccess": null
+                "needToLogInToAccess": null,
+                "browserOpenFailed": null,
+                "browserDidNotOpen": null,
+                "openLinkManually": null,
+                "copyLink": null,
+                "linkCopied": null
             }
         },
         "library": {
