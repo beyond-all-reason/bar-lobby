@@ -14,13 +14,17 @@ import { MEDIA_URL, sampleCampaign } from "./sample-campaign";
 // The flow's own neighbours are not what is tested: the scene it places, and the saves it reads progress from. Every
 // mission is open, and the campaign is played at Medium, which the client words as "Challenging".
 vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined }));
+const saved = vi.hoisted(() => ({ suspendedOf: vi.fn(), continueMission: vi.fn(), missionUnplayable: vi.fn() }));
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
         campaignState: (campaign: SingleplayerCampaign) => ({ available: campaign.missions.map((m) => m.id), completed: [], finished: false, removed: [] }),
         campaignCompleted: () => false,
         tutorialsOf: () => [],
-        missionUnplayable: () => undefined,
-        suspendedOf: () => undefined,
+        missionUnplayable: saved.missionUnplayable,
+        unplayableText: () => ({ key: "lobby.singleplayer.content.unplayable.noArchive", params: {} }),
+        suspendedOf: saved.suspendedOf,
+        suspendedUnusableText: () => "lobby.singleplayer.content.suspended.unusable.archiveChanged",
+        continueMission: saved.continueMission,
         campaignDifficulty: () => "Medium",
         difficultyName: () => "lobby.singleplayer.content.difficulties.medium",
         // The campaign flow listens for a mission's game ending as soon as it is loaded.
@@ -93,6 +97,7 @@ const lines: SpokenLine[] = [
 ];
 
 beforeEach(() => {
+    Object.values(saved).forEach((mock) => mock.mockReset());
     campaign = sampleCampaign();
     singleplayerActions.clear();
     singleplayerActions.loaded({ campaigns: [campaign], scenarios: [], tutorials: [], problems: [] } as SingleplayerContent);
@@ -209,6 +214,74 @@ describe("the mission overview", () => {
 
         expect(screen.find(".frame-large").text()).toBe("Campaign-wide tutorial title");
         expect(screen.find(".scene .text").text()).toContain("Start mission, always replayable.");
+    });
+
+    describe("of the mission left part-way", () => {
+        const suspended = { missionId: "mission01", savedAt: "2026-12-17T10:00:00.000Z" };
+        const disabled = (screen: ReturnType<typeof mount>, words: string) => button(screen, words).attributes("disabled") !== undefined;
+
+        beforeEach(() => {
+            saved.suspendedOf.mockReturnValue(suspended);
+            onShow("mission01", "overview");
+        });
+
+        it("holds its buttons while the mission is continued, and says why when it wasn't", async () => {
+            let answer!: (error?: string) => void;
+            saved.continueMission.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+            const screen = show(MissionOverviewScreen, { campaign });
+            expect(screen.find(".warning").exists()).toBe(false);
+
+            await button(screen, "Continue mission").trigger("click");
+            for (const words of ["Continue mission", "Restart mission", "Replay briefing"]) expect(disabled(screen, words)).toBe(true);
+
+            answer("lobby.logic.singleplayer.launchFailures.launchFailed");
+            await flushPromises();
+            expect(screen.find(".warning").text()).toBe("The mission couldn't be launched. The log has the details.");
+            expect(disabled(screen, "Continue mission")).toBe(false);
+
+            saved.continueMission.mockResolvedValue(undefined);
+            await button(screen, "Continue mission").trigger("click");
+            await flushPromises();
+            expect(screen.find(".warning").exists()).toBe(false);
+        });
+
+        it("drops the failure when another mission is put on show, also one that comes after", async () => {
+            let answer!: (error?: string) => void;
+            saved.continueMission.mockReturnValueOnce(Promise.resolve("lobby.logic.singleplayer.launchFailures.launchFailed"));
+            const screen = show(MissionOverviewScreen, { campaign });
+            await button(screen, "Continue mission").trigger("click");
+            await flushPromises();
+            campaignFlow.missionId = "mission02";
+            await flushPromises();
+            expect(screen.find(".warning").exists()).toBe(false);
+
+            campaignFlow.missionId = "mission01";
+            await flushPromises();
+            saved.continueMission.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+            await button(screen, "Continue mission").trigger("click");
+            campaignFlow.missionId = "mission02";
+            answer("lobby.logic.singleplayer.launchFailures.launchFailed");
+            await flushPromises();
+            expect(screen.find(".warning").exists()).toBe(false);
+        });
+
+        it("says why a saved game can't be continued instead of offering it, and still offers the mission from the start", () => {
+            saved.suspendedOf.mockReturnValue({ ...suspended, unusable: "archive_changed" });
+            const screen = show(MissionOverviewScreen, { campaign });
+
+            expect(screen.find(".warning").text()).toBe("This saved game can't be continued: the mission has been updated since it was saved.");
+            expect(button(screen, "Continue mission")).toBeUndefined();
+            expect(disabled(screen, "Restart mission")).toBe(false);
+            expect(screen.findAll("button").filter((found) => found.text() === "Replay briefing")).toHaveLength(1);
+        });
+
+        it("does not offer to continue a mission this install can't play", () => {
+            saved.missionUnplayable.mockReturnValue({ noArchive: true });
+            const screen = show(MissionOverviewScreen, { campaign });
+
+            expect(disabled(screen, "Continue mission")).toBe(true);
+            expect(screen.find(".warning").exists()).toBe(true);
+        });
     });
 });
 
