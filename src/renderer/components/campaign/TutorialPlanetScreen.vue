@@ -48,11 +48,14 @@ import UiKeyHint from "@renderer/components/ui/UiKeyHint.vue";
 import UiNecklace from "@renderer/components/ui/UiNecklace.vue";
 import UiSiteCallout from "@renderer/components/ui/UiSiteCallout.vue";
 import { useContentText } from "@renderer/composables/useContentText";
+import { useScreenKeys } from "@renderer/composables/useScreenKeys";
 import { useTypedI18n } from "@renderer/i18n";
 import { campaignFlowLogic, necklaceEntries, nextEntry, type MissionEntry } from "@renderer/logic/campaign-flow";
 
 const { t } = useTypedI18n();
 const text = useContentText();
+useScreenKeys({ Escape: () => campaignFlowLogic.toSelect() });
+
 const pearls = usePearls();
 const select = pearlSelect((id) => campaignFlowLogic.showMission(id));
 

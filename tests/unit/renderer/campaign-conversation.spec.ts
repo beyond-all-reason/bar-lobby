@@ -52,6 +52,8 @@ const { campaignFlow } = await import("@renderer/logic/campaign-flow");
 const { infosActions } = await import("@renderer/store/infos.store");
 const { singleplayerActions } = await import("@renderer/store/singleplayer.store");
 const { default: BriefingScreen } = await import("@renderer/components/campaign/BriefingScreen.vue");
+const { default: MissionOverviewScreen } = await import("@renderer/components/campaign/MissionOverviewScreen.vue");
+const { default: TutorialPlanetScreen } = await import("@renderer/components/campaign/TutorialPlanetScreen.vue");
 const { default: DebriefScreen } = await import("@renderer/components/campaign/DebriefScreen.vue");
 
 const PACK = path.resolve(__dirname, "../../fixtures/branding-pack");
@@ -474,5 +476,48 @@ describe("the debrief's conversation", () => {
         expect(speaker(screen)).toEqual(WON);
         expect(campaignFlow.step).toBe("debrief");
         field.remove();
+    });
+});
+
+describe("Escape, which the hint beside the way out of a screen names", () => {
+    // With the real frame, whose key it is.
+    function showFramed(screen: Component, props: Record<string, unknown> = {}) {
+        shown = mount(screen, { props, attachTo: document.body, global: { plugins: [router], stubs: { CampaignStage } } });
+        return shown;
+    }
+
+    it("leaves the campaign from a mission's overview, and goes no further", async () => {
+        onShow("mission01", "briefing");
+        campaignFlow.step = "overview";
+        showFramed(MissionOverviewScreen, { campaign });
+
+        expect((await press("Escape")).defaultPrevented).toBe(true);
+        expect(campaignFlow.step).toBe("select");
+    });
+
+    it("closes the log of a briefing first, and then leaves the campaign", async () => {
+        onShow("mission01", "briefing");
+        const screen = showFramed(BriefingScreen);
+        await press("L");
+        expect(screen.find(".log").exists()).toBe(true);
+
+        await press("Escape");
+        expect(screen.find(".log").exists()).toBe(false);
+        expect(campaignFlow.step).toBe("briefing");
+
+        await press("Escape");
+        expect(campaignFlow.step).toBe("select");
+    });
+
+    it("goes from a tutorial mission's briefing to its planet, and from there to campaign select", async () => {
+        Object.assign(campaignFlow, { step: "briefing", campaign: undefined, tutorial: { source: "official", rootId: "official" }, missionId: undefined });
+        showFramed(BriefingScreen);
+        await press("Escape");
+        expect(campaignFlow.step).toBe("hub");
+        shown!.unmount();
+
+        showFramed(TutorialPlanetScreen);
+        await press("Escape");
+        expect(campaignFlow.step).toBe("select");
     });
 });

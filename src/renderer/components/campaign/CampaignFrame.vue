@@ -42,6 +42,7 @@ Structure only; every value is a token.
 
 <script lang="ts" setup>
 import { computed } from "vue";
+import { useScreenKeys } from "@renderer/composables/useScreenKeys";
 import { useTypedI18n } from "@renderer/i18n";
 import { campaignFlowLogic, difficulty, onShow, nextEntry } from "@renderer/logic/campaign-flow";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
@@ -57,6 +58,8 @@ defineProps<{ small: string; large: string; leaveLabel: string }>();
 const emit = defineEmits<{ leave: [] }>();
 
 const { t } = useTypedI18n();
+
+useScreenKeys({ Escape: () => emit("leave") });
 
 const pearls = usePearls();
 const chosen = computed(() => difficulty.chosen());

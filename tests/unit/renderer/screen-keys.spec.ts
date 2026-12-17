@@ -168,6 +168,36 @@ describe("a screen's keys", () => {
         modal.unmount();
     });
 
+    it("go to the innermost part of a screen first, also one that came in later, and to the screen when the part leaves them", async () => {
+        const part = ref(0);
+        const open = ref(true);
+        const acted: string[] = [];
+        const Part = defineComponent({
+            setup() {
+                useScreenKeys({ Escape: () => open.value && void acted.push("part") });
+                return () => h("i");
+            },
+        });
+        const Whole = defineComponent({
+            setup() {
+                useScreenKeys({ Escape: () => void acted.push("screen") });
+                return () => h("div", [h(Part, { key: part.value })]);
+            },
+        });
+        mounted = mount(Whole, { attachTo: document.body });
+
+        press("Escape");
+        part.value += 1;
+        await nextTick();
+        press("Escape");
+        expect(acted).toEqual(["part", "part"]);
+
+        open.value = false;
+        press("Escape");
+        expect(acted).toEqual(["part", "part", "screen"]);
+        expect(onWindow).not.toHaveBeenCalled();
+    });
+
     it("do nothing once the screen is gone", () => {
         show().unmount();
         mounted = undefined;
