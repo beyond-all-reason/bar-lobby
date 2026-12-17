@@ -51,7 +51,6 @@ import { campaignFlow, currentCampaign, onTutorial, placement } from "@renderer/
 import { useCampaignRoute } from "@renderer/composables/useCampaignRoute";
 import { interfaceShown, show } from "@renderer/logic/scene";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
-import { singleplayerStore } from "@renderer/store/singleplayer.store";
 
 const campaign = currentCampaign;
 
@@ -70,7 +69,7 @@ watch(placement, place);
 onActivated(place);
 onMounted(() => {
     place();
-    if (!singleplayerStore.content) singleplayerLogic.loadContent();
+    singleplayerLogic.loadContent();
 });
 </script>
 

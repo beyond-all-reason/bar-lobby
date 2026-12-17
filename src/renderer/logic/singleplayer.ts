@@ -201,6 +201,11 @@ function campaignState(campaign: SingleplayerCampaign): CampaignState {
     return stateOf(campaign.config, campaignProgress(campaign));
 }
 
+// Whether the campaign has progress of its own, which it has from its first briefing on, before any mission is played.
+function campaignStarted(campaign: SingleplayerCampaign) {
+    return campaignSaveStatus(campaign) === "compatible" && !!saveOf("campaign", campaign);
+}
+
 function campaignCompleted(campaign: SingleplayerCampaign) {
     return campaignState(campaign).finished;
 }
@@ -299,6 +304,14 @@ async function saveResult(kind: SingleplayerKind, ref: SingleplayerItemRef, resu
 // Gives the result back, with why, if it still couldn't be saved.
 function saveResultAgain({ kind, ref, result }: UnsavedResult) {
     return saveResult(kind, ref, result);
+}
+
+// Starts the campaign's progress with nothing played yet. A save it already has, usable or not, is left alone.
+async function startCampaign(campaign: SingleplayerCampaign) {
+    if (campaignStarted(campaign) || campaignSaveStatus(campaign) !== "compatible") {
+        return;
+    }
+    await changeSave("campaign", campaign, () => singleplayerApi.startSave("campaign", campaign));
 }
 
 // Saves the difficulty the player chose for a campaign, scenario or tutorial, creating its save if it has none.
@@ -618,6 +631,8 @@ export const singleplayerLogic = {
     refusedAsNewer,
     campaignSaveStatus,
     campaignState,
+    campaignStarted,
+    startCampaign,
     campaignCompleted,
     variablesOf,
     difficultyName,

@@ -216,6 +216,8 @@ const singleplayerApi = {
     // Rescans the content roots.
     list: (): Promise<IpcResult<SingleplayerContent>> => ipcRenderer.invoke("singleplayer:list"),
     getSaves: (): Promise<IpcResult<SingleplayerSaves>> => ipcRenderer.invoke("singleplayer:getSaves"),
+    startSave: (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string): Promise<IpcResult<SingleplayerSave>> =>
+        ipcRenderer.invoke("singleplayer:startSave", kind, source, rootId, id),
     recordResult: (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, result: ReportedResult): Promise<IpcResult<SingleplayerSave>> =>
         ipcRenderer.invoke("singleplayer:recordResult", kind, source, rootId, id, result),
     setDifficulty: (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, difficulty: string): Promise<IpcResult<SingleplayerSave>> =>

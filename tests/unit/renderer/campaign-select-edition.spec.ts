@@ -19,7 +19,8 @@ vi.mock("@renderer/logic/campaign-flow", async () => {
         campaignFlowLogic: { open: vi.fn(), openTutorial: vi.fn() },
         // As the flow lists them: the official campaigns of the loaded content.
         campaigns: computed(() => (singleplayerStore.content?.campaigns ?? []).filter((listed) => listed.source === "official")),
-        nextOf: () => undefined,
+        isUnderWay: () => false,
+        openingEntry: () => undefined,
     };
 });
 const tutorialsCompleted = vi.hoisted(() => vi.fn(() => false));
@@ -27,6 +28,7 @@ vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
         loadErrorOf: () => undefined,
         campaignState: () => ({ available: ["mission01"], completed: [], finished: false, removed: [] }),
+        campaignCompleted: () => false,
         campaignUnplayable: () => undefined,
         tutorialsCompleted,
     },

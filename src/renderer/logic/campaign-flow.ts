@@ -145,14 +145,30 @@ export const devCampaign = computed(() => currentCampaign.value ?? campaigns.val
 /** Development only: every mission of that campaign in its order, reached or not. */
 export const devMissions = computed<MissionEntry[]>(() => (devCampaign.value ? campaignEntries(devCampaign.value) : []));
 
-/** The campaign the player has under way: the one last opened, or else the first with a mission won. None for a new player. */
+// The mission of the campaign left part-way, where it can be continued.
+function savedMissionOf(campaign: SingleplayerCampaign): string | undefined {
+    const suspended = singleplayerLogic.suspendedOf("campaign", campaign);
+    return suspended && !suspended.unusable ? suspended.missionId : undefined;
+}
+
+/** Whether the player has the campaign under way: started and not finished, or with a mission to continue. */
+export function isUnderWay(campaign: SingleplayerCampaign): boolean {
+    return !!savedMissionOf(campaign) || (singleplayerLogic.campaignStarted(campaign) && !singleplayerLogic.campaignCompleted(campaign));
+}
+
+/** The campaign the player has under way: the one last opened, or else one with a mission to continue, or else the first. None for a new player. */
 export const campaignUnderWay = computed(() => {
-    const all = campaigns.value;
-    const started = (campaign: SingleplayerCampaign) => singleplayerLogic.campaignState(campaign).completed.length > 0;
     const open = currentCampaign.value;
-    if (open && started(open) && !singleplayerLogic.campaignCompleted(open)) return open;
-    return all.find((campaign) => started(campaign) && !singleplayerLogic.campaignCompleted(campaign));
+    if (open && isUnderWay(open)) return open;
+    return campaigns.value.find(savedMissionOf) ?? campaigns.value.find(isUnderWay);
 });
+
+/** The mission a campaign opens on: the one to continue, or else the next. */
+export function openingEntry(campaign: SingleplayerCampaign): MissionEntry | undefined {
+    const list = campaignEntries(campaign);
+    const saved = savedMissionOf(campaign);
+    return list.find((entry) => entry.id === saved) ?? nextOf(list);
+}
 
 /** Past campaign select the screens are the campaign's alone: the logo and the top cluster are not drawn. */
 export const campaignHidesTop = computed(() => campaignFlow.step !== "select");
@@ -261,11 +277,11 @@ export const campaignFlowLogic = {
         campaignFlow.step = "select";
         clearResult();
     },
-    /** Open a campaign on its next mission. */
+    /** Open a campaign on the mission to continue, or else its next. */
     open(campaign: SingleplayerCampaign) {
         campaignFlow.tutorial = undefined;
         campaignFlow.campaign = { source: campaign.source, rootId: campaign.rootId, id: campaign.id };
-        campaignFlow.missionId = nextOf(campaignEntries(campaign))?.id;
+        campaignFlow.missionId = openingEntry(campaign)?.id;
         campaignFlow.step = "overview";
     },
     /** Open the tutorial on its planet screen. */
@@ -296,7 +312,9 @@ export const campaignFlowLogic = {
     back() {
         campaignFlow.step = campaignFlow.tutorial ? "hub" : "overview";
     },
+    /** To the briefing of the mission on show. The campaign's progress starts with its first one. */
     briefing() {
+        if (currentCampaign.value) void singleplayerLogic.startCampaign(currentCampaign.value);
         campaignFlow.step = "briefing";
     },
     /** Start the mission on show from the beginning. With a saved game to lose, the player is asked first. */

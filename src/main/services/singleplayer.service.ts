@@ -145,6 +145,20 @@ async function recordResult(kind: SingleplayerKind, ref: SingleplayerItemRef, re
     return save;
 }
 
+// Starts the item's progress before anything in it is played. Progress it already has is left as it is.
+async function startSave(kind: SingleplayerKind, ref: SingleplayerItemRef) {
+    checkKind(kind);
+    const item = await get(`${kind}s`, ref);
+    if (!item) {
+        throw new SaveFailureError("unknown_item", `No ${kind} ${ref.id} in ${ref.source}/${ref.rootId}`);
+    }
+
+    const save = await saves.startSave(SAVES_PATH, kind, ref, item.kind === "campaign" ? (item.config.saveVersion ?? 1) : 1);
+    onSaveChanged.dispatch({ item: itemOf(kind, ref), save });
+
+    return save;
+}
+
 // The difficulty comes over IPC, so it is checked against what the item offers rather than trusted.
 async function setDifficulty(kind: SingleplayerKind, ref: SingleplayerItemRef, difficulty: string) {
     checkKind(kind);
@@ -448,6 +462,7 @@ function forRenderer(content: SingleplayerContent): SingleplayerContent {
 function registerIpcHandlers(webContents: WebContents) {
     ipcMain.handle("singleplayer:list", () => overIpc(() => scan().then(forRenderer), loadFailureOf));
     ipcMain.handle("singleplayer:getSaves", () => overIpc(getSaves, loadFailureOf));
+    ipcMain.handle("singleplayer:startSave", (_, kind: SingleplayerKind, source: ContentSource, rootId: string, id: string) => overIpc(() => startSave(kind, { source, rootId, id }), saveFailureOf));
     ipcMain.handle("singleplayer:recordResult", (_, kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, result: ReportedResult) =>
         overIpc(() => recordResult(kind, { source, rootId, id }, result), saveFailureOf)
     );

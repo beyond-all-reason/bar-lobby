@@ -68,7 +68,7 @@ import { useRouter } from "vue-router";
 import UiTenebriumButton from "@renderer/components/ui/UiTenebriumButton.vue";
 import { useContentText } from "@renderer/composables/useContentText";
 import { useTypedI18n } from "@renderer/i18n";
-import { campaignFlow, campaignFlowLogic, campaigns as flowCampaigns, nextOf } from "@renderer/logic/campaign-flow";
+import { campaignFlow, campaignFlowLogic, campaigns as flowCampaigns, isUnderWay, openingEntry } from "@renderer/logic/campaign-flow";
 import { editionLogic } from "@renderer/logic/edition";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
 import { singleplayerStore } from "@renderer/store/singleplayer.store";
@@ -119,20 +119,9 @@ function tutorialAgain() {
     else campaignFlow.tutorialSkipped = false;
 }
 
-const started = (campaign: SingleplayerCampaign) => singleplayerLogic.campaignState(campaign).completed.length > 0;
+const started = (campaign: SingleplayerCampaign) => isUnderWay(campaign) || singleplayerLogic.campaignCompleted(campaign);
 const nextTitle = (campaign: SingleplayerCampaign) => {
-    const state = singleplayerLogic.campaignState(campaign);
-    const next = nextOf(
-        campaign.missions.map((m, i) => ({
-            id: m.id,
-            number: i + 1,
-            titleKey: m.manifest.titleKey,
-            descriptionKey: m.manifest.descriptionKey,
-            language: [m.language, campaign.language],
-            completed: state.completed.includes(m.id),
-            available: state.available.includes(m.id),
-        }))
-    );
+    const next = openingEntry(campaign);
     return next ? text(next.titleKey, ...next.language) : "";
 };
 const unplayableNote = (campaign: SingleplayerCampaign) => {

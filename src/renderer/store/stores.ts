@@ -11,7 +11,7 @@ import { initInfosLogic } from "@renderer/logic/infos";
 import { initMatchmakingLogic } from "@renderer/logic/matchmaking";
 import { initMeLogic } from "@renderer/logic/me";
 import { initPartyLogic } from "@renderer/logic/party";
-import { initSingleplayerLogic } from "@renderer/logic/singleplayer";
+import { initSingleplayerLogic, singleplayerLogic } from "@renderer/logic/singleplayer";
 import { initEngineSettingsLogic } from "@renderer/logic/engine-settings";
 
 import { initSettingsLogic } from "@renderer/logic/settings";
@@ -44,4 +44,6 @@ export async function initPreMountStores() {
             ])
         ),
     ]);
+    // The main menu offers to continue a campaign. Not awaited, so a long scan doesn't hold the client back.
+    void singleplayerLogic.loadContent();
 }

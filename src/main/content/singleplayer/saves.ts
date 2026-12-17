@@ -164,6 +164,35 @@ export type ApplyResult = (progress: ItemProgress, result: ReportedResult) => Ap
 
 const countOnly: ApplyResult = (progress, result) => ({ plays: countPlay(progress.plays, result.missionId, result.outcome) });
 
+function newSave(kind: SingleplayerKind, ref: SingleplayerItemRef, saveVersion: number): SingleplayerSave {
+    return {
+        formatVersion: SAVE_FORMAT_VERSION,
+        saveVersion,
+        item: { kind, source: ref.source, rootId: ref.rootId, id: ref.id },
+        plays: {},
+        recent: [],
+    };
+}
+
+/**
+ * Creates an item's save with nothing played yet, and returns it. A save the item already has is returned as it is.
+ * Refuses, as recordResult does, if that one can't be used or was started under another save version.
+ */
+export async function startSave(dir: string, kind: SingleplayerKind, ref: SingleplayerItemRef, saveVersion = 1): Promise<SingleplayerSave> {
+    const filePath = path.join(dir, saveFileName(kind, ref));
+
+    return queued(filePath, async () => {
+        const existing = await usableSave(filePath, saveVersion);
+        if (existing) {
+            return existing;
+        }
+        const save = newSave(kind, ref, saveVersion);
+        await writeSave(filePath, save);
+
+        return save;
+    });
+}
+
 /**
  * Changes an item's save, creating it if there is none, and returns the save as written. `saveVersion` is the
  * content's, which a new save records. Refuses, and leaves the file alone, if the existing save can't be used
@@ -173,13 +202,7 @@ async function changeSave(dir: string, kind: SingleplayerKind, ref: Singleplayer
     const filePath = path.join(dir, saveFileName(kind, ref));
 
     return queued(filePath, async () => {
-        const save = (await usableSave(filePath, saveVersion)) ?? {
-            formatVersion: SAVE_FORMAT_VERSION,
-            saveVersion,
-            item: { kind, source: ref.source, rootId: ref.rootId, id: ref.id },
-            plays: {},
-            recent: [],
-        };
+        const save = (await usableSave(filePath, saveVersion)) ?? newSave(kind, ref, saveVersion);
         const updated = change(save);
         await writeSave(filePath, updated);
 

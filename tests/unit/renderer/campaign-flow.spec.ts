@@ -13,6 +13,7 @@ import type { SuspendedMission } from "@shared/content/suspended-mission";
 // How the flow moves on once a mission's game has closed, with the real singleplayer logic recording the result.
 // Main is stood in for; the scene the flow places is not what is tested.
 const api = vi.hoisted(() => ({
+    startSave: vi.fn(),
     recordResult: vi.fn(),
     onSaveChanged: vi.fn(),
     onSuspendedChanged: vi.fn(),
@@ -56,6 +57,12 @@ const unfinished = (missionId: string, item: MissionEnded["item"] = line): Missi
 const disk = new Map<string, SingleplayerSave>();
 function fakeMain() {
     disk.clear();
+    api.startSave.mockReset();
+    api.startSave.mockImplementation(async (kind: SingleplayerKind, ref: SingleplayerItemRef) => {
+        const key = saveKey(kind, ref);
+        if (!disk.has(key)) disk.set(key, { formatVersion: 1, item: { kind, source: ref.source, rootId: ref.rootId, id: ref.id }, plays: {}, recent: [] });
+        return { status: "success", data: structuredClone(disk.get(key)) };
+    });
     api.recordResult.mockReset();
     api.recordResult.mockImplementation(async (kind: SingleplayerKind, ref: SingleplayerItemRef, result: ReportedResult) => {
         const key = saveKey(kind, ref);
@@ -258,6 +265,79 @@ describe("the campaigns the flow plays", () => {
     });
 });
 
+describe("the campaign under way, which the main menu offers to continue", () => {
+    const other = { ...campaign, id: "other" } as unknown as SingleplayerCampaign;
+    const saved = (id: string, missionId: string, unusable?: SuspendedMission["unusable"]) =>
+        singleplayerActions.suspendedLoaded([{ item: { ...line, id }, missionId, savedAt: "2026-12-17T10:00:00.000Z", ...(unusable ? { unusable } : {}) }]);
+
+    beforeEach(() => {
+        singleplayerActions.clear();
+        singleplayerActions.loaded({ ...content, campaigns: [campaign, other] } as unknown as SingleplayerContent);
+        singleplayerActions.savesLoaded({ saves: [], unusable: [] });
+        Object.assign(campaignFlow, { step: "select", campaign: undefined, tutorial: undefined, missionId: undefined, outcome: undefined });
+        fakeMain();
+    });
+
+    it("is one from its first briefing on, before anything is played", async () => {
+        campaignFlowLogic.open(campaign);
+        expect(campaignUnderWay.value).toBeUndefined();
+
+        campaignFlowLogic.briefing();
+        await vi.waitFor(() => expect(campaignUnderWay.value?.id).toBe("line"));
+        expect(api.startSave).toHaveBeenCalledExactlyOnceWith("campaign", expect.objectContaining(line));
+
+        // Its progress is started once.
+        campaignFlowLogic.back();
+        campaignFlowLogic.briefing();
+        expect(api.startSave).toHaveBeenCalledOnce();
+    });
+
+    it("goes on to the briefing when the progress can't be saved", async () => {
+        api.startSave.mockResolvedValue({ status: "failed", reason: "save_failed" });
+        campaignFlowLogic.open(campaign);
+        campaignFlowLogic.briefing();
+        await vi.waitFor(() => expect(api.startSave).toHaveBeenCalled());
+
+        expect(campaignFlow.step).toBe("briefing");
+        expect(campaignUnderWay.value).toBeUndefined();
+    });
+
+    it("starts no campaign's progress from a tutorial's briefing", () => {
+        campaignFlowLogic.openTutorial("official", "official");
+        campaignFlowLogic.showMission("basics");
+        campaignFlowLogic.briefing();
+
+        expect(api.startSave).not.toHaveBeenCalled();
+    });
+
+    it("is not a finished one, unless a mission of it was left to be continued, which it then opens on", async () => {
+        campaignFlowLogic.open(campaign);
+        await campaignFlowLogic.finish("victory");
+        campaignFlowLogic.next();
+        expect(campaignUnderWay.value?.id).toBe("line");
+        await campaignFlowLogic.finish("victory");
+        expect(campaignUnderWay.value).toBeUndefined();
+
+        saved("line", "first");
+        expect(campaignUnderWay.value?.id).toBe("line");
+        campaignFlowLogic.open(campaignUnderWay.value!);
+        expect(place()).toMatchObject({ step: "overview", missionId: "first" });
+
+        saved("line", "first", "archive_changed");
+        expect(campaignUnderWay.value).toBeUndefined();
+    });
+
+    it("is the one with a mission to continue before one only started", async () => {
+        campaignFlowLogic.open(campaign);
+        campaignFlowLogic.briefing();
+        await vi.waitFor(() => expect(campaignUnderWay.value?.id).toBe("line"));
+        Object.assign(campaignFlow, { step: "select", campaign: undefined });
+
+        saved("other", "first");
+        expect(campaignUnderWay.value?.id).toBe("other");
+    });
+});
+
 describe("a result that couldn't be saved", () => {
     const refuse = (reason: string) => api.recordResult.mockResolvedValue({ status: "failed", reason });
 
@@ -356,7 +436,7 @@ describe("starting a mission from the beginning over a saved game", () => {
 
     it("asks first, whichever mission of the campaign the game was saved in, and starts once confirmed", () => {
         saved(line, "second");
-        campaignFlowLogic.open(campaign);
+        campaignFlowLogic.openMission(campaign, "first");
         campaignFlowLogic.briefing();
         campaignFlowLogic.start();
         expect(campaignFlow).toMatchObject({ step: "briefing", missionId: "first", confirmingDiscard: true });

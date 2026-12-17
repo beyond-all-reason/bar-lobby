@@ -16,6 +16,7 @@ import type { CampaignConfig } from "@shared/content/schema/campaign-config";
 import type { SingleplayerCampaign, SingleplayerContent, SingleplayerItemRef, SingleplayerKind } from "@shared/content/singleplayer";
 
 const api = vi.hoisted(() => ({
+    startSave: vi.fn(async () => ({ status: "failed", reason: "save_failed" })),
     recordResult: vi.fn(),
     onSaveChanged: vi.fn(),
     onSuspendedChanged: vi.fn(),

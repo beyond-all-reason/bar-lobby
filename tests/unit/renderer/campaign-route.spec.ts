@@ -17,6 +17,7 @@ vi.mock("@renderer/logic/singleplayer", () => ({
         campaignCompleted: () => false,
         tutorialsOf: () => [],
         suspendedOf: () => undefined,
+        startCampaign: async () => undefined,
         onMissionEnded: () => () => undefined,
     },
 }));

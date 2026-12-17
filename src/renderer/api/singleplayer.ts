@@ -13,6 +13,8 @@ export const singleplayerApi = {
     // Rescans the content roots, so content added since the last call shows up.
     list: () => ipcCall("singleplayer:list", () => window.singleplayer.list()),
     getSaves: () => ipcCall("singleplayer:getSaves", () => window.singleplayer.getSaves()),
+    // Creates a save with nothing played yet. Returns it, or the save the item already has.
+    startSave: (kind: SingleplayerKind, { source, rootId, id }: SingleplayerItemRef) => ipcCall("singleplayer:startSave", () => window.singleplayer.startSave(kind, source, rootId, id)),
     // Returns the save as written.
     recordResult: (kind: SingleplayerKind, { source, rootId, id }: SingleplayerItemRef, result: ReportedResult) =>
         ipcCall("singleplayer:recordResult", () => window.singleplayer.recordResult(kind, source, rootId, id, result)),

@@ -17,6 +17,9 @@ import type { SingleplayerCampaign, SingleplayerContent, SingleplayerItemRef, Si
 import { sampleCampaign } from "./sample-campaign";
 
 const api = vi.hoisted(() => ({
+    list: vi.fn(async () => new Promise(() => {})),
+    getSaves: vi.fn(),
+    startSave: vi.fn(async () => ({ status: "failed", reason: "save_failed" })),
     recordResult: vi.fn(),
     onSaveChanged: vi.fn(),
     onSuspendedChanged: vi.fn(),

@@ -143,6 +143,7 @@ export type IPCCommands = {
     "settings:get": () => Settings;
     "singleplayer:list": () => IpcResult<SingleplayerContent>;
     "singleplayer:getSaves": () => IpcResult<SingleplayerSaves>;
+    "singleplayer:startSave": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string) => IpcResult<SingleplayerSave>;
     "singleplayer:recordResult": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, result: ReportedResult) => IpcResult<SingleplayerSave>;
     "singleplayer:setDifficulty": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, difficulty: string) => IpcResult<SingleplayerSave>;
     "singleplayer:deleteSave": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string) => IpcResult;

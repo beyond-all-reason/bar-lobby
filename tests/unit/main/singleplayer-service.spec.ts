@@ -148,6 +148,14 @@ describe("singleplayer IPC handlers", () => {
         expect(await recordOverIpc("no-such-scenario", "no-such-scenario")).toEqual({ status: "failed", reason: "unknown_item", details: expect.stringMatching(/No scenario no-such-scenario/) });
     });
 
+    it("starts an item's progress, and refuses for one that isn't there", async () => {
+        const startOverIpc = (kind: string, id: string) => ipc.handlers.get("singleplayer:startSave")!({}, kind, "custom", "custom", id);
+
+        expect(await startOverIpc("tutorial", "combat")).toMatchObject({ status: "success", data: { item: { kind: "tutorial", id: "combat" }, plays: {} } });
+        expect(await startOverIpc("campaign", "no-such-campaign")).toMatchObject({ status: "failed", reason: "unknown_item" });
+        await ipc.handlers.get("singleplayer:deleteSave")!({}, "tutorial", "custom", "custom", "combat");
+    });
+
     const setDifficultyOverIpc = (kind: string, id: string, difficulty: string) => ipc.handlers.get("singleplayer:setDifficulty")!({}, kind, "custom", "custom", id, difficulty);
 
     it("saves a difficulty the item offers", async () => {
