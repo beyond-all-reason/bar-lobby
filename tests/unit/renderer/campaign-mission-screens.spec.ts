@@ -14,12 +14,15 @@ import { MEDIA_URL, sampleCampaign } from "./sample-campaign";
 // The flow's own neighbours are not what is tested: the scene it places, and the saves it reads progress from. Every
 // mission is open, and the campaign is played at Medium, which the client words as "Challenging".
 vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined }));
-const saved = vi.hoisted(() => ({ suspendedOf: vi.fn(), continueMission: vi.fn(), missionUnplayable: vi.fn() }));
+const saved = vi.hoisted(() => ({ suspendedOf: vi.fn(), continueMission: vi.fn(), missionUnplayable: vi.fn(), itemUnplayable: vi.fn() }));
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
         campaignState: (campaign: SingleplayerCampaign) => ({ available: campaign.missions.map((m) => m.id), completed: [], finished: false, removed: [] }),
         campaignCompleted: () => false,
-        tutorialsOf: () => [],
+        tutorialsOf: () => [{ kind: "tutorial", source: "official", rootId: "official", id: "basics", language: {}, manifest: { titleKey: "t", descriptionKey: "d" } }],
+        itemCompleted: () => false,
+        itemUnplayable: saved.itemUnplayable,
+        itemDifficulty: () => "Medium",
         missionUnplayable: saved.missionUnplayable,
         unplayableText: () => ({ key: "lobby.singleplayer.content.unplayable.noArchive", params: {} }),
         suspendedOf: saved.suspendedOf,
@@ -184,6 +187,57 @@ describe("the briefing", () => {
         expect(screen.find(".ui-speaker").exists()).toBe(false);
         expect(screen.find(".hints").exists()).toBe(false);
         expect(campaignFlow.step).toBe("briefing");
+    });
+});
+
+describe("the briefing of a mission left part-way", () => {
+    const suspended = { missionId: "basics", savedAt: "2026-12-17T10:00:00.000Z" };
+    const labels = (screen: ReturnType<typeof mount>) => screen.findAll("button").map((found) => found.text());
+
+    beforeEach(() => {
+        saved.suspendedOf.mockImplementation((kind: string) => (kind === "tutorial" ? suspended : undefined));
+        Object.assign(campaignFlow, { step: "briefing", campaign: undefined, tutorial: { source: "official", rootId: "official" }, missionId: "basics", confirmingDiscard: undefined });
+    });
+
+    it("continues a tutorial mission, which has no overview to be continued from", async () => {
+        saved.continueMission.mockResolvedValue(undefined);
+        const screen = show(BriefingScreen);
+        expect(labels(screen)).toEqual(["Continue mission", "Restart mission"]);
+
+        await button(screen, "Continue mission").trigger("click");
+
+        expect(saved.continueMission).toHaveBeenCalledExactlyOnceWith("tutorial", expect.objectContaining({ id: "basics" }));
+        expect(campaignFlow.step).toBe("start");
+    });
+
+    it("asks before the tutorial mission is restarted over its saved game", async () => {
+        const screen = show(BriefingScreen);
+        await button(screen, "Restart mission").trigger("click");
+
+        expect(campaignFlow).toMatchObject({ step: "briefing", confirmingDiscard: true });
+    });
+
+    it("says why a saved game can't be continued, and offers the tutorial mission from the start", () => {
+        saved.suspendedOf.mockReturnValue({ ...suspended, unusable: "archive_changed" });
+        const screen = show(BriefingScreen);
+
+        expect(screen.find(".warning").text()).toBe("This saved game can't be continued: the mission has been updated since it was saved.");
+        expect(labels(screen)).toEqual(["Start mission"]);
+    });
+
+    it("offers neither where this install can't play the tutorial mission", () => {
+        saved.itemUnplayable.mockReturnValue({ noArchive: true });
+        const screen = show(BriefingScreen);
+
+        for (const found of screen.findAll("button")) expect(found.attributes("disabled")).toBeDefined();
+        expect(screen.find(".warning").exists()).toBe(true);
+    });
+
+    it("leaves a campaign's to the overview", () => {
+        saved.suspendedOf.mockReturnValue({ ...suspended, missionId: "mission01" });
+        onShow("mission01", "briefing");
+
+        expect(labels(show(BriefingScreen))).toEqual(["Start mission"]);
     });
 });
 

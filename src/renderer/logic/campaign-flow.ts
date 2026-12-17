@@ -349,10 +349,12 @@ export const campaignFlowLogic = {
     cancelStart() {
         campaignFlow.confirmingDiscard = false;
     },
-    /** Continue the campaign's mission left part-way, from where it was saved. */
+    /** Continue the tutorial mission on show, or the campaign's mission left part-way, from where it was saved. */
     continueMission() {
+        const item = tutorialItem(onShow.value?.id);
         const campaign = currentCampaign.value;
-        if (campaign) void startWith(() => singleplayerLogic.continueMission("campaign", campaign));
+        if (item) void startWith(() => singleplayerLogic.continueMission("tutorial", item));
+        else if (campaign) void startWith(() => singleplayerLogic.continueMission("campaign", campaign));
     },
     /**
      * A mission's result reported by hand, in development: it is recorded in the save once, by the same rules as a

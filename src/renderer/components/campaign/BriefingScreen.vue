@@ -7,7 +7,8 @@ SPDX-License-Identifier: MIT
 <!--
 The briefing: the mission's site ringed and tied by a thin line to the intel picture at the bottom left; a speaker
 and the line being spoken at the top right; the objectives under that; the mission in a paragraph; the new arsenal;
-and START MISSION. The same screen serves a tutorial mission. Each part is drawn only when the mission has it.
+and START MISSION. The same screen serves a tutorial mission, which has no overview: one left part-way is continued
+from here, with CONTINUE MISSION and RESTART MISSION in place of START MISSION. Each part is drawn only when the mission has it.
 
 The title, the paragraph and a picture are the mission's own content. The rest is the pack's presentation material
 for the mission (see @shared/mission-presentation), when the pack has any: the conversation, each line with its
@@ -73,13 +74,21 @@ token.
                 </div>
             </section>
 
-            <template v-if="unplayable" #above>
-                <p class="warning">{{ unplayable }}</p>
+            <template v-if="warning" #above>
+                <p class="warning">{{ warning }}</p>
             </template>
             <template #action>
-                <UiTenebriumButton :disabled="!!unplayable" @click="campaignFlowLogic.start()">{{
+                <UiTenebriumButton v-if="continuable" :disabled="!!unplayable" @click="campaignFlowLogic.continueMission()">{{
+                    t("lobby.campaignFlow.continueMission")
+                }}</UiTenebriumButton>
+                <UiTenebriumButton v-else :disabled="!!unplayable" @click="campaignFlowLogic.start()">{{
                     t("lobby.campaignFlow.startMission")
                 }}</UiTenebriumButton>
+            </template>
+            <template v-if="continuable" #below>
+                <UiButton type="neutral" size="small" :disabled="!!unplayable" @click="campaignFlowLogic.start()">{{
+                    t("lobby.campaignFlow.restartMission")
+                }}</UiButton>
             </template>
         </CampaignFrame>
     </CampaignStage>
@@ -93,6 +102,7 @@ import ConversationControls from "@renderer/components/campaign/ConversationCont
 import { useLeader } from "@renderer/components/campaign/leader";
 import { missionContentOf } from "@renderer/components/campaign/mission-content";
 import { useSpokenLines, type SpokenLine } from "@renderer/components/campaign/spoken-lines";
+import UiButton from "@renderer/components/ui/UiButton.vue";
 import UiObjectives from "@renderer/components/ui/UiObjectives.vue";
 import UiPictureBlock from "@renderer/components/ui/UiPictureBlock.vue";
 import UiSiteMarker from "@renderer/components/ui/UiSiteMarker.vue";
@@ -102,7 +112,8 @@ import { useContentText } from "@renderer/composables/useContentText";
 import { useMissionPresentation } from "@renderer/composables/useMissionPresentation";
 import { useSoundBite } from "@renderer/composables/useSoundBite";
 import { useTypedI18n } from "@renderer/i18n";
-import { campaignFlowLogic, currentCampaign, onShow, onTutorial, unplayableOf } from "@renderer/logic/campaign-flow";
+import { campaignFlowLogic, currentCampaign, onShow, onTutorial, savedGame, unplayableOf } from "@renderer/logic/campaign-flow";
+import { singleplayerLogic } from "@renderer/logic/singleplayer";
 import { settingsStore } from "@renderer/store/settings.store";
 
 // A conversation to say in place of the one the pack has for the mission.
@@ -162,6 +173,14 @@ const leader = useLeader(site, intelBlock);
 const unplayable = computed(() => {
     const reason = unplayableOf(onShow.value?.id);
     return reason && !settingsStore.devMode ? t(reason.key, reason.params) : undefined;
+});
+
+// A tutorial mission's own saved game. A campaign's is continued from the overview of the mission it is of.
+const suspended = computed(() => (onTutorial.value ? savedGame.value : undefined));
+const continuable = computed(() => !!suspended.value && !suspended.value.unusable);
+const warning = computed(() => {
+    const unusable = suspended.value?.unusable;
+    return unplayable.value ?? (unusable && t(singleplayerLogic.suspendedUnusableText(unusable)));
 });
 </script>
 
