@@ -48,8 +48,11 @@ every value is a token.
                 <h2 class="name">{{ text(campaign.config.titleKey, campaign.language) }}</h2>
                 <p class="pitch">{{ text(campaign.config.descriptionKey, campaign.language) }}</p>
                 <p v-if="warning(campaign)" class="status warning">{{ warning(campaign) }}</p>
-                <p v-else-if="started(campaign)" class="status">
+                <p v-else-if="isUnderWay(campaign)" class="status">
                     {{ t("lobby.campaignFlow.nextMission", { mission: nextTitle(campaign) }) }}
+                </p>
+                <p v-else-if="singleplayerLogic.campaignCompleted(campaign)" class="status">
+                    {{ t("lobby.campaignFlow.campaignComplete") }}
                 </p>
                 <UiTenebriumButton @click="openCampaign(campaign)">
                     {{ started(campaign) ? t("lobby.campaignFlow.continueCampaign") : t("lobby.campaignFlow.startCampaign") }}

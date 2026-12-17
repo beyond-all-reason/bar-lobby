@@ -19,18 +19,19 @@ vi.mock("@renderer/logic/campaign-flow", async () => {
         campaignFlowLogic: { open: vi.fn(), openTutorial: vi.fn() },
         // As the flow lists them: the official campaigns of the loaded content.
         campaigns: computed(() => (singleplayerStore.content?.campaigns ?? []).filter((listed) => listed.source === "official")),
-        isUnderWay: () => false,
+        isUnderWay: () => progress.underWay,
         openingEntry: () => undefined,
     };
 });
 const tutorialsCompleted = vi.hoisted(() => vi.fn(() => false));
+const progress = vi.hoisted(() => ({ underWay: false, completed: false }));
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
         loadErrorOf: () => undefined,
         savesLoadErrorOf: () => undefined,
         saveUnusable: () => false,
         campaignState: () => ({ available: ["mission01"], completed: [], finished: false, removed: [] }),
-        campaignCompleted: () => false,
+        campaignCompleted: () => progress.completed,
         campaignSaveProblem: () => undefined,
         campaignUnplayable: () => undefined,
         tutorialsCompleted,
@@ -135,5 +136,26 @@ describe("the tutorial button of campaign select, once the tutorial has been ski
         await shown.find(".tutorial-again").trigger("click");
 
         expect(campaignFlowLogic.openTutorial).toHaveBeenCalledExactlyOnceWith("official", "official");
+    });
+});
+
+describe("a campaign's status on campaign select", () => {
+    afterEach(() => {
+        screen?.unmount();
+        screen = undefined;
+        Object.assign(progress, { underWay: false, completed: false });
+    });
+
+    // A finished campaign is under way again while a mission of it waits to be continued.
+    it.each([
+        ["nothing for a new one", false, false, undefined],
+        ["its next mission while it is under way", true, false, "In progress · next:"],
+        ["that it is complete once it is finished", false, true, "Campaign complete"],
+        ["the mission left part-way in a finished one", true, true, "In progress · next:"],
+    ])("says %s", async (_, underWay, completed, words) => {
+        Object.assign(progress, { underWay, completed });
+        const status = (await showCampaignSelect("steam", false)).find(".campaign .status");
+
+        expect(status.exists() ? status.text() : undefined).toBe(words);
     });
 });
