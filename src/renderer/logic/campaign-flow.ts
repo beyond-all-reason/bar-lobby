@@ -12,8 +12,8 @@
 // is recorded, and the flow shows it. In development a result can also be reported by hand, and any mission of a
 // campaign can be put on show, reached or not (see devMissions).
 
-import { computed, reactive } from "vue";
-import { singleplayerLogic } from "@renderer/logic/singleplayer";
+import { computed, markRaw, reactive } from "vue";
+import { singleplayerLogic, type UnsavedResult } from "@renderer/logic/singleplayer";
 import { LANDING, Placement, setContentPictures } from "@renderer/logic/scene";
 import { singleplayerStore } from "@renderer/store/singleplayer.store";
 import type { MissionOutcome } from "@shared/content/campaign-progress";
@@ -49,6 +49,9 @@ export const campaignFlow = reactive<{
     outcome?: MissionOutcome;
     // How long the mission of that result took in game time, where a game was played and its replay says.
     missionTimeMs?: number;
+    // The result on show, where it couldn't be saved, until it is.
+    unsaved?: UnsavedResult;
+    savingAgain?: boolean;
     // The player skipped the tutorial offer on campaign select. Remembered until the client closes.
     tutorialSkipped?: boolean;
     // The player is being asked whether starting the mission on show may discard the saved game.
@@ -223,11 +226,17 @@ const BEFORE_RESULT: CampaignStep[] = ["hub", "overview", "briefing", "start"];
 /** Whether a result can be reported by hand: a mission is on show at a step it is played from. */
 export const canFinish = computed(() => BEFORE_RESULT.includes(campaignFlow.step) && !!onShow.value);
 
-// A result, already recorded, goes on show.
-function showResult(missionId: string, { outcome, durationMs }: MissionResult) {
+// Raw, as what is in it goes to main again, and a reactive object can't be sent.
+function keepUnsaved(unsaved?: UnsavedResult) {
+    campaignFlow.unsaved = unsaved && markRaw(unsaved);
+}
+
+// A result goes on show, once recorded or with what couldn't be saved.
+function showResult(missionId: string, { outcome, durationMs }: MissionResult, unsaved?: UnsavedResult) {
     campaignFlow.missionId = missionId;
     campaignFlow.outcome = outcome;
     campaignFlow.missionTimeMs = durationMs;
+    keepUnsaved(unsaved);
     // A victory is told first, in the debrief's dialogue; a defeat goes straight to the results.
     campaignFlow.step = outcome === "victory" ? "debrief" : "results";
 }
@@ -235,6 +244,7 @@ function showResult(missionId: string, { outcome, durationMs }: MissionResult) {
 function clearResult() {
     campaignFlow.outcome = undefined;
     campaignFlow.missionTimeMs = undefined;
+    keepUnsaved(undefined);
 }
 
 // Whether a mission whose game has closed is the one on show, on the track that is open.
@@ -310,18 +320,32 @@ export const campaignFlowLogic = {
         const id = onShow.value?.id;
         if (!id) return;
         const item = tutorialItem(id);
-        if (item) await singleplayerLogic.recordItemResult(item, outcome);
-        else if (currentCampaign.value) await singleplayerLogic.recordCampaignResult(currentCampaign.value, id, outcome);
+        let unsaved: UnsavedResult | undefined;
+        if (item) unsaved = await singleplayerLogic.recordItemResult(item, outcome);
+        else if (currentCampaign.value) ({ unsaved } = await singleplayerLogic.recordCampaignResult(currentCampaign.value, id, outcome));
         else return;
-        showResult(id, { outcome });
+        showResult(id, { outcome }, unsaved);
+    },
+    /** Try again to save the result on show. It stays as unsaved, with why, if that fails too. */
+    async saveAgain() {
+        const { unsaved, savingAgain } = campaignFlow;
+        if (!unsaved || savingAgain) return;
+        campaignFlow.savingAgain = true;
+        try {
+            const still = await singleplayerLogic.saveResultAgain(unsaved);
+            // The player may have moved on from the result meanwhile.
+            if (campaignFlow.unsaved === unsaved) keepUnsaved(still);
+        } finally {
+            campaignFlow.savingAgain = false;
+        }
     },
     /**
-     * The game of the mission on show has closed. Its result, recorded by then, is shown as one reported by hand
-     * is. With no result the player left the game unfinished, and is back where the mission is played from.
+     * The game of the mission on show has closed. Its result, recorded by then if it could be, is shown as one
+     * reported by hand is. With no result the player left the game unfinished, and is back where the mission is played from.
      */
-    gameClosed(missionId: string, result?: MissionResult) {
+    gameClosed(missionId: string, result?: MissionResult, unsaved?: UnsavedResult) {
         if (result) {
-            if (BEFORE_RESULT.includes(campaignFlow.step)) showResult(missionId, result);
+            if (BEFORE_RESULT.includes(campaignFlow.step)) showResult(missionId, result, unsaved);
         } else if (campaignFlow.step === "start") {
             campaignFlowLogic.back();
         }
@@ -351,5 +375,5 @@ export const campaignFlowLogic = {
 singleplayerLogic.onMissionEnded((ended) => {
     const { missionId, result } = ended;
 
-    return isOnShow(ended) ? () => campaignFlowLogic.gameClosed(missionId, result) : undefined;
+    return isOnShow(ended) ? (unsaved) => campaignFlowLogic.gameClosed(missionId, result, unsaved) : undefined;
 });

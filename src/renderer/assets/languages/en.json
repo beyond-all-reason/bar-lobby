@@ -3229,7 +3229,8 @@
             "noRankTitle": "No rank earned",
             "codex": "Codex",
             "battleStats": "Battle stats",
-            "toCampaignSelect": "To campaign select"
+            "toCampaignSelect": "To campaign select",
+            "trySavingAgain": "Try saving again"
         }
     },
     "tips": {

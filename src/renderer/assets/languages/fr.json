@@ -5234,7 +5234,8 @@
             "noRankTitle": null,
             "codex": null,
             "battleStats": null,
-            "toCampaignSelect": null
+            "toCampaignSelect": null,
+            "trySavingAgain": null
         }
     }
 }

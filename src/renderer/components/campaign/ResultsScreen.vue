@@ -71,24 +71,34 @@ drawn when the result has it. Structure only; every value is a token.
                 </section>
             </div>
 
-            <div class="buttons pop" :style="{ '--_i': 5 }">
-                <template v-if="won">
-                    <UiButton type="neutral" size="small" @click="router.push('/play/menu')">{{
-                        t("lobby.campaignFlow.mainMenu")
+            <div class="foot pop" :style="{ '--_i': 5 }">
+                <div v-if="campaignFlow.unsaved" class="unsaved">
+                    <p class="warning">{{ t(campaignFlow.unsaved.error) }}</p>
+                    <UiButton type="neutral" size="small" :disabled="campaignFlow.savingAgain" @click="campaignFlowLogic.saveAgain()">{{
+                        t("lobby.campaignFlow.trySavingAgain")
                     }}</UiButton>
-                    <UiButton type="neutral" size="small" disabled>{{ t("lobby.campaignFlow.battleStats") }}</UiButton>
-                    <UiButton type="neutral" size="small" @click="campaignFlowLogic.retry()">{{
-                        t("lobby.campaignFlow.replayMission")
-                    }}</UiButton>
-                    <UiTenebriumButton @click="campaignFlowLogic.next()">{{ onward }}</UiTenebriumButton>
-                </template>
-                <template v-else>
-                    <UiButton type="neutral" size="small" disabled>{{ t("lobby.campaignFlow.battleStats") }}</UiButton>
-                    <UiButton type="neutral" size="small" @click="campaignFlowLogic.next()">{{
-                        t("lobby.campaignFlow.backToCampaign")
-                    }}</UiButton>
-                    <UiTenebriumButton @click="campaignFlowLogic.retry()">{{ t("lobby.campaignFlow.restartMission") }}</UiTenebriumButton>
-                </template>
+                </div>
+                <div class="buttons">
+                    <template v-if="won">
+                        <UiButton type="neutral" size="small" @click="router.push('/play/menu')">{{
+                            t("lobby.campaignFlow.mainMenu")
+                        }}</UiButton>
+                        <UiButton type="neutral" size="small" disabled>{{ t("lobby.campaignFlow.battleStats") }}</UiButton>
+                        <UiButton type="neutral" size="small" @click="campaignFlowLogic.retry()">{{
+                            t("lobby.campaignFlow.replayMission")
+                        }}</UiButton>
+                        <UiTenebriumButton @click="campaignFlowLogic.next()">{{ onward }}</UiTenebriumButton>
+                    </template>
+                    <template v-else>
+                        <UiButton type="neutral" size="small" disabled>{{ t("lobby.campaignFlow.battleStats") }}</UiButton>
+                        <UiButton type="neutral" size="small" @click="campaignFlowLogic.next()">{{
+                            t("lobby.campaignFlow.backToCampaign")
+                        }}</UiButton>
+                        <UiTenebriumButton @click="campaignFlowLogic.retry()">{{
+                            t("lobby.campaignFlow.restartMission")
+                        }}</UiTenebriumButton>
+                    </template>
+                </div>
             </div>
         </div>
     </CampaignStage>
@@ -137,8 +147,12 @@ const presentation = useMissionPresentation();
 const codex = computed(() => (won.value ? (presentation.value?.results?.codex ?? []) : []));
 const defeatTip = computed(() => presentation.value?.results?.defeatTip);
 
-// After a track's last mission: the tutorial leads on to campaign select; a campaign back to its overview.
+// After a track's last mission: the tutorial leads on to campaign select; a campaign back to its overview. A win that
+// wasn't saved has opened no next mission, so it leads back to where the track is played from.
 const onward = computed(() => {
+    if (!finished.value && campaignFlow.unsaved) {
+        return onTutorial.value ? t("lobby.campaignFlow.backToPlanet") : t("lobby.campaignFlow.backToCampaign");
+    }
     if (!finished.value) return t("lobby.campaignFlow.nextMissionButton");
     return onTutorial.value ? t("lobby.campaignFlow.toCampaignSelect") : t("lobby.campaignFlow.backToCampaign");
 });
@@ -183,7 +197,7 @@ const onward = computed(() => {
 .rewards,
 .no-rank,
 .side,
-.buttons {
+.foot {
     position: absolute;
     margin: 0;
 }
@@ -408,15 +422,35 @@ const onward = computed(() => {
     color: var(--results-name);
 }
 
-.buttons {
+.foot {
     right: var(--results-right);
     bottom: var(--results-buttons-bottom);
     display: flex;
-    align-items: stretch;
-    gap: var(--results-buttons-gap);
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--results-tip-gap);
     pointer-events: auto;
     // At the window's bottom right corner.
     translate: var(--pin-right) var(--pin-bottom);
+}
+
+.buttons {
+    display: flex;
+    align-items: stretch;
+    gap: var(--results-buttons-gap);
+}
+
+.unsaved {
+    display: flex;
+    align-items: center;
+    gap: var(--results-buttons-gap);
+    max-width: var(--results-objectives-width);
+}
+
+.warning {
+    margin: 0;
+    font-size: var(--briefing-text-size);
+    color: var(--campaign-warning);
 }
 
 @media (prefers-reduced-motion: reduce) {

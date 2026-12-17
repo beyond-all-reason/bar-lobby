@@ -266,9 +266,9 @@ function tutorialsCompleted(source: ContentSource, rootId: string) {
     return tutorials.length > 0 && tutorials.every(itemCompleted);
 }
 
-// Asks main to change a save and keeps the save main wrote. Gives false, with the reason in the store, if it
-// wasn't changed. A save main found it can't use is marked as such instead, as starting over is the only way past it.
-async function changeSave(kind: SingleplayerKind, ref: SingleplayerItemRef, call: () => Promise<IpcResult<SingleplayerSave>>) {
+// Asks main to change a save and keeps the save main wrote. Gives the message to show, with the reason in the
+// store, if it wasn't changed. A save main found it can't use is marked as such instead, as starting over is the only way past it.
+async function changeSave(kind: SingleplayerKind, ref: SingleplayerItemRef, call: () => Promise<IpcResult<SingleplayerSave>>): Promise<TranslationKey | undefined> {
     const saved = await fromMain<SingleplayerSave, SaveFailure>(call, saveFailureKeys, "save_failed");
     if ("reason" in saved) {
         if (saved.reason === "save_unusable") {
@@ -276,14 +276,29 @@ async function changeSave(kind: SingleplayerKind, ref: SingleplayerItemRef, call
         } else {
             singleplayerActions.saveFailed(saveKey(kind, ref), saved.reason);
         }
-        return false;
+        return saveFailureKeys[saved.reason];
     }
     await inOrder(() => singleplayerActions.saveStored(saveKey(kind, ref), saved.data));
-    return true;
+    return undefined;
 }
 
-function saveResult(kind: SingleplayerKind, ref: SingleplayerItemRef, result: ReportedResult) {
-    return changeSave(kind, ref, () => singleplayerApi.recordResult(kind, ref, result));
+/** A result that couldn't be saved: why, as the message to show, and what it takes to save it again. */
+export interface UnsavedResult {
+    kind: SingleplayerKind;
+    ref: SingleplayerItemRef;
+    result: ReportedResult;
+    error: TranslationKey;
+}
+
+async function saveResult(kind: SingleplayerKind, ref: SingleplayerItemRef, result: ReportedResult): Promise<UnsavedResult | undefined> {
+    const error = await changeSave(kind, ref, () => singleplayerApi.recordResult(kind, ref, result));
+
+    return error && { kind, ref, result, error };
+}
+
+// Gives the result back, with why, if it still couldn't be saved.
+function saveResultAgain({ kind, ref, result }: UnsavedResult) {
+    return saveResult(kind, ref, result);
 }
 
 // Saves the difficulty the player chose for a campaign, scenario or tutorial, creating its save if it has none.
@@ -295,27 +310,33 @@ async function setDifficulty(kind: SingleplayerKind, item: SingleplayerItemRef, 
  * Records the result of a played campaign mission, with the variables the mission reported. The pass and fail
  * buttons call this; the result of a game that was played is recorded by missionEnded. `finishedNow` is true
  * when this result is the one that finished the campaign. A result that couldn't be saved leaves the state as
- * it was.
+ * it was, and is given back as `unsaved`.
  */
-async function recordCampaignResult(campaign: SingleplayerCampaign, missionId: string, outcome: MissionOutcome, variables?: SaveVariables): Promise<{ state: CampaignState; finishedNow: boolean }> {
+async function recordCampaignResult(
+    campaign: SingleplayerCampaign,
+    missionId: string,
+    outcome: MissionOutcome,
+    variables?: SaveVariables
+): Promise<{ state: CampaignState; finishedNow: boolean; unsaved?: UnsavedResult }> {
     const wasFinished = campaignCompleted(campaign);
-    await saveResult("campaign", campaign, variables ? { missionId, outcome, variables } : { missionId, outcome });
+    const unsaved = await saveResult("campaign", campaign, variables ? { missionId, outcome, variables } : { missionId, outcome });
     const state = campaignState(campaign);
 
-    return { state, finishedNow: state.finished && !wasFinished };
+    return { state, finishedNow: state.finished && !wasFinished, unsaved };
 }
 
-// Records the result of a played scenario or tutorial, the same way as recordCampaignResult.
+// Records the result of a played scenario or tutorial, the same way as recordCampaignResult. Gives it back if it
+// couldn't be saved.
 async function recordItemResult(item: ItemRef, outcome: MissionOutcome) {
-    await saveResult(item.kind, item, { missionId: item.id, outcome });
+    return saveResult(item.kind, item, { missionId: item.id, outcome });
 }
 
 /**
  * Told of each mission's game once it has closed. A listener is called before the game's result is recorded,
  * so it sees the progress the mission was launched from. What it gives back is called once the result is in
- * the save, or at once for a game with no result.
+ * the save, or with the result if it couldn't be saved, or at once for a game with no result.
  */
-export type MissionEndListener = (ended: MissionEnded) => (() => void) | undefined;
+export type MissionEndListener = (ended: MissionEnded) => ((unsaved?: UnsavedResult) => void) | undefined;
 
 const missionEndListeners = new Set<MissionEndListener>();
 
@@ -335,14 +356,15 @@ function onMissionEnded(listener: MissionEndListener) {
  */
 async function missionEnded(ended: MissionEnded) {
     const afterwards = [...missionEndListeners].map((listener) => listener(ended));
+    let unsaved: UnsavedResult | undefined;
     if (ended.result) {
         const { outcome, variables } = ended.result;
         // Variables are a campaign's: a scenario or tutorial has nowhere to keep them.
         const reported = ended.item.kind === "campaign" && variables ? { variables } : {};
-        await saveResult(ended.item.kind, ended.item, { missionId: ended.missionId, outcome, ...reported });
+        unsaved = await saveResult(ended.item.kind, ended.item, { missionId: ended.missionId, outcome, ...reported });
     }
     for (const then of afterwards) {
-        then?.();
+        then?.(unsaved);
     }
 }
 
@@ -609,6 +631,7 @@ export const singleplayerLogic = {
     tutorialsCompleted,
     recordCampaignResult,
     recordItemResult,
+    saveResultAgain,
     onMissionEnded,
     deleteSave,
     deleteTutorialSaves,

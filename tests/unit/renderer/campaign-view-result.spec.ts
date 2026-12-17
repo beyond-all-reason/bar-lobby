@@ -142,4 +142,24 @@ describe("the results on the campaign's view", () => {
         expect(screen.find(".results .word").text()).toBe("Victory");
         expect(screen.find(".results").text()).not.toContain("Mission time");
     });
+
+    it("say why a win wasn't saved, and lead on to the next mission once it is", async () => {
+        const screen = showView();
+        campaignFlowLogic.openMission(campaign, "mission01");
+        campaignFlowLogic.start();
+        api.recordResult.mockResolvedValue({ status: "failed", reason: "save_failed" });
+
+        await reportEnded({ item, missionId: "mission01", result: { outcome: "victory", durationMs: 492_000 } });
+        campaignFlowLogic.results();
+        await flushPromises();
+        expect(screen.find(".unsaved .warning").text()).toBe("Your saved progress couldn't be changed. The log has the details.");
+        expect(screen.find(".buttons").text()).toContain("Back to campaign");
+        expect(screen.find(".buttons").text()).not.toContain("Next mission");
+
+        fakeMain();
+        await screen.find(".unsaved button").trigger("click");
+        await flushPromises();
+        expect(screen.find(".unsaved").exists()).toBe(false);
+        expect(screen.find(".buttons").text()).toContain("Next mission");
+    });
 });

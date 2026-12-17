@@ -258,6 +258,83 @@ describe("the campaigns the flow plays", () => {
     });
 });
 
+describe("a result that couldn't be saved", () => {
+    const refuse = (reason: string) => api.recordResult.mockResolvedValue({ status: "failed", reason });
+
+    beforeEach(() => {
+        singleplayerActions.clear();
+        singleplayerActions.loaded(content);
+        singleplayerActions.savesLoaded({ saves: [], unusable: [] });
+        Object.assign(campaignFlow, { step: "select", campaign: undefined, tutorial: undefined, missionId: undefined, outcome: undefined, missionTimeMs: undefined, unsaved: undefined });
+        fakeMain();
+        campaignFlowLogic.open(campaign);
+        campaignFlowLogic.start();
+    });
+
+    it("is shown with why, also where the save is damaged", async () => {
+        refuse("save_failed");
+        await reportEnded(won("first"));
+        expect(place()).toEqual({ step: "debrief", missionId: "first", outcome: "victory" });
+        expect(campaignFlow.unsaved?.error).toBe("lobby.logic.singleplayer.saveFailures.saveFailed");
+
+        campaignFlowLogic.next();
+        expect(campaignFlow.unsaved).toBeUndefined();
+
+        refuse("save_unusable");
+        campaignFlowLogic.start();
+        await reportEnded(lost("first"));
+        expect(campaignFlow.unsaved?.error).toBe("lobby.logic.singleplayer.saveFailures.saveUnusable");
+    });
+
+    it("is shown with why when reported by hand, on either track", async () => {
+        refuse("save_failed");
+        await campaignFlowLogic.finish("victory");
+        expect(campaignFlow.unsaved?.error).toBe("lobby.logic.singleplayer.saveFailures.saveFailed");
+
+        campaignFlowLogic.toSelect();
+        campaignFlowLogic.openTutorial("official", "official");
+        campaignFlowLogic.showMission("basics");
+        await campaignFlowLogic.finish("victory");
+        expect(campaignFlow.unsaved).toMatchObject({ kind: "tutorial", error: "lobby.logic.singleplayer.saveFailures.saveFailed" });
+    });
+
+    it("is saved again as it was reported, in a form main can be sent, and then leads on", async () => {
+        refuse("save_failed");
+        const variables = { convoySaved: true };
+        await reportEnded({ ...won("first"), result: { outcome: "victory", durationMs: 1000, variables } });
+
+        await campaignFlowLogic.saveAgain();
+        expect(campaignFlow.unsaved).toBeDefined();
+
+        fakeMain();
+        await campaignFlowLogic.saveAgain();
+        expect(campaignFlow.unsaved).toBeUndefined();
+        expect(api.recordResult).toHaveBeenCalledExactlyOnceWith("campaign", line, { missionId: "first", outcome: "victory", variables });
+        // A reactive object can't be cloned, which is how it goes to main.
+        expect(() => structuredClone(api.recordResult.mock.calls[0][2])).not.toThrow();
+
+        campaignFlowLogic.next();
+        expect(place()).toEqual({ step: "overview", missionId: "second", outcome: undefined });
+    });
+
+    it("is sent once while it is being saved again, and stays put away if the player moves on meanwhile", async () => {
+        refuse("save_failed");
+        await reportEnded(won("first"));
+
+        let answer!: (result: unknown) => void;
+        api.recordResult.mockReset();
+        api.recordResult.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+        const saving = campaignFlowLogic.saveAgain();
+        await campaignFlowLogic.saveAgain();
+        expect(api.recordResult).toHaveBeenCalledOnce();
+
+        campaignFlowLogic.next();
+        answer({ status: "failed", reason: "save_failed" });
+        await saving;
+        expect(campaignFlow).toMatchObject({ unsaved: undefined, savingAgain: false });
+    });
+});
+
 describe("starting a mission from the beginning over a saved game", () => {
     const saved = (item: SuspendedMission["item"], missionId: string) => singleplayerActions.suspendedLoaded([{ item, missionId, savedAt: "2026-12-17T10:00:00.000Z" }]);
 
