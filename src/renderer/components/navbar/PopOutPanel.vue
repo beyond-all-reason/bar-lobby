@@ -20,6 +20,8 @@ defineProps<{
 
 <style lang="scss" scoped>
 .popout-panel {
+    // The nav these sit in lets clicks through to the view.
+    pointer-events: auto;
     position: fixed;
     right: 0;
     top: 70px;
