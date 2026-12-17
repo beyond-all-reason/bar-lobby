@@ -8,7 +8,8 @@ SPDX-License-Identifier: MIT
 The mission overview: the mission's site ringed on the planet with its name, a short panel at the top right that sets
 the scene, the necklace along the bottom, and START BRIEFING. The panel says which mission of the campaign this is,
 and under that the mission's description when it has one. For the mission left part-way: REPLAY BRIEFING, CONTINUE
-MISSION and RESTART MISSION, or why it can't be continued in place of CONTINUE MISSION. For a mission already won: REPLAY BRIEFING. Structure only; every value is a token.
+MISSION and RESTART MISSION, or why it can't be continued in place of CONTINUE MISSION. For a mission already won:
+REPLAY BRIEFING. Structure only; every value is a token.
 -->
 
 <template>
@@ -30,12 +31,12 @@ MISSION and RESTART MISSION, or why it can't be continued in place of CONTINUE M
 
             <template v-if="warning || continuable" #above>
                 <p v-if="warning" class="warning">{{ warning }}</p>
-                <UiButton v-if="continuable" type="neutral" size="small" :disabled="launching" @click="campaignFlowLogic.briefing()">{{
+                <UiButton v-if="continuable" type="neutral" size="small" @click="campaignFlowLogic.briefing()">{{
                     t("lobby.campaignFlow.replayBriefing")
                 }}</UiButton>
             </template>
             <template #action>
-                <UiTenebriumButton v-if="continuable" :disabled="launching || !!unplayable" @click="continueMission">{{
+                <UiTenebriumButton v-if="continuable" :disabled="!!unplayable" @click="campaignFlowLogic.continueMission()">{{
                     t("lobby.campaignFlow.continueMission")
                 }}</UiTenebriumButton>
                 <UiTenebriumButton v-else @click="campaignFlowLogic.briefing()">
@@ -43,7 +44,7 @@ MISSION and RESTART MISSION, or why it can't be continued in place of CONTINUE M
                 </UiTenebriumButton>
             </template>
             <template v-if="suspendedHere" #below>
-                <UiButton type="neutral" size="small" :disabled="launching" @click="campaignFlowLogic.start()">{{
+                <UiButton type="neutral" size="small" @click="campaignFlowLogic.start()">{{
                     t("lobby.campaignFlow.restartMission")
                 }}</UiButton>
             </template>
@@ -52,7 +53,7 @@ MISSION and RESTART MISSION, or why it can't be continued in place of CONTINUE M
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from "vue";
+import { computed } from "vue";
 import CampaignFrame from "@renderer/components/campaign/CampaignFrame.vue";
 import CampaignStage from "@renderer/components/campaign/CampaignStage.vue";
 import { missionContentOf } from "@renderer/components/campaign/mission-content";
@@ -61,7 +62,7 @@ import UiPanel from "@renderer/components/ui/UiPanel.vue";
 import UiSiteMarker from "@renderer/components/ui/UiSiteMarker.vue";
 import UiTenebriumButton from "@renderer/components/ui/UiTenebriumButton.vue";
 import { useContentText } from "@renderer/composables/useContentText";
-import { type TranslationKey, useTypedI18n } from "@renderer/i18n";
+import { useTypedI18n } from "@renderer/i18n";
 import { campaignFlowLogic, nextEntry, onShow, unplayableOf } from "@renderer/logic/campaign-flow";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
 import { settingsStore } from "@renderer/store/settings.store";
@@ -101,31 +102,10 @@ const unplayable = computed(() => {
     return reason && !settingsStore.devMode ? t(reason.key, reason.params) : undefined;
 });
 
-const launching = ref(false);
-const launchError = ref<TranslationKey>();
-
-async function continueMission() {
-    const missionId = onShow.value?.id;
-    launching.value = true;
-    launchError.value = undefined;
-    try {
-        const error = await singleplayerLogic.continueMission("campaign", props.campaign);
-        // The player may have put another mission on show meanwhile.
-        if (onShow.value?.id === missionId) launchError.value = error;
-    } finally {
-        launching.value = false;
-    }
-}
-watch(
-    () => onShow.value?.id,
-    () => (launchError.value = undefined)
-);
-
-// Why the mission can't be continued, or wasn't. A saved game found unusable says more than the launch it failed.
+// Why the mission can't be continued.
 const warning = computed(() => {
     const unusable = suspendedHere.value?.unusable;
     if (unusable) return t(singleplayerLogic.suspendedUnusableText(unusable));
-    if (launchError.value) return t(launchError.value);
     return continuable.value ? unplayable.value : undefined;
 });
 </script>

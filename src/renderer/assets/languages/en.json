@@ -3188,6 +3188,7 @@
             "startMission": "Start mission",
             "backToOverview": "Back to the mission overview",
             "loadingMission": "Loading mission",
+            "missionInProgress": "Mission in progress",
             "victory": "Victory",
             "defeat": "Defeat",
             "difficultyPlayed": "Difficulty: {difficulty}",

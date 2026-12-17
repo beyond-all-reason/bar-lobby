@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
 import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/singleplayer";
 
-vi.mock("@renderer/api/singleplayer", () => ({ singleplayerApi: {} }));
+vi.mock("@renderer/api/singleplayer", () => ({ singleplayerApi: { launch: async () => ({ status: "success" }) } }));
 vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined }));
 
 const { campaignFlow, campaignFlowLogic } = await import("@renderer/logic/campaign-flow");

@@ -401,11 +401,12 @@ async function launch(kind: SingleplayerKind, ref: SingleplayerItemRef, missionI
         saveVersion: target.campaign?.config.saveVersion,
         startedAt: Date.now(),
     };
-    await discardSuspended(kind, ref);
     log.info(
         `Launching ${kind} ${ref.id}${missionId ? ` mission ${missionId}` : ""} as ${archiveName} on engine ${plan.engineVersion} with ${plan.gameVersion} at difficulty ${inputs.difficulty}, data directories ${dataDirs.join(", ")}`
     );
     await launchGame({ engineVersion: plan.engineVersion, gameVersion: plan.gameVersion, mapSpringName: plan.mapToEnsure, script, dataDirs }, record);
+    // Only once the game runs, so a launch that fails leaves it to be continued.
+    await discardSuspended(kind, ref);
 }
 
 /**

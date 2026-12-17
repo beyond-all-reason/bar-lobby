@@ -54,6 +54,9 @@ export const campaignFlow = reactive<{
     savingAgain?: boolean;
     // The player skipped the tutorial offer on campaign select. Remembered until the client closes.
     tutorialSkipped?: boolean;
+    // Whether the game of the mission being started has loaded, or why it could not, as the message to show.
+    launched?: boolean;
+    launchFailure?: TranslationKey;
     // The player is being asked whether starting the mission on show may discard the saved game.
     confirmingDiscard?: boolean;
 }>({ step: "select" });
@@ -228,13 +231,29 @@ export const savedGame = computed(() => {
     return currentCampaign.value && singleplayerLogic.suspendedOf("campaign", currentCampaign.value);
 });
 
-/** Launch the mission on show. Gives the message to show if it could not start. */
-export async function launchOnShow(): Promise<TranslationKey | undefined> {
+// Launches the mission on show. Gives the message to show if it could not start.
+async function launchOnShow(): Promise<TranslationKey | undefined> {
     const id = onShow.value?.id;
     const item = tutorialItem(id);
     if (item) return singleplayerLogic.launch("tutorial", item);
     if (currentCampaign.value && id) return singleplayerLogic.launch("campaign", currentCampaign.value, id);
     return undefined;
+}
+
+let launches = 0;
+
+// To the start screen, launching the mission once: the screen only shows how that goes, however often it is drawn.
+async function startWith(launch: () => Promise<TranslationKey | undefined>) {
+    const attempt = ++launches;
+    campaignFlow.confirmingDiscard = false;
+    campaignFlow.launched = false;
+    campaignFlow.launchFailure = undefined;
+    clearResult();
+    campaignFlow.step = "start";
+    const failure = await launch();
+    if (attempt !== launches) return;
+    campaignFlow.launched = !failure;
+    campaignFlow.launchFailure = failure;
 }
 
 // The steps a mission is played from. Past them a result is already on show.
@@ -325,12 +344,15 @@ export const campaignFlowLogic = {
         else campaignFlowLogic.confirmStart();
     },
     confirmStart() {
-        campaignFlow.confirmingDiscard = false;
-        clearResult();
-        campaignFlow.step = "start";
+        void startWith(launchOnShow);
     },
     cancelStart() {
         campaignFlow.confirmingDiscard = false;
+    },
+    /** Continue the campaign's mission left part-way, from where it was saved. */
+    continueMission() {
+        const campaign = currentCampaign.value;
+        if (campaign) void startWith(() => singleplayerLogic.continueMission("campaign", campaign));
     },
     /**
      * A mission's result reported by hand, in development: it is recorded in the save once, by the same rules as a

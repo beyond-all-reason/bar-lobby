@@ -8,6 +8,8 @@ SPDX-License-Identifier: MIT
 Start mission: every part of the screen is gone and the view blurs while the mission launches; then a card comes in
 that names the mission. When the game cannot start, the card says why. Once the game has closed the flow moves on by
 itself: to the mission's result when it was won or lost, and otherwise back to where the mission is played from.
+The launch itself is the flow's, so this screen can be left and come back to while the game runs, which the card then
+says in place of that the mission is loading.
 Nothing here reports a result: the game does, and in development the debug sidebar can. Structure only; every value
 is a token.
 
@@ -23,10 +25,12 @@ way back. Over still pictures the blur and the card are timed instead.
             <div class="blur" aria-hidden="true"></div>
 
             <UiPanel class="card" type="deep">
-                <h1 class="title">{{ t("lobby.campaignFlow.loadingMission") }}</h1>
+                <h1 class="title">
+                    {{ campaignFlow.launched ? t("lobby.campaignFlow.missionInProgress") : t("lobby.campaignFlow.loadingMission") }}
+                </h1>
                 <p class="text">{{ missionTitle }}</p>
-                <template v-if="failure">
-                    <p class="text warning">{{ t(failure) }}</p>
+                <template v-if="campaignFlow.launchFailure">
+                    <p class="text warning">{{ t(campaignFlow.launchFailure) }}</p>
                     <div class="buttons">
                         <UiButton type="neutral" size="small" @click="campaignFlowLogic.back()">{{
                             t("lobby.campaignFlow.back")
@@ -39,27 +43,20 @@ way back. Over still pictures the blur and the card are timed instead.
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, ref } from "vue";
+import { computed } from "vue";
 import CampaignStage from "@renderer/components/campaign/CampaignStage.vue";
 import UiButton from "@renderer/components/ui/UiButton.vue";
 import UiPanel from "@renderer/components/ui/UiPanel.vue";
 import { useContentText } from "@renderer/composables/useContentText";
 import { useTypedI18n } from "@renderer/i18n";
-import type { TranslationKey } from "@renderer/i18n";
-import { campaignFlowLogic, launchOnShow, onShow } from "@renderer/logic/campaign-flow";
+import { campaignFlow, campaignFlowLogic, onShow } from "@renderer/logic/campaign-flow";
 import { scene, sceneHasCamera } from "@renderer/logic/scene";
 
 const { t } = useTypedI18n();
 const text = useContentText();
-const failure = ref<TranslationKey>();
 const missionTitle = computed(() => (onShow.value ? text(onShow.value.titleKey, ...onShow.value.language) : ""));
 // The blur follows the camera's push-in, where there is a camera.
 const followed = computed(() => sceneHasCamera());
-
-// The real launch. When the game cannot start (no engine or game on this machine), the reason is shown.
-onMounted(async () => {
-    failure.value = await launchOnShow();
-});
 </script>
 
 <style lang="scss" scoped>

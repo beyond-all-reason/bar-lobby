@@ -3340,6 +3340,7 @@
             "startMission": null,
             "backToOverview": null,
             "loadingMission": null,
+            "missionInProgress": null,
             "victory": null,
             "defeat": null,
             "difficultyPlayed": null,

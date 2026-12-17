@@ -14,6 +14,7 @@ import type { SuspendedMission } from "@shared/content/suspended-mission";
 // Main is stood in for; the scene the flow places is not what is tested.
 const api = vi.hoisted(() => ({
     startSave: vi.fn(),
+    launch: vi.fn(async () => ({ status: "success", data: undefined })),
     recordResult: vi.fn(),
     onSaveChanged: vi.fn(),
     onSuspendedChanged: vi.fn(),

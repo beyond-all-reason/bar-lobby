@@ -444,6 +444,15 @@ describe("singleplayer IPC handlers", () => {
                 expect(await getSuspended()).toEqual({ status: "success", data: [] });
             });
 
+            it("keeps it when the scenario couldn't be played from the start", async () => {
+                await playAndSave();
+                launching.launchMission.mockRejectedValueOnce(new Error("A game is already running"));
+
+                expect(await launchOverIpc("scenario", "sdz", "outpost-strike")).toMatchObject({ status: "failed", reason: "launch_failed" });
+
+                expect(await getSuspended()).toMatchObject({ data: [{ missionId: "outpost-strike" }] });
+            });
+
             it("won't continue it on an install without the engine it was played on", async () => {
                 await playAndSave();
                 const engines = launching.installed.engine;

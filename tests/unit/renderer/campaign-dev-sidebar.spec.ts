@@ -16,6 +16,7 @@ import type { SingleplayerCampaign, SingleplayerContent, SingleplayerItemRef, Si
 
 const api = vi.hoisted(() => ({
     startSave: vi.fn(async () => ({ status: "failed", reason: "save_failed" })),
+    launch: vi.fn(async () => ({ status: "success", data: undefined })),
     recordResult: vi.fn(),
     getSaves: vi.fn(),
     onSaveChanged: vi.fn(),

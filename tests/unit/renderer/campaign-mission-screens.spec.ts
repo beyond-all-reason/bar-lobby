@@ -44,7 +44,7 @@ const { i18n } = await import("@renderer/i18n");
 // The lobby has few of these screens' own words in French, and says so each time it falls back to English for one.
 i18n.global.missingWarn = false;
 i18n.global.fallbackWarn = false;
-const { campaignFlow } = await import("@renderer/logic/campaign-flow");
+const { campaignFlow, campaignFlowLogic } = await import("@renderer/logic/campaign-flow");
 const { singleplayerActions } = await import("@renderer/store/singleplayer.store");
 const { default: BriefingScreen } = await import("@renderer/components/campaign/BriefingScreen.vue");
 const { default: DebriefScreen } = await import("@renderer/components/campaign/DebriefScreen.vue");
@@ -225,44 +225,18 @@ describe("the mission overview", () => {
             onShow("mission01", "overview");
         });
 
-        it("holds its buttons while the mission is continued, and says why when it wasn't", async () => {
-            let answer!: (error?: string) => void;
-            saved.continueMission.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+        it("goes to the start screen while the mission is continued, and back here once that failed", async () => {
+            saved.continueMission.mockResolvedValue("lobby.logic.singleplayer.launchFailures.launchFailed");
             const screen = show(MissionOverviewScreen, { campaign });
             expect(screen.find(".warning").exists()).toBe(false);
 
             await button(screen, "Continue mission").trigger("click");
-            for (const words of ["Continue mission", "Restart mission", "Replay briefing"]) expect(disabled(screen, words)).toBe(true);
+            await flushPromises();
+            expect(saved.continueMission).toHaveBeenCalledExactlyOnceWith("campaign", expect.objectContaining({ id: campaign.id }));
+            expect(campaignFlow).toMatchObject({ step: "start", launchFailure: "lobby.logic.singleplayer.launchFailures.launchFailed" });
 
-            answer("lobby.logic.singleplayer.launchFailures.launchFailed");
-            await flushPromises();
-            expect(screen.find(".warning").text()).toBe("The mission couldn't be launched. The log has the details.");
-            expect(disabled(screen, "Continue mission")).toBe(false);
-
-            saved.continueMission.mockResolvedValue(undefined);
-            await button(screen, "Continue mission").trigger("click");
-            await flushPromises();
-            expect(screen.find(".warning").exists()).toBe(false);
-        });
-
-        it("drops the failure when another mission is put on show, also one that comes after", async () => {
-            let answer!: (error?: string) => void;
-            saved.continueMission.mockReturnValueOnce(Promise.resolve("lobby.logic.singleplayer.launchFailures.launchFailed"));
-            const screen = show(MissionOverviewScreen, { campaign });
-            await button(screen, "Continue mission").trigger("click");
-            await flushPromises();
-            campaignFlow.missionId = "mission02";
-            await flushPromises();
-            expect(screen.find(".warning").exists()).toBe(false);
-
-            campaignFlow.missionId = "mission01";
-            await flushPromises();
-            saved.continueMission.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-            await button(screen, "Continue mission").trigger("click");
-            campaignFlow.missionId = "mission02";
-            answer("lobby.logic.singleplayer.launchFailures.launchFailed");
-            await flushPromises();
-            expect(screen.find(".warning").exists()).toBe(false);
+            campaignFlowLogic.back();
+            expect(campaignFlow).toMatchObject({ step: "overview", missionId: "mission01" });
         });
 
         it("says why a saved game can't be continued instead of offering it, and still offers the mission from the start", () => {

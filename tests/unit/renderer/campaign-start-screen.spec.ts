@@ -18,12 +18,13 @@ vi.mock("@renderer/logic/singleplayer", () => ({
         campaignState: () => ({ available: ["m1", "m2"], completed: [], finished: false, removed: [] }),
         campaignCompleted: () => false,
         tutorialsOf: () => [],
+        suspendedOf: () => undefined,
         launch,
         onMissionEnded: () => () => undefined,
     },
 }));
 
-const { campaignFlow, placement } = await import("@renderer/logic/campaign-flow");
+const { campaignFlow, campaignFlowLogic, placement } = await import("@renderer/logic/campaign-flow");
 const { resetScene, show } = await import("@renderer/logic/scene");
 const { registerSceneDriver, resetSceneDriver } = await import("@renderer/logic/scene-driver");
 const { singleplayerActions } = await import("@renderer/store/singleplayer.store");
@@ -75,8 +76,12 @@ let screen: ReturnType<typeof mount> | undefined;
 
 /** The flow takes the start step, the scene sets off for it, and the screen is drawn from then. */
 async function startMission(): Promise<ReturnType<typeof mount>> {
-    campaignFlow.step = "start";
+    campaignFlowLogic.start();
     show(placement.value);
+    return drawScreen();
+}
+
+async function drawScreen() {
     screen = mount(StartMissionScreen, { global: { stubs: { CampaignStage } } });
     await flushPromises();
     return screen;
@@ -110,6 +115,7 @@ describe("the start screen", () => {
         });
 
         it("launches the mission and shows its card from the moment the camera sets off", async () => {
+            launch.mockReturnValue(new Promise(() => {}));
             const shown = await startMission();
 
             expect(launch).toHaveBeenCalledTimes(1);
@@ -179,6 +185,51 @@ describe("the start screen", () => {
             expect(shown.find(".card").exists()).toBe(true);
             expect(shown.find(".start-mission").classes()).not.toContain("followed");
             expect(shown.find(".start-mission").attributes("style")).toBeUndefined();
+        });
+
+        it("says the mission is in progress once its game has loaded, also when it is left and come back to, and launches nothing then", async () => {
+            let loaded!: () => void;
+            launch.mockReturnValueOnce(new Promise<void>((resolve) => (loaded = resolve)));
+            await startMission();
+            expect(screen!.find(".card .title").text()).toBe("Loading mission");
+
+            loaded();
+            await flushPromises();
+            expect(screen!.find(".card .title").text()).toBe("Mission in progress");
+
+            screen!.unmount();
+            const shown = await drawScreen();
+            expect(shown.find(".card .title").text()).toBe("Mission in progress");
+            expect(launch).toHaveBeenCalledTimes(1);
+            expect(shown.find(".card .warning").exists()).toBe(false);
+        });
+
+        it("still says why the mission could not start when it is come back to, until it is started again", async () => {
+            launch.mockResolvedValueOnce("lobby.logic.singleplayer.launchFailures.noEngineAndGame");
+            await startMission();
+            screen!.unmount();
+            await drawScreen();
+            expect(screen!.find(".card .warning").exists()).toBe(true);
+            expect(screen!.find(".card .title").text()).toBe("Loading mission");
+
+            await button("Back").trigger("click");
+            screen!.unmount();
+            const shown = await startMission();
+            expect(launch).toHaveBeenCalledTimes(2);
+            expect(shown.find(".card .warning").exists()).toBe(false);
+        });
+
+        it("says nothing of an earlier launch that fails after a later one was made", async () => {
+            let fail!: (failure: string) => void;
+            launch.mockReturnValueOnce(new Promise((resolve) => (fail = resolve)));
+            await startMission();
+            campaignFlowLogic.back();
+            screen!.unmount();
+            const shown = await startMission();
+            fail("lobby.logic.singleplayer.launchFailures.launchFailed");
+            await flushPromises();
+
+            expect(shown.find(".card .warning").exists()).toBe(false);
         });
     });
 });

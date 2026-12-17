@@ -18,6 +18,8 @@ vi.mock("@renderer/logic/singleplayer", () => ({
         tutorialsOf: () => [],
         suspendedOf: () => undefined,
         startCampaign: async () => undefined,
+        launch: async () => undefined,
+        continueMission: async () => undefined,
         onMissionEnded: () => () => undefined,
     },
 }));
@@ -180,6 +182,23 @@ describe("the campaign flow in the address", () => {
 
             expect(campaignFlow).toMatchObject({ step: "debrief", outcome: "victory", missionId: "m1" });
             expect(router.currentRoute.value.query).toEqual({ campaign: "line", mission: "m1", step: "debrief" });
+        });
+
+        it("shows the debrief of a game won meanwhile that was continued from its overview", async () => {
+            await router.push(CAMPAIGN_PATH);
+            await showCampaign();
+            campaignFlowLogic.open(campaign);
+            await flushPromises();
+            campaignFlowLogic.continueMission();
+            await flushPromises();
+            const remembered = router.currentRoute.value.fullPath;
+            await router.push("/play/menu");
+            campaignFlowLogic.gameClosed("m1", { outcome: "victory" });
+
+            await router.push(remembered);
+            await flushPromises();
+
+            expect(campaignFlow).toMatchObject({ step: "debrief", outcome: "victory", missionId: "m1" });
         });
 
         it("stays at the start while the game still runs", async () => {

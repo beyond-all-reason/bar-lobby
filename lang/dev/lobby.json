@@ -1357,6 +1357,7 @@
             "startMission": "Strat mosiisn",
             "backToOverview": "Back to the mosiisn ovieervw",
             "loadingMission": "Lndiaog mosiisn",
+            "missionInProgress": "Mosiisn in prsgeros",
             "victory": "Victroy",
             "defeat": "Deaeft",
             "difficultyPlayed": "Difulcfity: {difficulty}",

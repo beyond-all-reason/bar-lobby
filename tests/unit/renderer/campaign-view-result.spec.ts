@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
     list: vi.fn(async () => new Promise(() => {})),
     getSaves: vi.fn(),
     startSave: vi.fn(async () => ({ status: "failed", reason: "save_failed" })),
+    launch: vi.fn(async () => ({ status: "success", data: undefined })),
     recordResult: vi.fn(),
     onSaveChanged: vi.fn(),
     onSuspendedChanged: vi.fn(),
