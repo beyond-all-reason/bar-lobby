@@ -74,7 +74,10 @@ let view: ReturnType<typeof mount> | undefined;
 
 function showView() {
     view = mount(CampaignView, {
-        global: { plugins: [router], stubs: { CampaignSelectScreen: blank, MissionOverviewScreen: blank, BriefingScreen: blank, StartMissionScreen: blank, DebriefScreen: blank } },
+        global: {
+            plugins: [router],
+            stubs: { DiscardSavedGameModal: true, CampaignSelectScreen: blank, MissionOverviewScreen: blank, BriefingScreen: blank, StartMissionScreen: blank, DebriefScreen: blank },
+        },
     });
     return view;
 }

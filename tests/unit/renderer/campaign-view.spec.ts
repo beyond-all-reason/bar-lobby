@@ -19,6 +19,7 @@ vi.mock("@renderer/logic/singleplayer", () => ({
         campaignState: () => ({ available: ["m1", "m2"], completed: [], finished: false, removed: [] }),
         campaignCompleted: () => false,
         tutorialsOf: () => [],
+        suspendedOf: () => undefined,
         loadContent: () => undefined,
         onMissionEnded: () => () => undefined,
     },
@@ -119,7 +120,7 @@ async function step(take: () => void): Promise<void> {
 
 async function showView(): Promise<void> {
     await router.push(CAMPAIGN_PATH);
-    view = mount(CampaignView, { global: { plugins: [router] } });
+    view = mount(CampaignView, { global: { plugins: [router], stubs: { DiscardSavedGameModal: true } } });
     await flushPromises();
     screens.mounts.length = 0;
 }

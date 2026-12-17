@@ -51,6 +51,8 @@ export const campaignFlow = reactive<{
     missionTimeMs?: number;
     // The player skipped the tutorial offer on campaign select. Remembered until the client closes.
     tutorialSkipped?: boolean;
+    // The player is being asked whether starting the mission on show may discard the saved game.
+    confirmingDiscard?: boolean;
 }>({ step: "select" });
 
 /** One mission of a track, in the shape every screen reads. */
@@ -199,6 +201,13 @@ export const difficulty = {
     },
 };
 
+/** The saved game that starting the mission on show discards: the tutorial mission's own, or its campaign's, whichever mission that is of. */
+export const savedGame = computed(() => {
+    const item = tutorialItem(onShow.value?.id);
+    if (item) return singleplayerLogic.suspendedOf("tutorial", item);
+    return currentCampaign.value && singleplayerLogic.suspendedOf("campaign", currentCampaign.value);
+});
+
 /** Launch the mission on show. Gives the message to show if it could not start. */
 export async function launchOnShow(): Promise<TranslationKey | undefined> {
     const id = onShow.value?.id;
@@ -280,8 +289,18 @@ export const campaignFlowLogic = {
     briefing() {
         campaignFlow.step = "briefing";
     },
+    /** Start the mission on show from the beginning. With a saved game to lose, the player is asked first. */
     start() {
+        if (savedGame.value) campaignFlow.confirmingDiscard = true;
+        else campaignFlowLogic.confirmStart();
+    },
+    confirmStart() {
+        campaignFlow.confirmingDiscard = false;
+        clearResult();
         campaignFlow.step = "start";
+    },
+    cancelStart() {
+        campaignFlow.confirmingDiscard = false;
     },
     /**
      * A mission's result reported by hand, in development: it is recorded in the save once, by the same rules as a
@@ -323,8 +342,7 @@ export const campaignFlowLogic = {
         campaignFlow.step = "results";
     },
     retry() {
-        clearResult();
-        campaignFlow.step = "start";
+        campaignFlowLogic.start();
     },
 };
 

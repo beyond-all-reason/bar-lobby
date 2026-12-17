@@ -8,6 +8,7 @@ import type { MissionEnded } from "@shared/content/mission-result";
 import { saveKey, type ReportedResult, type SingleplayerSave } from "@shared/content/save";
 import type { CampaignConfig } from "@shared/content/schema/campaign-config";
 import type { SingleplayerCampaign, SingleplayerContent, SingleplayerItemRef, SingleplayerKind, SingleplayerScenario } from "@shared/content/singleplayer";
+import type { SuspendedMission } from "@shared/content/suspended-mission";
 
 // How the flow moves on once a mission's game has closed, with the real singleplayer logic recording the result.
 // Main is stood in for; the scene the flow places is not what is tested.
@@ -254,5 +255,69 @@ describe("the campaigns the flow plays", () => {
         campaignFlow.campaign = { source: "custom", rootId: "custom", id: "own" };
 
         expect(currentCampaign.value).toBeUndefined();
+    });
+});
+
+describe("starting a mission from the beginning over a saved game", () => {
+    const saved = (item: SuspendedMission["item"], missionId: string) => singleplayerActions.suspendedLoaded([{ item, missionId, savedAt: "2026-12-17T10:00:00.000Z" }]);
+
+    beforeEach(() => {
+        singleplayerActions.clear();
+        singleplayerActions.loaded(content);
+        singleplayerActions.savesLoaded({ saves: [], unusable: [] });
+        singleplayerActions.suspendedLoaded([]);
+        Object.assign(campaignFlow, { step: "select", campaign: undefined, tutorial: undefined, missionId: undefined, outcome: undefined, confirmingDiscard: undefined });
+    });
+
+    it("starts at once with no saved game to lose", () => {
+        campaignFlowLogic.open(campaign);
+        campaignFlowLogic.start();
+
+        expect(campaignFlow.step).toBe("start");
+        expect(campaignFlow.confirmingDiscard).toBeFalsy();
+    });
+
+    it("asks first, whichever mission of the campaign the game was saved in, and starts once confirmed", () => {
+        saved(line, "second");
+        campaignFlowLogic.open(campaign);
+        campaignFlowLogic.briefing();
+        campaignFlowLogic.start();
+        expect(campaignFlow).toMatchObject({ step: "briefing", missionId: "first", confirmingDiscard: true });
+
+        campaignFlowLogic.confirmStart();
+        expect(campaignFlow).toMatchObject({ step: "start", missionId: "first", confirmingDiscard: false });
+    });
+
+    it("stays where it is when the player cancels", () => {
+        saved(line, "first");
+        campaignFlowLogic.open(campaign);
+        campaignFlowLogic.start();
+        campaignFlowLogic.cancelStart();
+
+        expect(campaignFlow).toMatchObject({ step: "overview", missionId: "first", confirmingDiscard: false });
+    });
+
+    it("keeps the result on show until a retry is confirmed", () => {
+        saved(line, "first");
+        campaignFlowLogic.open(campaign);
+        Object.assign(campaignFlow, { step: "results", outcome: "failure" });
+        campaignFlowLogic.retry();
+        expect(place()).toEqual({ step: "results", missionId: "first", outcome: "failure" });
+
+        campaignFlowLogic.confirmStart();
+        expect(place()).toEqual({ step: "start", missionId: "first", outcome: undefined });
+    });
+
+    it("asks for a tutorial mission only over its own saved game", () => {
+        saved(basics, "basics");
+        campaignFlowLogic.openTutorial("official", "official");
+        campaignFlowLogic.showMission("basics");
+        campaignFlowLogic.start();
+        expect(campaignFlow).toMatchObject({ step: "briefing", confirmingDiscard: true });
+        campaignFlowLogic.cancelStart();
+
+        campaignFlowLogic.showMission("combat");
+        campaignFlowLogic.start();
+        expect(campaignFlow).toMatchObject({ step: "start", confirmingDiscard: false });
     });
 });

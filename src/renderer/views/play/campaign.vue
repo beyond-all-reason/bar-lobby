@@ -33,6 +33,7 @@ there is campaign select's to decide.
             <DebriefScreen v-else-if="campaignFlow.step === 'debrief'" />
             <ResultsScreen v-else-if="campaignFlow.step === 'results'" :result="result" />
         </template>
+        <DiscardSavedGameModal />
     </div>
 </template>
 
@@ -41,6 +42,7 @@ import { computed, onActivated, onMounted, watch } from "vue";
 import BriefingScreen from "@renderer/components/campaign/BriefingScreen.vue";
 import CampaignSelectScreen from "@renderer/components/campaign/CampaignSelectScreen.vue";
 import DebriefScreen from "@renderer/components/campaign/DebriefScreen.vue";
+import DiscardSavedGameModal from "@renderer/components/campaign/DiscardSavedGameModal.vue";
 import MissionOverviewScreen from "@renderer/components/campaign/MissionOverviewScreen.vue";
 import ResultsScreen from "@renderer/components/campaign/ResultsScreen.vue";
 import StartMissionScreen from "@renderer/components/campaign/StartMissionScreen.vue";
