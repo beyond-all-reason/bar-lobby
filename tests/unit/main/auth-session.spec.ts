@@ -359,6 +359,18 @@ describe("auth session policy", () => {
         expect(await ipc.handlers.get("auth:hasCredentials")!()).toBe(false);
     });
 
+    it("still says it was signed out after something asks for a token", async () => {
+        account.state.refreshToken = "refresh-0";
+        oauth2.renewAccessToken.mockResolvedValue(freshTokens("1"));
+        const { authService } = await loadService();
+        await signIn();
+        await ipc.handlers.get("auth:logout")!();
+
+        await expect(authService.getAccessToken()).resolves.toBe("");
+
+        expect(ipc.handlers.get("auth:state")!()).toEqual({ authenticated: false, reason: "signed-out" });
+    });
+
     it("stops renewing after sign out", async () => {
         account.state.refreshToken = "refresh-0";
         oauth2.renewAccessToken.mockResolvedValue(freshTokens("1"));
@@ -606,6 +618,17 @@ describe("auth session policy", () => {
             await expect(signIn(true)).rejects.toThrow("failed");
 
             expect(oauth2.authenticate).not.toHaveBeenCalled();
+            expect(getState()).toEqual({ authenticated: false, reason });
+        });
+
+        it.each(["steam_banned", "steam_not_owned", "steam_disabled"])("still says why after something asks for a token once sign in failed with %s", async (kind) => {
+            steam.acquire.mockRejectedValueOnce(new TokenRequestError(kind, "failed"));
+            const { authService } = await loadService();
+            await expect(signIn(true)).rejects.toThrow("failed");
+            const { reason } = getState();
+
+            await expect(authService.getAccessToken()).resolves.toBe("");
+
             expect(getState()).toEqual({ authenticated: false, reason });
         });
 

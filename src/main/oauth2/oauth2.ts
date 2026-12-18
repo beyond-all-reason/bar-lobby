@@ -155,7 +155,7 @@ export const signInScope = (meta: AuthorizationServerMetadata) => withListedScop
 // profile lets user info name the account.
 export const steamScope = (meta: AuthorizationServerMetadata) => withListedScopes(meta, "profile");
 // The account being linked is only needed for the link, so no offline_access and no refresh token.
-export const LINK_SCOPE = `${OAUTH_SCOPE} profile`;
+export const linkScope = (meta: AuthorizationServerMetadata) => withListedScopes(meta, "profile");
 
 // Careful with shell.openExternal. https://benjamin-altpeter.de/shell-openexternal-dangers/
 function openInBrowser(url: string) {
@@ -239,7 +239,7 @@ export async function authenticate(): Promise<TokenResponse>;
 export async function authenticate(mode: "link", signal?: AbortSignal): Promise<AccessTokenResponse>;
 export async function authenticate(mode?: "link", signal?: AbortSignal): Promise<TokenResponse | AccessTokenResponse> {
     const meta = await fetchAuthorizationServerMetadata();
-    const scope = mode === "link" ? LINK_SCOPE : signInScope(meta);
+    const scope = mode === "link" ? linkScope(meta) : signInScope(meta);
     const body = await authorizationCodeFlow(meta, scope, signal);
     if (mode !== "link") return parseTokenResponse(body, scope);
 

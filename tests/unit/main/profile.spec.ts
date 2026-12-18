@@ -153,6 +153,27 @@ describe("starting a profile", () => {
         expect(read("config/profiles.json")).toEqual({});
     });
 
+    it("uses the local profile, rather than failing to start, when profiles.json can't be opened", async () => {
+        const { initProfile } = await load();
+        const { FileStore } = await import("@main/json/file-store");
+        vi.spyOn(FileStore.prototype, "init").mockRejectedValue(new Error("ENOSPC"));
+
+        expect(await initProfile({ steamEdition: true, steamId: STEAM_A })).toBe("local");
+
+        expect(state.profileId).toBe("local");
+        expect(fs.existsSync(file(`profiles/${STEAM_A}`))).toBe(false);
+    });
+
+    it("still uses the Steam profile when it can't be recorded as the last one", async () => {
+        write("config/profiles.json", { localAdoptedBy: STEAM_B });
+        const { initProfile } = await load();
+        const { FileStore } = await import("@main/json/file-store");
+        vi.spyOn(FileStore.prototype, "update").mockRejectedValue(new Error("EPERM"));
+
+        expect(await initProfile({ steamEdition: true, steamId: STEAM_A })).toBe(STEAM_A);
+        expect(state.profileId).toBe(STEAM_A);
+    });
+
     it("keeps what Steam Cloud already put in the profile, even when the copy fails", async () => {
         write(`saves/${STEAM_A}/singleplayer/campaign.json`, { progress: 5 });
         write(`saves/${STEAM_A}/settings`, "a file where the folder should be");

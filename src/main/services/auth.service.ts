@@ -126,12 +126,15 @@ async function renew(): Promise<void> {
     return renewalInFlight;
 }
 
+// A renewal with nothing to renew, as when any caller asks for a token while signed out. A sign in that failed
+// already said why, and that stays.
+function noSessionToRenew() {
+    stopRenewal();
+    setAuthenticated(false, lossReason ?? "expired");
+}
+
 async function renewSteamOnce(): Promise<void> {
-    if (!steamToken) {
-        stopRenewal();
-        setAuthenticated(false, "expired");
-        return;
-    }
+    if (!steamToken) return noSessionToRenew();
 
     const startedIn = session;
     try {
@@ -163,11 +166,7 @@ async function renewOnce(): Promise<void> {
     if (signsInThroughSteam()) return renewSteamOnce();
 
     const refreshToken = await accountService.getRefreshToken();
-    if (!refreshToken) {
-        stopRenewal();
-        setAuthenticated(false, "expired");
-        return;
-    }
+    if (!refreshToken) return noSessionToRenew();
 
     const startedIn = session;
     const server = getLobbyServer();
