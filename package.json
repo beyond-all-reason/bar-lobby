@@ -47,7 +47,7 @@
         "start:multi": "node --import=tsx tools/launch-clients.ts"
     },
     "engines": {
-        "node": "^26.15.0"
+        "node": "^26.15.1"
     },
     "dependencies": {
         "@extractus/feed-extractor": "^7.1.6",
