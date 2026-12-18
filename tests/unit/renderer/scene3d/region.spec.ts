@@ -12,9 +12,22 @@ import { siteDirection, siteFrame } from "@renderer/scene3d/rig";
 import { CLOUD_RELIEF_CALMED, CLOUD_RELIEF_FROM, CLOUD_WRAP, shadeClouds, softenCloudLight } from "@renderer/scene3d/stage/planet/cloudLight";
 import { CLOUD_DETAIL, CLOUD_LAYER_TOP, cloudDepthAt, patchCloudDetail, patchCloudShadow, setCloudHeight } from "@renderer/scene3d/stage/planet/cloudDetail";
 import { MESH_TURN, patchClouds, patchSurface } from "@renderer/scene3d/stage/planet/planet";
-import { LAND, NOT_REGION_MESH, WATER, meshDirection, patchRegion, regionAxes, regionFade, regionGeometry, regionPoint, regionProgramKey, shoreLevels } from "@renderer/scene3d/stage/planet/region";
+import {
+    LAND,
+    NOT_REGION_MESH,
+    WATER,
+    meshDirection,
+    patchRegion,
+    regionAxes,
+    regionFade,
+    regionGeometry,
+    regionGeometryFromHeights,
+    regionPoint,
+    regionProgramKey,
+    shoreLevels,
+} from "@renderer/scene3d/stage/planet/region";
 import { DEFAULT_CONFIG, createShaders } from "@renderer/scene3d/stage/planet/vendor/config.js";
-import type { RegionMeshFile, RegionPatch } from "@renderer/scene3d/stage/planet/region";
+import type { RegionGrid, RegionMeshFile, RegionMeshHeights, RegionPatch } from "@renderer/scene3d/stage/planet/region";
 
 /** A direction in the mesh's own axes, turned as the mesh is turned, is the rig's direction for the same place. */
 const turned = (v: THREE.Vector3) => v.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), MESH_TURN);
@@ -189,6 +202,121 @@ describe("region patch", () => {
         expect(regionGeometry(buffer, { ...file, vertices: 4.5 })).toBeNull();
         // One from before the rise was added has nowhere for it.
         expect(regionGeometry(buffer, { ...file, rise: undefined } as unknown as RegionMeshFile)).toBeNull();
+    });
+
+    /**
+     * A mesh sent as heights alone: a grid 4 squares across and 2 down over a patch at (lat 20, lon 170), wide
+     * enough to cross the edge of the planet's maps. Heights climb to the east.
+     */
+    function heightsFile(): { buffer: ArrayBuffer; file: RegionMeshHeights; grid: RegionGrid } {
+        const quadsAcross = 4;
+        const quadsDown = 2;
+        const heights: number[] = [];
+        for (let j = 0; j <= quadsDown; j++) for (let i = 0; i <= quadsAcross; i++) heights.push(0.2 + 0.1 * i);
+        const buffer = new ArrayBuffer(heights.length * 4);
+        new Float32Array(buffer).set(heights);
+        return {
+            buffer,
+            file: { file: "mesh.bin", form: "heights", quadsAcross, quadsDown, height: { byteOffset: 0 }, featherPixels: 10, tallerAbove: 0.3, heightScale: 2 },
+            grid: { centre: { latDeg: 20, lonDeg: 170 }, half: { x: 0.4, y: 0.2 }, pixelsWide: 80, pixelsHigh: 40, featherPixels: 3 },
+        };
+    }
+    const noPause = () => Promise.resolve();
+
+    it("works a region's mesh out from its heights alone: a grid over the patch", async () => {
+        const { buffer, file, grid } = heightsFile();
+        const geometry = await regionGeometryFromHeights(buffer, file, grid, noPause);
+        expect(geometry).not.toBeNull();
+        if (!geometry) return;
+        const position = geometry.getAttribute("position");
+        expect(position.count).toBe(15);
+        expect(geometry.getAttribute("normal")).toBe(position);
+        // The heights are the file's own bytes; everything else is worked out.
+        expect((geometry.getAttribute("regionHeight").array as Float32Array).buffer).toBe(buffer);
+        expect(geometry.getAttribute("regionHeight").getX(4)).toBeCloseTo(0.6, 6);
+
+        // Every vertex is a unit direction standing where the patch's own projection puts its place on the grid:
+        // the corners at the patch's corners, the middle at its centre.
+        const axes = regionAxes(grid.centre.latDeg, grid.centre.lonDeg);
+        const at = (i: number, j: number) => new THREE.Vector3().fromBufferAttribute(position, j * 5 + i);
+        for (let v = 0; v < 15; v++) expect(new THREE.Vector3().fromBufferAttribute(position, v).length()).toBeCloseTo(1, 6);
+        for (const [i, j, x, y] of [
+            [0, 0, -1, 1],
+            [4, 0, 1, 1],
+            [0, 2, -1, -1],
+            [4, 2, 1, -1],
+            [2, 1, 0, 0],
+            [3, 0, 0.5, 1],
+        ]) {
+            const point = regionPoint(axes, grid.half, at(i, j));
+            expect([point.x, point.y].map((value) => Math.round(value * 1e5) / 1e5)).toEqual([x, y]);
+        }
+        expect(at(2, 1).distanceTo(axes.centre)).toBeLessThan(1e-6);
+
+        // Its place on the planet's maps is its own latitude and longitude, and across the maps' edge u runs on past
+        // 1 instead of jumping back.
+        const uv = geometry.getAttribute("uv");
+        for (let v = 0; v < 15; v++) {
+            const d = new THREE.Vector3().fromBufferAttribute(position, v);
+            expect(uv.getY(v)).toBeCloseTo(Math.asin(d.y) / Math.PI + 0.5, 6);
+            if (v % 5 > 0) expect(uv.getX(v)).toBeGreaterThan(uv.getX(v - 1));
+        }
+        expect(uv.getX(2)).toBeCloseTo((170 + 180) / 360, 6);
+        expect(uv.getX(4)).toBeGreaterThan(1);
+
+        // Two triangles a square, counter-clockwise seen from outside the planet.
+        const index = geometry.getIndex();
+        expect(index?.count).toBe(4 * 2 * 6);
+        expect(Array.from((index?.array as Uint32Array).slice(0, 6))).toEqual([0, 5, 1, 1, 5, 6]);
+        const [a, b, c] = [0, 5, 1].map((v) => new THREE.Vector3().fromBufferAttribute(position, v));
+        expect(b.clone().sub(a).cross(c.clone().sub(a)).dot(a)).toBeGreaterThan(0);
+    });
+
+    it("gives a mesh of heights the rise the tool would have written: height above the datum, faded out at the border", async () => {
+        const { buffer, file, grid } = heightsFile();
+        const geometry = await regionGeometryFromHeights(buffer, file, grid, noPause);
+        const rise = geometry!.getAttribute("regionRise");
+        const pair = (v: number) => [rise.getX(v), rise.getY(v)].map((value) => Math.round(value * 1e4) / 1e4);
+        // The middle of the patch is well inside the fade (the file's 10 pixels, not the patch's 3), and 0.1 above
+        // the datum: it gains that for each extra "times as tall" and takes the whole of the exaggeration.
+        expect(pair(1 * 5 + 2)).toEqual([0.1, 1]);
+        // At and below the datum nothing rises, however far inside.
+        expect(pair(1 * 5 + 1)).toEqual([0, 0]);
+        expect(pair(1 * 5 + 0)).toEqual([0, 0]);
+        // On the border nothing rises either: the patch must still meet the planet there.
+        for (const v of [3, 4, 9, 13, 14]) expect(pair(v)).toEqual([0, 0]);
+        // With no fade width of its own, the file takes the patch's.
+        const withPatchFade = await regionGeometryFromHeights(buffer, { ...file, featherPixels: undefined }, { ...grid, featherPixels: 1000 }, noPause);
+        expect(withPatchFade!.getAttribute("regionRise").getY(1 * 5 + 2)).toBeLessThan(0.01);
+    });
+
+    it("gives the page a turn while it works a large grid out, and comes to the same mesh", async () => {
+        const quadsAcross = 8;
+        const quadsDown = 100;
+        const buffer = new ArrayBuffer((quadsAcross + 1) * (quadsDown + 1) * 4);
+        const { grid } = heightsFile();
+        const file: RegionMeshHeights = { form: "heights", quadsAcross, quadsDown, height: { byteOffset: 0 } };
+        let turns = 0;
+        const counted = await regionGeometryFromHeights(buffer, file, grid, () => {
+            turns++;
+            return Promise.resolve();
+        });
+        expect(turns).toBeGreaterThan(2);
+        const straight = await regionGeometryFromHeights(buffer, file, grid, noPause);
+        expect(Array.from(counted!.getAttribute("position").array as Float32Array)).toEqual(Array.from(straight!.getAttribute("position").array as Float32Array));
+        expect(counted!.getIndex()?.count).toBe(quadsAcross * quadsDown * 6);
+    });
+
+    it("refuses a file of heights that is not what its description says", async () => {
+        const { buffer, file, grid } = heightsFile();
+        expect(await regionGeometryFromHeights(buffer.slice(0, buffer.byteLength - 4), file, grid, noPause)).toBeNull();
+        expect(await regionGeometryFromHeights(buffer, { ...file, quadsAcross: 5 }, grid, noPause)).toBeNull();
+        expect(await regionGeometryFromHeights(buffer, { ...file, quadsDown: 0 }, grid, noPause)).toBeNull();
+        expect(await regionGeometryFromHeights(buffer, { ...file, quadsAcross: 2.5 }, grid, noPause)).toBeNull();
+        expect(await regionGeometryFromHeights(buffer, { ...file, quadsAcross: 100000 }, grid, noPause)).toBeNull();
+        expect(await regionGeometryFromHeights(buffer, { ...file, height: { byteOffset: 2 } }, grid, noPause)).toBeNull();
+        expect(await regionGeometryFromHeights(buffer, { ...file, height: undefined } as unknown as RegionMeshHeights, grid, noPause)).toBeNull();
+        expect(await regionGeometryFromHeights(buffer, file, { ...grid, half: { x: 0, y: 0.2 } }, noPause)).toBeNull();
     });
 
     it("raises a region's mesh by its own heights and leaves the ball out under it", () => {

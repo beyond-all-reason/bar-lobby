@@ -28,10 +28,14 @@
 // And it may carry the region as a finished mesh (mesh.bin): a fine grid with the ground height at every
 // vertex. The planet's ball has a vertex every 1.4 degrees at best, about a thousand across a 32 degree region,
 // raised by the planet's own height map, so on the ball a patch is only ever a picture of terrain laid over a
-// shape that is not it. The tool bakes the mesh in this file's own terms (unit directions in the mesh's axes,
-// places on the planet's whole-planet maps, heights on the planet's height map's scale), so nothing is worked out
-// here: it is drawn with the planet's own material, raised exactly as the ball is, and the ball is left out
-// underneath it.
+// shape that is not it. The mesh is in this file's own terms (unit directions in the mesh's axes, places on the
+// planet's whole-planet maps, heights on the planet's height map's scale): it is drawn with the planet's own
+// material, raised exactly as the ball is, and the ball is left out underneath it.
+//
+// The mesh file comes in one of two forms. As heights alone ("form": "heights"), it is one number a vertex: the
+// grid is regular, so where each vertex is, where it falls on the planet's maps and which three make a triangle
+// all follow from the patch itself and are worked out here (see regionGeometryFromHeights). That is a sixteenth
+// of the size of the other form, which has every one of those written out and is used as it arrives.
 
 import * as THREE from "three";
 import { plainPath } from "../../paths";
@@ -52,7 +56,7 @@ export interface RegionFile {
     normal?: { file?: string; green?: string };
     colour?: { file?: string } | null;
     edgeBlend?: { pixels?: number };
-    mesh?: RegionMeshFile | null;
+    mesh?: RegionMeshFile | RegionMeshHeights | null;
     /** Where the patch is water, if the tool marked it: a channel of one of the patch's pictures. */
     water?: { file?: string; channel?: string } | null;
 }
@@ -77,6 +81,37 @@ export interface RegionMeshFile {
     heightScale?: number;
     /** uint32: triangles, counter-clockwise seen from outside. */
     index: { byteOffset: number };
+}
+
+/**
+ * A region's mesh as heights alone: a regular grid over the patch, `quadsAcross` squares west to east and
+ * `quadsDown` north to south, with one float32 a vertex, row by row from the north-west corner.
+ */
+export interface RegionMeshHeights {
+    file?: string;
+    form: "heights";
+    quadsAcross: number;
+    quadsDown: number;
+    /** float32: ground height on the scale of the planet's own height map. */
+    height: { byteOffset: number };
+    /** The width of the border's fade in the patch's pixels, for the rise; the patch's own edge blend when absent. */
+    featherPixels?: number;
+    /** The level above which ground is made taller: nothing at or below it rises. */
+    tallerAbove?: number;
+    /** How tall the tool was showing the ground when it sent this: where the height scale starts. */
+    heightScale?: number;
+}
+
+/** The patch a mesh sent as heights lies on: what places its vertices. */
+export interface RegionGrid {
+    centre: { latDeg: number; lonDeg: number };
+    /** Half the patch's width (x) and half its height (y) on the projection plane. */
+    half: { x: number; y: number };
+    /** The size of the patch's pictures, which the border's fade is measured in. */
+    pixelsWide: number;
+    pixelsHigh: number;
+    /** The width of the border's fade, in those pixels. */
+    featherPixels: number;
 }
 
 export interface RegionAxes {
@@ -255,6 +290,120 @@ export function regionGeometry(buffer: ArrayBuffer, file: RegionMeshFile): THREE
     return geometry;
 }
 
+/** The most squares across or down a mesh sent as heights may have: a file asking for more is not believed. */
+const MAX_GRID_QUADS = 8192;
+/** How many rows of vertices are worked out before the page gets a turn, so that no frame waits on the whole grid. */
+const GRID_ROWS_A_TURN = 32;
+
+const nextTurn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** The fade at a patch's border: 0 at the edge, 1 from `width` in, eased. The tool's own sum. */
+function borderFade(distance: number, width: number): number {
+    if (width <= 0) return 1;
+    const t = Math.min(1, Math.max(0, distance / width));
+    return t * t * (3 - 2 * t);
+}
+
+/**
+ * A region's mesh from a file of heights alone, as the same geometry regionGeometry makes from a file that has
+ * everything written out. Null if the file is not what its description says.
+ *
+ * The grid is regular on the patch's projection plane, so a vertex's direction is the patch's own projection
+ * undone (the sums of regionPoint the other way round), its place on the planet's maps is that direction's
+ * latitude and longitude, and the triangles are two to a square. The rise is the height above `tallerAbove`,
+ * faded out at the border exactly as the tool fades it.
+ *
+ * It is a few million sums, so it is done some rows at a time with the page given a turn in between
+ * (`pause`): the region is on its way in anyway, and no frame waits on all of it.
+ */
+export async function regionGeometryFromHeights(buffer: ArrayBuffer, file: RegionMeshHeights, grid: RegionGrid, pause: () => Promise<void> = nextTurn): Promise<THREE.BufferGeometry | null> {
+    const { quadsAcross, quadsDown } = file;
+    const heightAt = file.height?.byteOffset;
+    const count = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= MAX_GRID_QUADS;
+    if (!count(quadsAcross) || !count(quadsDown) || typeof heightAt !== "number" || !Number.isInteger(heightAt) || heightAt < 0 || heightAt % 4 !== 0) return null;
+    const side = quadsAcross + 1;
+    const sideDown = quadsDown + 1;
+    const vertices = side * sideDown;
+    if (heightAt + vertices * 4 > buffer.byteLength) return null;
+    const { half, pixelsWide, pixelsHigh } = grid;
+    if (!(half.x > 0) || !(half.y > 0) || !(pixelsWide > 0) || !(pixelsHigh > 0) || !Number.isFinite(grid.centre.latDeg) || !Number.isFinite(grid.centre.lonDeg)) return null;
+
+    const heights = new Float32Array(buffer, heightAt, vertices);
+    const directions = new Float32Array(vertices * 3);
+    const uvs = new Float32Array(vertices * 2);
+    const rise = new Float32Array(vertices * 2);
+    const { centre, east, north } = regionAxes(grid.centre.latDeg, grid.centre.lonDeg);
+    const centreLon = grid.centre.lonDeg * RAD;
+    const feather = Number.isFinite(file.featherPixels) ? (file.featherPixels as number) : grid.featherPixels;
+    // As a float32, which is what the tool compared the heights with: ground exactly at the datum must not rise.
+    const datum = Math.fround(Number.isFinite(file.tallerAbove) ? (file.tallerAbove as number) : 0);
+    const turn = 2 * Math.PI;
+
+    for (let j = 0; j < sideDown; j++) {
+        if (j > 0 && j % GRID_ROWS_A_TURN === 0) await pause();
+        const y = (1 - (2 * j) / quadsDown) * half.y;
+        // The vertex's place in the patch's pixels: pixel centres are at whole numbers, the edge half a pixel out.
+        const py = (j / quadsDown) * pixelsHigh - 0.5;
+        const fadeDown = borderFade(Math.min(py, pixelsHigh - 1 - py), feather);
+        for (let i = 0; i < side; i++) {
+            const v = j * side + i;
+            const x = ((2 * i) / quadsAcross - 1) * half.x;
+            // The stereographic projection undone: the direction that regionPoint puts at (x, y).
+            const r2 = x * x + y * y;
+            const k = 1 / (4 + r2);
+            const a = (4 - r2) * k;
+            const b = 4 * k;
+            const dx = a * centre.x + b * (x * east.x + y * north.x);
+            const dy = a * centre.y + b * (x * east.y + y * north.y);
+            const dz = a * centre.z + b * (x * east.z + y * north.z);
+            directions[v * 3] = dx;
+            directions[v * 3 + 1] = dy;
+            directions[v * 3 + 2] = dz;
+            // Longitude within half a turn of the centre's, so u never jumps across the region.
+            const lat = Math.asin(Math.min(1, Math.max(-1, dy)));
+            let around = Math.atan2(-dz, dx) - centreLon;
+            around -= turn * Math.round(around / turn);
+            uvs[v * 2] = (centreLon + around + Math.PI) / turn;
+            uvs[v * 2 + 1] = (lat + Math.PI / 2) / Math.PI;
+            const px = (i / quadsAcross) * pixelsWide - 0.5;
+            const inside = borderFade(Math.min(px, pixelsWide - 1 - px), feather) * fadeDown;
+            const above = Math.max(heights[v] - datum, 0);
+            rise[v * 2] = inside * above;
+            rise[v * 2 + 1] = above > 0 ? inside : 0;
+        }
+    }
+
+    const indices = new Uint32Array(quadsAcross * quadsDown * 6);
+    for (let j = 0; j < quadsDown; j++) {
+        if (j > 0 && j % (GRID_ROWS_A_TURN * 4) === 0) await pause();
+        for (let i = 0; i < quadsAcross; i++) {
+            const nw = j * side + i;
+            const sw = nw + side;
+            const at = (j * quadsAcross + i) * 6;
+            // North is up and east to the right seen from outside, so these run counter-clockwise.
+            indices[at] = nw;
+            indices[at + 1] = sw;
+            indices[at + 2] = nw + 1;
+            indices[at + 3] = nw + 1;
+            indices[at + 4] = sw;
+            indices[at + 5] = sw + 1;
+        }
+    }
+
+    const position = new THREE.BufferAttribute(directions, 3);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", position);
+    // The ball's normals: straight out. The patch's normal map carries the slopes, as it does on the ball.
+    geometry.setAttribute("normal", position);
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    geometry.setAttribute("regionHeight", new THREE.BufferAttribute(heights, 1));
+    geometry.setAttribute("regionRise", new THREE.BufferAttribute(rise, 2));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    // Never culled or picked by its bounds; this only spares three from working them out.
+    geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2);
+    return geometry;
+}
+
 /** Free a patch's textures and its mesh. */
 export function disposeRegion(region: RegionPatch): void {
     region.mesh?.dispose();
@@ -314,6 +463,13 @@ export async function loadRegion(folder: string, name: string, anisotropy = 4, r
         }
     }
 
+    const width = (texture.image as ImageBitmap).width;
+    const height = (texture.image as ImageBitmap).height;
+    const pixelsWide = Number(data.pixelsWide ?? data.pixels) > 0 ? Number(data.pixelsWide ?? data.pixels) : width;
+    const pixelsHigh = Number(data.pixelsHigh ?? data.pixels) > 0 ? Number(data.pixelsHigh ?? data.pixels) : height;
+    // The border's fade is the same number of pixels on all four sides, so a different share of each half-extent.
+    const blend = data.edgeBlend?.pixels ?? Math.min(pixelsWide, pixelsHigh) * 0.08;
+
     // The mesh is optional too: without one the patch is laid over the planet's ball.
     let mesh: THREE.BufferGeometry | null = null;
     const meshName = data.mesh?.file;
@@ -323,7 +479,11 @@ export async function loadRegion(folder: string, name: string, anisotropy = 4, r
         } else {
             try {
                 const meshFile = await fetch(base + meshName, { cache: "no-store" });
-                if (meshFile.ok) mesh = regionGeometry(await meshFile.arrayBuffer(), data.mesh);
+                if (meshFile.ok) {
+                    const bytes = await meshFile.arrayBuffer();
+                    const grid: RegionGrid = { centre: data.centre, half: { x: halfX, y: halfY }, pixelsWide, pixelsHigh, featherPixels: blend };
+                    mesh = "form" in data.mesh && data.mesh.form === "heights" ? await regionGeometryFromHeights(bytes, data.mesh, grid) : regionGeometry(bytes, data.mesh as RegionMeshFile);
+                }
                 if (!mesh) console.warn(`The planet region mesh at ${base}${meshName} is missing or is not what region.json describes; the patch is shown on the planet's ball.`);
             } catch (error) {
                 console.warn(`The planet region mesh at ${base}${meshName} could not be read; the patch is shown on the planet's ball.`, error);
@@ -331,12 +491,6 @@ export async function loadRegion(folder: string, name: string, anisotropy = 4, r
         }
     }
 
-    const width = (texture.image as ImageBitmap).width;
-    const height = (texture.image as ImageBitmap).height;
-    const pixelsWide = Number(data.pixelsWide ?? data.pixels) > 0 ? Number(data.pixelsWide ?? data.pixels) : width;
-    const pixelsHigh = Number(data.pixelsHigh ?? data.pixels) > 0 ? Number(data.pixelsHigh ?? data.pixels) : height;
-    // The border's fade is the same number of pixels on all four sides, so a different share of each half-extent.
-    const blend = data.edgeBlend?.pixels ?? Math.min(pixelsWide, pixelsHigh) * 0.08;
     const share = (pixels: number) => Math.min(0.9, Math.max(0.02, (2 * blend) / pixels));
     return {
         name,
