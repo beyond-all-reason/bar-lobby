@@ -24,7 +24,7 @@ const failureKeys: Record<LinkErrorCode, TranslationKey> = {
 async function getStatus(): Promise<LinkStatus> {
     const result = await fromMain(() => accountLinkApi.getStatus(), failureKeys, "error");
 
-    return "data" in result ? result.data : { supported: false, linked: false };
+    return "data" in result ? result.data : { supported: false, linked: false, offered: false };
 }
 
 let currentAttempt = 0;
@@ -70,4 +70,27 @@ function close() {
     accountLinkActions.set({ step: "idle" });
 }
 
-export const accountLinkLogic = { getStatus, start, confirm, close };
+/**
+ * Signs in through Steam, which creates the account when there isn't one, and says whether to offer linking a BAR
+ * account to it. Not when that was answered before, and not when the player can't sign in or the server can't link:
+ * the settings offer it later.
+ */
+async function signInAndCheckOffer(): Promise<boolean> {
+    try {
+        if (!connectionStore.isAuthenticated) await connectionLogic.login(false);
+    } catch (error) {
+        console.warn("Could not sign in through Steam during setup, continuing without", error);
+
+        return false;
+    }
+    const { supported, linked, offered } = await getStatus();
+
+    return supported && !linked && !offered;
+}
+
+// The settings still offer linking.
+function dismissOffer() {
+    void accountLinkApi.dismissPrompt().catch(() => undefined);
+}
+
+export const accountLinkLogic = { getStatus, start, confirm, close, signInAndCheckOffer, dismissOffer };

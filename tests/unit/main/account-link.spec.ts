@@ -149,7 +149,7 @@ describe("account linking", () => {
 
         expect(await codeOf(() => accountLinkService.begin())).toBe("not-supported");
         expect(mocks.authenticate).not.toHaveBeenCalled();
-        await expect(accountLinkService.status()).resolves.toEqual({ supported: false, linked: false });
+        await expect(accountLinkService.status()).resolves.toEqual({ supported: false, linked: false, offered: false });
     });
 
     it("stops before the request when both sign-ins are the same account", async () => {

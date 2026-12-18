@@ -16,6 +16,7 @@ export const preloadNamespaces = [
     "engineSettings",
     "game",
     "info",
+    "legal",
     "log",
     "mainWindow",
     "maps",

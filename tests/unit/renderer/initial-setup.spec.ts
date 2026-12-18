@@ -5,6 +5,7 @@
 import InitialSetup from "@renderer/components/misc/InitialSetup.vue";
 import type { EditionFeatures } from "@shared/edition";
 import { InsufficientSpaceError, type InsufficientSpace } from "@shared/disk-space";
+import { legalActions } from "@renderer/store/legal.store";
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +19,7 @@ const standalone: EditionFeatures = {
     officialContent: false,
     customContent: true,
     steamApi: false,
+    showEula: true,
 };
 const steam: EditionFeatures = {
     selfUpdate: false,
@@ -29,6 +31,7 @@ const steam: EditionFeatures = {
     officialContent: true,
     customContent: true,
     steamApi: true,
+    showEula: true,
 };
 
 const { setup, held } = vi.hoisted(() => {
@@ -115,6 +118,8 @@ vi.mock("@renderer/store/game.store", () => ({
         selectedGameVersion: {},
     },
 }));
+const restoreSkippedSession = vi.hoisted(() => vi.fn());
+vi.mock("@renderer/logic/connection", () => ({ connectionLogic: { restoreSkippedSession } }));
 vi.mock("@renderer/store/contents.store", () => ({ contentsStore: { inFlight: [] } }));
 vi.mock("@renderer/store/settings.store", () => ({ settingsStore: { language: "en" } }));
 vi.mock("@renderer/store/infos.store", () => ({
@@ -144,6 +149,7 @@ const onInsufficientSpace = vi.fn((handler: (shortfall: InsufficientSpace) => vo
     return () => {};
 });
 const getCurrentAssetsPath = vi.fn(async () => "/assets");
+const changePath = vi.fn();
 
 vi.stubGlobal(
     "window",
@@ -152,10 +158,13 @@ vi.stubGlobal(
         maps: { downloadMaps },
         engine: { downloadEngine },
         content: { preloadPool, onInsufficientSpace },
-        paths: { getCurrentAssetsPath },
+        paths: { getCurrentAssetsPath, changePath },
         autoUpdater: { checkForUpdates, downloadUpdate, installUpdates: vi.fn() },
     })
 );
+
+// Nothing to accept, so only the steps a test is about are asked.
+legalActions.loaded([]);
 
 function mountSetup() {
     return mount(InitialSetup, {
@@ -345,6 +354,21 @@ describe("InitialSetup on the standalone edition", () => {
         expect(getCurrentAssetsPath).toHaveBeenCalledOnce();
         expect(setup.requested).toContain("lobby.components.misc.initialSetup.selectAssetsPathDescription");
         expect(setup.requested).not.toContain("lobby.components.misc.initialSetup.installationIncomplete");
+        wrapper.unmount();
+    });
+
+    it("asks every question before it downloads anything, then goes online if startup could not", async () => {
+        const wrapper = mountSetup();
+        await flushPromises();
+        expect(preloadPool).not.toHaveBeenCalled();
+        expect(restoreSkippedSession).not.toHaveBeenCalled();
+
+        await wrapper.findAll("button").at(-1)!.trigger("click");
+        await flushPromises();
+
+        expect(changePath).toHaveBeenCalledWith("/assets");
+        expect(restoreSkippedSession).toHaveBeenCalledOnce();
+        expect(downloadEngine).toHaveBeenCalled();
         wrapper.unmount();
     });
 });
