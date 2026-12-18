@@ -20,6 +20,8 @@ defineProps<{
 
 <style lang="scss" scoped>
 .popout-panel {
+    // The nav these sit in lets clicks through to the view.
+    pointer-events: auto;
     position: fixed;
     right: 0;
     top: 70px;
@@ -28,13 +30,13 @@ defineProps<{
     max-width: 475px;
     min-height: 400px;
     max-height: 400px;
-    background: rgba(0, 0, 0, 0.95);
-    font-family: Poppins;
+    background: var(--scrim-6);
+    font-family: var(--font-body);
     :deep(.content) {
         padding: 0;
     }
     :deep(.p-tabview-panel) {
-        padding: 15px;
+        padding: var(--space-lg);
     }
 }
 </style>

@@ -55,23 +55,24 @@ const imageUrl = computed(() =>
 </script>
 
 <style lang="scss" scoped>
+@use "@renderer/styles/_mixins.scss" as *;
 .map {
     will-change: transform, opacity;
     aspect-ratio: 1;
     position: relative;
     overflow: hidden;
     &:after {
-        @extend .fullsize;
+        @include fullsize;
         top: 0;
         left: 0;
         width: 100%;
         height: 100%;
         box-shadow:
-            inset 0 1px 0 rgba(0, 0, 0, 0.3),
-            inset 0 -1px 0 rgba(0, 0, 0, 0.3),
-            inset 1px 0 0 rgba(0, 0, 0, 0.3),
-            inset -1px 0 0 rgba(0, 0, 0, 0.3);
-        border: 3px solid rgba(0, 0, 0, 0.2);
+            inset 0 1px 0 var(--shadow-2),
+            inset 0 -1px 0 var(--shadow-2),
+            inset 1px 0 0 var(--shadow-2),
+            inset -1px 0 0 var(--shadow-2);
+        border: 3px solid var(--shadow-1);
         z-index: 5;
     }
     &:hover {
@@ -107,9 +108,9 @@ const imageUrl = computed(() =>
     will-change: transform;
     z-index: 0;
     &:after {
-        @extend .fullsize;
+        @include fullsize;
         z-index: 1;
-        background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0));
+        background: linear-gradient(transparent, var(--scrim-3), transparent);
         transition: 0.2s opacity ease-in-out;
     }
     transition: 0.2s ease-in-out;
@@ -119,29 +120,29 @@ const imageUrl = computed(() =>
     top: 6px;
     left: 6px;
     z-index: 6;
-    font-size: 22px;
-    padding: 2px;
-    background: rgba(0, 0, 0, 0.5);
+    font-size: var(--font-size-24);
+    padding: var(--space-xs);
+    background: var(--scrim-3);
 }
 .map.selected:after {
-    border-color: rgba(255, 255, 255, 0.85);
+    border-color: var(--text-primary);
 }
 .map.compact .name {
-    font-size: 16px;
-    padding: 6px;
+    font-size: var(--font-size-16);
+    padding: var(--space-sm);
 }
 .favorite {
     position: absolute;
     top: 10px;
     right: 10px;
     transition: 0.2s opacity;
-    background: rgba(0, 0, 0, 0.2);
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    font-size: 25px;
-    padding: 3px;
+    background: var(--scrim-1);
+    border: 1px solid var(--shadow-1);
+    font-size: var(--font-size-24);
+    padding: var(--space-xs);
 }
 .name {
-    @extend .fullsize;
+    @include fullsize;
     top: 0;
     left: 0;
     display: flex;
@@ -149,19 +150,19 @@ const imageUrl = computed(() =>
     justify-content: center;
     text-align: center;
     word-break: break-word;
-    padding: 10px;
-    font-size: 38px;
-    font-weight: 600;
-    text-shadow: 2px 2px 0px rgba(0, 0, 0, 0.5);
+    padding: var(--space-md);
+    font-size: var(--font-size-36);
+    font-weight: var(--font-weight-semibold);
+    text-shadow: 2px 2px 0px var(--shadow-3);
     transition: 0.2s opacity;
 }
 .attributes {
     position: absolute;
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    background: rgba(0, 0, 0, 0.2);
-    font-size: 16px;
-    font-weight: 600;
-    padding: 2px 5px;
+    border: 1px solid var(--shadow-1);
+    background: var(--scrim-1);
+    font-size: var(--font-size-16);
+    font-weight: var(--font-weight-semibold);
+    padding: var(--space-xs) var(--space-sm);
     transition: 0.2s opacity;
 
     &.bl {

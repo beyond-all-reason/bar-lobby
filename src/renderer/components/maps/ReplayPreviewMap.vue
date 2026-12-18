@@ -89,8 +89,8 @@ const noPreview = computed(() => !map.value?.imagesBlob?.preview);
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background-color: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--line-subtle);
+    background-color: var(--scrim-2);
 }
 
 .map {
@@ -116,11 +116,11 @@ const noPreview = computed(() => !map.value?.imagesBlob?.preview);
 
 .box {
     position: absolute;
-    background: rgba(194, 10, 10, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: color-mix(in srgb, var(--accent-danger) 30%, transparent);
+    border: 1px solid var(--line-strong);
     box-sizing: border-box;
     &:nth-child(1) {
-        background: rgba(23, 202, 32, 0.3);
+        background: color-mix(in srgb, var(--accent-confirm) 30%, transparent);
     }
 }
 
@@ -135,9 +135,9 @@ const noPreview = computed(() => !map.value?.imagesBlob?.preview);
     position: absolute;
     width: 14px;
     height: 14px;
-    border-radius: 14px;
-    border: 1px solid hsl(0deg 0% 0% / 53%);
-    box-shadow: 1px 1px rgb(0 0 0 / 43%);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--shadow-3);
+    box-shadow: 1px 1px var(--shadow-3);
     transform: translateX(-6px) translateY(-6px);
     &-tooltip {
         display: flex;
@@ -146,7 +146,7 @@ const noPreview = computed(() => !map.value?.imagesBlob?.preview);
         transform: translateX(-50%);
         left: 6px;
         bottom: 13px;
-        font-size: 12px;
+        font-size: var(--font-size-12);
         width: max-content;
         .left &,
         .right & {

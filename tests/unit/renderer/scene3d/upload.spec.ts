@@ -1,0 +1,89 @@
+// SPDX-FileCopyrightText: 2026 The BAR Lobby Authors
+//
+// SPDX-License-Identifier: MIT
+
+// How a planet's decoded pictures are handed to the graphics card and let go of: every strip sent once, in order,
+// and closed; nothing left holding memory whether the hand-over finishes or the planet is let go of part of the way.
+
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { disposeMaps, uploadMaps } from "@renderer/scene3d/stage/planet/planet";
+import type { MapCard, PlanetMaps } from "@renderer/scene3d/stage/planet/planet";
+
+/** A stand-in for a decoded strip: it only knows whether it has been closed. */
+function strip(y: number) {
+    const bitmap = { closed: false, close: () => (bitmap.closed = true) };
+    return { bitmap: bitmap as unknown as ImageBitmap, y, seen: bitmap };
+}
+
+function emptyMaps(): PlanetMaps {
+    return { diffuse: null, displacement: null, normal: null, roughness: null, emissive: null, clouds: null, cloudsNormal: null, cloudsDetail: null, heights: null };
+}
+
+function inStrips(count: number) {
+    const texture = new THREE.DataTexture(null, 8, 8);
+    const strips = Array.from({ length: count }, (_, i) => strip(i * 2));
+    texture.userData.strips = [...strips];
+    return { texture, strips };
+}
+
+function recorder() {
+    const calls: string[] = [];
+    const card: MapCard = {
+        whole: () => calls.push("whole"),
+        room: () => calls.push("room"),
+        strip: (_texture, _bitmap, y, last) => calls.push(`strip ${y}${last ? " last" : ""}`),
+    };
+    return { calls, card };
+}
+
+describe("planet maps going to the graphics card", () => {
+    it("sends a picture's strips in order after making room, marks the last, and closes each", async () => {
+        const maps = emptyMaps();
+        const { texture, strips } = inStrips(3);
+        maps.diffuse = texture;
+        const { calls, card } = recorder();
+        let waits = 0;
+        await uploadMaps(maps, card, async () => void waits++);
+        expect(calls).toEqual(["room", "strip 0", "strip 2", "strip 4 last"]);
+        expect(strips.every((s) => s.seen.closed)).toBe(true);
+        expect(texture.userData.strips).toBeUndefined();
+        // Three tiny strips fit in one frame's allowance: there is nothing to wait for.
+        expect(waits).toBe(0);
+    });
+
+    it("sends a picture that came whole in one go, in a frame of its own", async () => {
+        const maps = emptyMaps();
+        maps.normal = new THREE.Texture();
+        const { calls, card } = recorder();
+        let waits = 0;
+        await uploadMaps(maps, card, async () => void waits++);
+        expect(calls).toEqual(["whole"]);
+        expect(waits).toBe(1);
+    });
+
+    it("waits for the next frame once a frame's allowance of time is used", async () => {
+        const maps = emptyMaps();
+        maps.diffuse = inStrips(4).texture;
+        const calls: string[] = [];
+        // Each strip takes well over the allowance.
+        const slow = () => {
+            const until = performance.now() + 8;
+            while (performance.now() < until);
+        };
+        const card: MapCard = { whole: () => undefined, room: () => undefined, strip: (_t, _b, y) => (slow(), calls.push(`strip ${y}`)) };
+        let waits = 0;
+        await uploadMaps(maps, card, async () => void waits++);
+        expect(calls).toHaveLength(4);
+        expect(waits).toBe(4);
+    });
+
+    it("closes strips that were never sent when the maps are let go of", () => {
+        const maps = emptyMaps();
+        const { texture, strips } = inStrips(5);
+        maps.clouds = texture;
+        disposeMaps(maps);
+        expect(strips.every((s) => s.seen.closed)).toBe(true);
+        expect(maps.clouds).toBeNull();
+    });
+});

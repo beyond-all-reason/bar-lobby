@@ -40,5 +40,3 @@ function onClick() {
     emits("update:modelValue", !props.modelValue);
 }
 </script>
-
-<style lang="scss" scoped></style>

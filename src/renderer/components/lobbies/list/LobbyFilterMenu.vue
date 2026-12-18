@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
                 <Icon :icon="closeThick" height="23" />
             </div>
             <div class="body">
-                <div class="flex-col gap-lg margin-md">
+                <div class="flex-col gap-lg padding-md">
                     <section class="flex-col gap-sm">
                         <h6>{{ t("lobby.multiplayer.custom.menu.sortBy") }}</h6>
                         <div class="sort flex-row gap-sm">
@@ -165,9 +165,9 @@ function sound() {
     right: 0;
     z-index: 1;
     display: flex;
-    padding: 5px 10px;
+    padding: var(--space-sm) var(--space-md);
     &:hover {
-        background: rgb(131, 12, 12);
+        background: var(--accent-danger);
     }
 }
 
@@ -183,7 +183,7 @@ function sound() {
     display: flex;
     align-items: center;
     height: 100%;
-    padding: 0 7px;
+    padding: 0 var(--space-sm);
 }
 
 .inline > :deep(.control) {

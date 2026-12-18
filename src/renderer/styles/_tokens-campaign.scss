@@ -1,0 +1,184 @@
+/*
+ * SPDX-FileCopyrightText: 2026 The BAR Lobby Authors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+// Design tokens of the campaign screens (src/renderer/components/campaign). Positions are in the design's 1920 x 1080
+// frame (see CampaignStage). Layout (positions, sizes, gaps, font sizes, line heights) is the design's own; the theme
+// (colours, fills, fonts, weights, letter spacing, text case, timing) follows today's look, and a branding theme
+// replaces it.
+:root {
+    --stage-width: 1920px;
+    --stage-height: 1080px;
+
+    // ---- Layout ----
+
+    // The frame: bands, leave button, actions column. The actions' width, gap and height replace the defaults in
+    // _tokens.scss, so the whole campaign flow shares one figure.
+    --campaign-band-top-height: 178px;
+    --campaign-band-bottom-height: 135px;
+    --campaign-leave-left: 96px;
+    --campaign-leave-top: 945px;
+    --campaign-leave-gap: 18px;
+    --campaign-actions-right: 96px;
+    --campaign-actions-bottom: 96px;
+    --campaign-actions-width: 420px;
+    --campaign-actions-gap: 13px;
+    --campaign-action-height: 56px;
+
+    // Mission overview. The site is where the overview's shot puts the mission on screen.
+    --overview-site-left: 624px;
+    --overview-site-top: 496.8px;
+    --overview-panel-right: 96px;
+    --overview-panel-top: 194px;
+    --overview-panel-width: 420px;
+    --overview-panel-gap: 12px;
+    --overview-kicker-size: 13px;
+    --overview-text-size: 16px;
+    --overview-text-line: 21px;
+
+    // Briefing, and the debrief that shares its layout. The site is where the briefing's shot puts the mission.
+    --briefing-site-left: 614.4px;
+    --briefing-site-top: 324px;
+    --briefing-hints-right: 96px;
+    --briefing-hints-top: 40px;
+    --briefing-hints-gap: 16px;
+    --briefing-hint-gap: 8px;
+    --briefing-hint-size: 12px;
+    --briefing-objectives-left: 1405px;
+    --briefing-objectives-top: 517px;
+    --briefing-objectives-width: 421px;
+    --briefing-intel-left: 147px;
+    --briefing-intel-top: 552px;
+    --briefing-intel-width: 509px;
+    --briefing-intel-height: 305px;
+    --briefing-leader-width: 1px;
+    --briefing-mission-left: 695px;
+    --briefing-mission-top: 583px;
+    --briefing-mission-width: 405px;
+    --briefing-label-size: 12px;
+    --briefing-label-gap: 8px;
+    --briefing-text-size: 13px;
+    --briefing-text-line: 21px;
+    --briefing-arsenal-left: 694px;
+    --briefing-arsenal-top: 767px;
+    --briefing-arsenal-gap: 16px;
+    --briefing-unit-size: 60px;
+    --briefing-unit-name-size: 10px;
+    // The log of the lines shown so far: a panel in the middle, under the top band.
+    --briefing-log-top: 194px;
+    --briefing-log-width: 760px;
+    --briefing-log-height: 520px;
+    --briefing-log-gap: 16px;
+    --briefing-log-entry-gap: 4px;
+
+    // Start mission
+    --start-blur-radius: 10px;
+    --start-card-width: 460px;
+    --start-card-gap: 16px;
+    --start-title-size: 30px;
+    --start-text-size: 13px;
+
+    // Results
+    --results-left: 96px;
+    --results-right: 96px;
+    --results-word-top: 122px;
+    --results-word-size: 80px;
+    --results-name-top: 212px;
+    --results-name-size: 24px;
+    --results-meta-top: 246px;
+    --results-meta-size: 14px;
+    --results-label-size: 13px;
+    --results-rank-top: 286px;
+    --results-rank-gap: 20px;
+    --results-diamond-size: 44px;
+    --results-diamond-gap: 20px;
+    --results-diamond-empty-width: 2px;
+    --results-diamond-name-size: 12px;
+    --results-diamond-name-gap: 8px;
+    --results-rewards-top: 423px;
+    --results-rewards-width: 860px;
+    --results-rewards-gap-x: 0px;
+    --results-rewards-gap-y: 20px;
+    --results-reward-gap: 2px;
+    --results-reward-indent: 20px;
+    --results-reward-title-size: 14px;
+    --results-reward-text-size: 13px;
+    --results-tip-top: 311px;
+    --results-tip-width: 852px;
+    --results-tip-size: 16px;
+    --results-tip-gap: 12px;
+    --results-objectives-top: 120px;
+    --results-objectives-width: 682px;
+    --results-codex-gap: 24px;
+    --results-codex-entry-gap: 8px;
+    --results-codex-thumb: 48px;
+    --results-codex-kicker-size: 10.5px;
+    --results-codex-name-size: 14px;
+    --results-buttons-bottom: 96px;
+    --results-buttons-gap: 13px;
+
+    // ---- Theme: today's look ----
+
+    // The frame
+    --campaign-band-top: var(--campaign-scrim-top);
+    --campaign-band-bottom: var(--campaign-scrim-bottom);
+
+    // Mission overview
+    --overview-font: var(--font-body);
+    --overview-kicker-weight: var(--font-weight-semibold);
+    --overview-kicker-tracking: var(--letter-spacing-wide);
+    --overview-kicker-case: uppercase;
+    --overview-kicker: var(--campaign-accent);
+    --overview-text: var(--campaign-body);
+
+    // Briefing and debrief
+    --briefing-hint-weight: var(--font-weight-semibold);
+    --briefing-hint-tracking: var(--letter-spacing-wide);
+    --briefing-hint-case: uppercase;
+    --briefing-hint: var(--text-muted);
+    --briefing-leader: var(--line-bright);
+    --briefing-label-weight: var(--font-weight-semibold);
+    --briefing-label-tracking: var(--letter-spacing-wide);
+    --briefing-label-case: uppercase;
+    --briefing-label: var(--text-muted);
+    --briefing-text: var(--text-secondary);
+    --briefing-unit-fill: var(--surface-4);
+    --briefing-unit-name: var(--text-secondary);
+    --briefing-log-dim: var(--campaign-start-scrim);
+    --briefing-log-name: var(--campaign-accent);
+
+    // Start mission
+    --start-dim: var(--campaign-start-scrim);
+    --start-blur-time: var(--tutorial-rail-in);
+    --start-card-delay: 1600ms;
+    --start-title-font: var(--font-display);
+    --start-title-weight: var(--font-weight-semibold);
+    --start-title-tracking: var(--letter-spacing-wide);
+    --start-title-case: uppercase;
+    --start-title: var(--text-primary);
+    --start-text: var(--text-muted);
+
+    // Results
+    --results-dim: var(--campaign-results-scrim);
+    --results-pop: var(--campaign-slide-in);
+    --results-pop-step: var(--campaign-slide-stagger);
+    --results-word-font: var(--font-display);
+    --results-word-weight: var(--font-weight-semibold);
+    --results-word-tracking: var(--letter-spacing-wide);
+    --results-word-case: uppercase;
+    --results-word-victory: var(--campaign-victory);
+    --results-word-defeat: var(--campaign-defeat);
+    --results-name: var(--text-primary);
+    --results-meta: var(--text-muted);
+    --results-label-weight: var(--font-weight-semibold);
+    --results-label-tracking: var(--letter-spacing-wide);
+    --results-label-case: uppercase;
+    --results-label: var(--text-primary);
+    --results-diamond-empty: var(--line-bright);
+    --results-diamond-name: var(--accent-primary);
+    --results-reward-title: var(--accent-primary);
+    --results-reward-text: var(--text-secondary);
+    --results-tip: var(--accent-primary);
+}

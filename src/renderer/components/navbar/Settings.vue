@@ -588,25 +588,25 @@ async function uploadLogsCommand(event) {
 }
 
 .container {
-    background-color: rgba(0, 0, 0, 0.3);
+    background-color: var(--scrim-2);
     backdrop-filter: blur(5px);
 }
 
 .section-header {
     grid-column: 1 / -1;
-    margin-top: 8px;
-    font-size: 11px;
+    margin-top: var(--space-md);
+    font-size: var(--font-size-11);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--letter-spacing-wide);
     opacity: 0.5;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line-strong);
+    padding-bottom: var(--space-sm);
 }
 
 .path-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-sm);
 
     .path-input {
         flex: 1;
@@ -617,7 +617,7 @@ async function uploadLogsCommand(event) {
 .pending-section {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-sm);
 
     .path-input {
         width: 100%;
@@ -627,75 +627,75 @@ async function uploadLogsCommand(event) {
 .change-mode-section {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-sm);
 }
 
 .path-error {
-    color: #ff6b6b;
-    font-size: 11px;
+    color: var(--accent-danger-text);
+    font-size: var(--font-size-11);
 }
 
 .radio-option {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: 4px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    gap: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line-subtle);
     cursor: pointer;
     transition: border-color 0.15s;
 
     &:hover {
-        border-color: rgba(255, 255, 255, 0.25);
+        border-color: var(--line-emphasis);
     }
 
     &.selected {
-        border-color: rgba(100, 200, 100, 0.6);
+        border-color: color-mix(in srgb, var(--accent-confirm) 60%, transparent);
     }
 
     input[type="radio"] {
-        margin-top: 3px;
-        accent-color: rgba(100, 200, 100, 0.8);
+        margin-top: var(--space-xs);
+        accent-color: color-mix(in srgb, var(--accent-confirm) 80%, transparent);
     }
 
     div {
         display: flex;
         flex-direction: column;
-        gap: 1px;
+        gap: var(--space-xxs);
     }
 
     span {
-        font-size: 12px;
+        font-size: var(--font-size-12);
     }
 
     small {
         opacity: 0.5;
-        font-size: 10px;
+        font-size: var(--font-size-11);
     }
 }
 
 .copy-progress {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--space-sm);
 
     small {
         opacity: 0.7;
-        font-size: 11px;
+        font-size: var(--font-size-11);
     }
 }
 
 .progress-bar {
     height: 6px;
-    background: rgba(255, 255, 255, 0.15);
-    border-radius: 3px;
+    background: var(--surface-3);
+    border-radius: var(--radius-sm);
     overflow: hidden;
 }
 
 .progress-fill {
     height: 100%;
-    background: rgba(100, 200, 100, 0.8);
-    border-radius: 3px;
+    background: color-mix(in srgb, var(--accent-confirm) 80%, transparent);
+    border-radius: var(--radius-sm);
     transition: width 0.2s ease;
 }
 </style>

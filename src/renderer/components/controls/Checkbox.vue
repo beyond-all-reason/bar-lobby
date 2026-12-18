@@ -47,7 +47,7 @@ function onClick() {
     flex-direction: row-reverse;
     :deep(.label) {
         border-right: none;
-        border-left: 1px solid rgba(255, 255, 255, 0.1);
+        border-left: 1px solid var(--line-subtle);
     }
 }
 .check-wrapper {
