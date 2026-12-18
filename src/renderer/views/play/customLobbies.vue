@@ -63,7 +63,7 @@ SPDX-License-Identifier: MIT
                         @apply="applyQuery"
                     />
                     <Panel class="flex-col fullheight" :no-padding="true">
-                        <div class="list-body flex-col flex-grow margin-md gap-md">
+                        <div class="list-body flex-col flex-grow padding-md gap-md">
                             <HostBattle v-model="createLobbyModalIsOpen" :mode="'create'" />
                             <p v-if="!connectionStore.isConnected" class="disconnected">
                                 {{ t("lobby.multiplayer.custom.disconnected") }}
@@ -393,17 +393,17 @@ onActivated(() => {
     overflow-y: auto;
 }
 .badge {
-    margin-left: 6px;
-    padding: 0 6px;
-    border-radius: 8px;
-    font-size: 13px;
-    background: rgba(255, 255, 255, 0.25);
+    margin-left: var(--space-sm);
+    padding: 0 var(--space-sm);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-13);
+    background: var(--surface-5);
 }
 .join-lobby {
     display: flex;
 }
 .disconnected {
-    margin-bottom: 10px;
+    margin-bottom: var(--space-md);
     opacity: 0.8;
     font-style: italic;
 }
@@ -425,14 +425,14 @@ onActivated(() => {
 }
 // Specific enough to win over the shared table row styles in _primevue.scss.
 :deep(.p-datatable-tbody > tr.active-lobby) {
-    background: rgba(255, 215, 0, 0.12);
-    outline: 1px solid gold;
+    background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+    outline: 1px solid var(--accent-primary);
     outline-offset: -1px;
     &:hover:not(.p-highlight) {
-        background: rgba(255, 215, 0, 0.2);
+        background: color-mix(in srgb, var(--accent-primary) 20%, transparent);
     }
     &.p-highlight {
-        background: rgba(255, 215, 0, 0.28);
+        background: color-mix(in srgb, var(--accent-primary) 28%, transparent);
     }
 }
 :deep(tr.stale) {

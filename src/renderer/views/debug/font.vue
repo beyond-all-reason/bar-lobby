@@ -18,11 +18,11 @@ SPDX-License-Identifier: MIT
 
 <style lang="scss" scoped>
 .a {
-    font-family: Rajdhani, sans-serif;
-    font-size: 18px;
+    font-family: var(--font-display);
+    font-size: var(--font-size-18);
 }
 .b {
-    font-family: Rajdhani, sans-serif;
-    font-size: 16px;
+    font-family: var(--font-display);
+    font-size: var(--font-size-16);
 }
 </style>

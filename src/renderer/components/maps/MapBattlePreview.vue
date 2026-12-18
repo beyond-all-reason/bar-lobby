@@ -167,8 +167,8 @@ const rgbColors = [
     display: grid;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background-color: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--line-subtle);
+    background-color: var(--scrim-2);
 }
 
 .map {
@@ -209,11 +209,11 @@ const rgbColors = [
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px dashed rgba(255, 255, 255, 0.8);
-    background-color: rgba(255, 255, 255, 0.12);
+    border: 2px dashed var(--text-primary);
+    background-color: var(--surface-2);
     pointer-events: none;
-    color: white;
-    font-size: 1.5rem;
+    color: var(--text-primary);
+    font-size: var(--font-size-24);
 }
 
 .polygon-overlay {
@@ -235,8 +235,8 @@ const rgbColors = [
     span {
         position: absolute;
         transform: translate(-50%, -50%);
-        color: white;
-        font-size: 1.5rem;
+        color: var(--text-primary);
+        font-size: var(--font-size-24);
     }
 }
 
@@ -251,9 +251,9 @@ const rgbColors = [
     position: absolute;
     width: 14px;
     height: 14px;
-    border-radius: 14px;
-    border: 1px solid hsl(0deg 0% 0% / 53%);
-    box-shadow: 1px 1px rgb(0 0 0 / 43%);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--shadow-3);
+    box-shadow: 1px 1px var(--shadow-3);
     transform: translateX(-6px) translateY(-6px);
     &-tooltip {
         display: flex;
@@ -262,13 +262,13 @@ const rgbColors = [
         transform: translateX(-50%);
         left: 6px;
         bottom: 13px;
-        font-size: 12px;
+        font-size: var(--font-size-12);
         width: max-content;
-        color: white;
+        color: var(--text-primary);
         box-shadow:
-            0 0 15px rgba(200, 200, 200, 0.5),
-            0 0 25px rgba(200, 200, 200, 0.4);
-        background-color: rgba(200, 200, 200, 0.15);
+            0 0 15px var(--highlight-3),
+            0 0 25px var(--highlight-3);
+        background-color: var(--surface-2);
         .left &,
         .right & {
             bottom: -2px;

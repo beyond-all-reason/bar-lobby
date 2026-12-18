@@ -21,6 +21,7 @@ import type { OnlineReplayDetails, OnlineReplayOverview } from "@main/replays/on
 import type { Replay } from "@main/replays/replay";
 import type { Scenario } from "@main/content/game/scenario";
 import type { Settings } from "@main/services/settings.service";
+import type { MissionEnded } from "@shared/content/mission-result";
 import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } from "@shared/content/save";
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
 import type { EngineSettingsView } from "@shared/engine-settings/view";
@@ -64,6 +65,7 @@ export type IPCEvents = {
     "auth:changed": (state: AuthState) => void;
     "singleplayer:saveChanged": (change: SaveChange) => void;
     "singleplayer:suspendedChanged": (change: SuspendedChange) => void;
+    "singleplayer:missionEnded": (ended: MissionEnded) => void;
     "engineSettings:changed": (view: EngineSettingsView) => void;
     "teamGame:progress": (progress: TeamGameProgress) => void;
 };
@@ -141,6 +143,7 @@ export type IPCCommands = {
     "settings:get": () => Settings;
     "singleplayer:list": () => IpcResult<SingleplayerContent>;
     "singleplayer:getSaves": () => IpcResult<SingleplayerSaves>;
+    "singleplayer:startSave": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string) => IpcResult<SingleplayerSave>;
     "singleplayer:recordResult": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, result: ReportedResult) => IpcResult<SingleplayerSave>;
     "singleplayer:setDifficulty": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, difficulty: string) => IpcResult<SingleplayerSave>;
     "singleplayer:deleteSave": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string) => IpcResult;

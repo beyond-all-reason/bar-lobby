@@ -12,13 +12,23 @@ SPDX-License-Identifier: MIT
         <Suspense>
             <DebugSidebar v-if="settingsStore.devMode" />
         </Suspense>
+        <DevFlags v-if="settingsStore.devMode" />
+        <template v-if="settingsStore.devMode">
+            <component
+                :is="tool.panel"
+                v-for="tool in sceneDevToolsOffered"
+                :key="tool.id"
+                :modelValue="!!sceneDevToolsOpen[tool.id]"
+                @update:model-value="(open: boolean) => (sceneDevToolsOpen[tool.id] = open)"
+            />
+        </template>
         <StickyBattle v-if="state === 'default'" />
         <ActiveLobbyPreview v-if="state === 'default'" />
         <Background :blur="blurBg" />
         <Notifications v-if="state === 'default'" />
         <ReconnectingOverlay v-if="state === 'default'" />
         <PromptContainer v-if="state === 'default'" />
-        <NavBar :class="{ hidden: empty || state === 'initial-setup' }" />
+        <NavBar :class="{ hidden: empty || state === 'initial-setup' || (hideBottomBar && campaignHidesTop) || barsVeiled }" />
         <div class="lobby-version">
             {{ infosStore.lobby.version }}
         </div>
@@ -26,7 +36,7 @@ SPDX-License-Identifier: MIT
             <div class="party-notification">
                 <Button class="slim green" @click="openPartyView">
                     <Icon :icon="getPartyIcon()" />
-                    <span class="margin-sm">{{ partyText }}</span>
+                    <span class="padding-sm">{{ partyText }}</span>
                 </Button>
             </div>
         </div>
@@ -41,7 +51,7 @@ SPDX-License-Identifier: MIT
         </div>
         <Transition mode="out-in" name="fade">
             <InitialSetup v-if="state === 'initial-setup'" @complete="onInitialSetupDone" />
-            <div class="view-container" :class="{ 'translated-right': battleStore.isLobbyOpened }" v-else>
+            <div class="view-container" :class="{ 'translated-right': battleStore.isLobbyOpened, veiled: homeVeiled }" v-else>
                 <RouterView v-slot="{ Component, route }">
                     <template v-if="Component">
                         <Transition v-bind="route.meta.transition" mode="out-in">
@@ -58,6 +68,8 @@ SPDX-License-Identifier: MIT
                 </RouterView>
             </div>
         </Transition>
+        <!-- Mounted once and shown or hidden: inserting it beside the transitioning views broke the DOM. -->
+        <BottomBar v-show="state === 'default' && !empty && !hideBottomBar && !barsVeiled" />
         <Settings v-model="settingsOpen" />
         <ServerSettings v-model="serverSettingsOpen" />
         <FullscreenGameModeSelector v-if="state === 'default'" :visible="battleStore.isSelectingGameMode" />
@@ -73,7 +85,7 @@ SPDX-License-Identifier: MIT
 import { Icon } from "@iconify/vue";
 import closeThick from "@iconify-icons/mdi/close-thick";
 import cog from "@iconify-icons/mdi/cog";
-import { provide, Ref, toRef, toValue } from "vue";
+import { provide, reactive, Ref, toRef, toValue } from "vue";
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 
@@ -82,10 +94,12 @@ import ActiveLobbyPreview from "@renderer/components/battle/ActiveLobbyPreview.v
 import Loader from "@renderer/components/common/Loader.vue";
 import Background from "@renderer/components/misc/Background.vue";
 import DebugSidebar from "@renderer/components/misc/DebugSidebar.vue";
+import DevFlags from "@renderer/components/misc/DevFlags.vue";
 import Error from "@renderer/components/misc/Error.vue";
 import IntroVideo from "@renderer/components/misc/IntroVideo.vue";
 import InitialSetup from "@renderer/components/misc/InitialSetup.vue";
 import NavBar from "@renderer/components/navbar/NavBar.vue";
+import BottomBar from "@renderer/components/chrome/BottomBar.vue";
 import Settings from "@renderer/components/navbar/Settings.vue";
 import ServerSettings from "@renderer/components/navbar/ServerSettings.vue";
 import Notifications from "@renderer/components/notifications/Notifications.vue";
@@ -112,6 +126,10 @@ import { chatStore } from "@renderer/store/chat.store";
 import { useTypedI18n } from "@renderer/i18n";
 import { tachyonStore } from "@renderer/store/tachyon.store";
 import { barNavigationApi } from "@renderer/api/bar-navigation";
+import { LANDING, scene, show } from "@renderer/logic/scene";
+import { sceneDevToolsOffered } from "@renderer/logic/scene-driver";
+import { campaignHidesTop } from "@renderer/logic/campaign-flow";
+import type { RouteMeta } from "vue-router";
 
 const router = useRouter();
 const videoVisible = toRef(!toValue(settingsStore.skipIntro));
@@ -119,6 +137,15 @@ const videoVisible = toRef(!toValue(settingsStore.skipIntro));
 const state: Ref<"initial-setup" | "default"> = ref("initial-setup");
 const empty = ref(router.currentRoute.value?.meta?.empty ?? false);
 const blurBg = ref(router.currentRoute.value?.meta?.blurBg ?? false);
+const hideBottomBar = ref(router.currentRoute.value?.meta?.hideBottomBar ?? false);
+const sceneKind = ref(router.currentRoute.value?.meta?.scene);
+
+// The interface of a route that places the scene is not drawn over faster-than-light: it comes in as the effect
+// clears, with the camera still settling in behind it, and is there at once when the move has none. That is the home
+// screens' view and both bars on the way home from another planet, and the top bar over campaign select (the
+// campaign's own screens keep themselves back the same way). A page that places nothing is never kept back.
+const barsVeiled = computed(() => scene.travelling && sceneKind.value !== undefined);
+const homeVeiled = computed(() => scene.travelling && sceneKind.value === "home");
 
 const settingsOpen = ref(false);
 const serverSettingsOpen = ref(false);
@@ -128,6 +155,10 @@ const { isOpen: logInConfirmationIsOpen, intendedRoute: logInConfirmationIntende
 
 provide("settingsOpen", settingsOpen);
 provide("serverSettingsOpen", serverSettingsOpen);
+
+// Which of the scene driver's development tools are open, by id. The debug sidebar opens them.
+const sceneDevToolsOpen = reactive<Record<string, boolean>>({});
+provide("sceneDevToolsOpen", sceneDevToolsOpen);
 provide("exitOpen", exitOpen);
 
 useGlobalKeybindings({ exitOpen });
@@ -188,7 +219,19 @@ router.afterEach(async (to) => {
     simpleRouterMemory.set(to.fullPath.split("/")[1], to.fullPath);
     empty.value = to?.meta?.empty ?? false;
     blurBg.value = to?.meta?.blurBg ?? false;
+    hideBottomBar.value = to?.meta?.hideBottomBar ?? false;
+    sceneKind.value = to?.meta?.scene;
+    placeScene(to.meta.scene);
 });
+
+// Each route but the campaign's says where the scene goes: a landing shot, of the home body or of the body the scene
+// is at now. The first placement after start-up is a cut. The campaign flow places the scene itself.
+const HOME_BODY = "home";
+function placeScene(kind: RouteMeta["scene"]) {
+    if (kind === "campaign") return;
+    const body = kind === "home" ? HOME_BODY : (scene.to?.body ?? HOME_BODY);
+    show({ shot: LANDING, body }, { cut: !scene.to });
+}
 
 function onIntroEnd() {
     videoVisible.value = false;
@@ -230,10 +273,24 @@ const showPartyPopout = computed(() => {
     // without a stacking context of their own those compete with the navbar and
     // the reconnecting overlay out here rather than staying inside the view.
     isolation: isolate;
-    transition: transform 0.4s ease-out;
+    transition:
+        transform 0.4s ease-out,
+        opacity 0.3s;
     &.translated-right {
         transform: translateX(10%);
     }
+    // Kept back while faster-than-light is on the way home: faded out, and out of reach once it has gone.
+    &.veiled {
+        opacity: 0;
+        visibility: hidden;
+        transition:
+            transform 0.4s ease-out,
+            opacity 0.3s,
+            visibility 0s 0.3s;
+    }
+    // The bars float over the view; the view keeps clear of them.
+    padding-top: var(--top-corners-reserve);
+    padding-bottom: var(--bottom-bar-reserve);
 }
 
 .wrapper {
@@ -243,19 +300,20 @@ const showPartyPopout = computed(() => {
 .lobby-version {
     position: absolute;
     left: 3px;
-    bottom: 1px;
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.3);
+    // Above the bottom bar.
+    bottom: var(--bottom-bar-reserve);
+    font-size: var(--font-size-12);
+    color: var(--text-disabled);
 }
 
 .splash-options {
     position: fixed;
     display: flex;
     flex-direction: row;
-    gap: 5px;
+    gap: var(--space-sm);
     right: 0;
     top: 0;
-    padding: 10px;
+    padding: var(--space-md);
     z-index: 5;
     .option {
         opacity: 0.8;
@@ -274,6 +332,6 @@ const showPartyPopout = computed(() => {
     right: 0;
     display: flex;
     flex-direction: row;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 8px var(--shadow-1);
 }
 </style>

@@ -14,25 +14,25 @@
         width: 10px;
     }
     &::-webkit-scrollbar-track {
-        background: rgba(0, 0, 0, 0.2);
+        background: var(--scrim-1);
     }
     &::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, 0.1);
+        background: var(--surface-2);
         &:hover {
-            background: rgba(255, 255, 255, 0.2);
+            background: var(--surface-4);
         }
     }
     &::selection {
-        background: rgba(255 255 255 / 0.3);
+        background: var(--surface-5);
     }
 }
 :root {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
-    color: #fff;
-    font-family: Poppins, sans-serif;
-    font-size: 16px;
+    text-shadow: 1px 1px 0 var(--shadow-3);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: var(--font-size-16);
 }
 html {
     height: 100%;
@@ -51,7 +51,7 @@ body {
     -webkit-user-drag: element;
 }
 hr {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--line-subtle);
     height: 1px;
 }
 

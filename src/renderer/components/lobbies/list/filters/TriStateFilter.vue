@@ -61,6 +61,6 @@ function onUpdate(value: Choice) {
     display: flex;
     align-items: center;
     height: 100%;
-    padding: 0 10px;
+    padding: 0 var(--space-md);
 }
 </style>

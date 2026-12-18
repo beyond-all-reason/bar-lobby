@@ -1,0 +1,644 @@
+/*
+ * SPDX-FileCopyrightText: 2026 The BAR Lobby Authors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+// Design tokens of the UI kit parts (src/renderer/components/ui), and the keyframes of their motion. Layout
+// (positions, sizes, spacing, border widths, font sizes) is the design's. The theme (colours, fills, shadows, fonts,
+// weights, tracking, radii, motion) defaults to today's look; a branding skin replaces those values. Blur and shadow
+// tokens hold only the arguments of blur() and drop-shadow(), which the components add. UiTenebriumButton differs:
+// its motion is the design's too.
+:root {
+    // Shared: motion and icons
+    --motion-press-duration: 150ms;
+    --motion-press-easing: ease-out;
+    --icon-size: 16px;
+    --icon-stroke-width: 1.5;
+    --icon-shadow-lift: 0 0 0 transparent;
+    --icon-shadow-dark: 0 0 0 transparent;
+    --icon-shadow-dark-2: 0 0 0 transparent;
+
+    // UiButton
+    --button-radius: var(--radius-sm);
+    --button-disabled-opacity: var(--main-menu-disabled-opacity);
+    --button-ring-width: 1px;
+    --button-progress-fill: var(--surface-2);
+    --button-progress-glow: none;
+    --button-progress-edge-width: 2px;
+    --button-progress-edge: var(--line-bright);
+    --button-label-case: uppercase;
+    --button-lightbar-inset-x: 2px;
+    --button-lightbar-inset-bottom: 1px;
+    --button-lightbar-height: 3px;
+    --button-lightbar-blur: 0px;
+    --button-large-pad-x: 28px;
+    --button-large-pad-y: 16px;
+    --button-large-gap: 8px;
+    --button-large-label-family: var(--font-display);
+    --button-large-label-size: 18px;
+    --button-large-label-weight: var(--font-weight-semibold);
+    --button-large-label-line: normal;
+    --button-large-label-tracking: normal;
+    --button-small-pad-x: 20px;
+    --button-small-pad-y: 12px;
+    --button-small-gap: 8px;
+    --button-small-label-family: var(--font-display);
+    --button-small-label-size: 13px;
+    --button-small-label-weight: var(--font-weight-semibold);
+    --button-small-label-line: normal;
+    --button-small-label-tracking: normal;
+    --button-neutral-fill-large: linear-gradient(var(--scrim-3), var(--scrim-3));
+    --button-neutral-fill-hover-large: linear-gradient(var(--surface-2), var(--surface-2)), var(--button-neutral-fill-large);
+    --button-neutral-fill-disabled-large: var(--button-neutral-fill-large);
+    --button-neutral-fill-small: linear-gradient(var(--scrim-3), var(--scrim-3));
+    --button-neutral-fill-hover-small: linear-gradient(var(--surface-2), var(--surface-2)), var(--button-neutral-fill-small);
+    --button-neutral-fill-disabled-small: var(--button-neutral-fill-small);
+    --button-neutral-edge-disabled-large: linear-gradient(var(--line-subtle), var(--line-subtle));
+    --button-neutral-edge-disabled-small: var(--line-subtle);
+    --button-tertiary-fill-large: linear-gradient(var(--scrim-2), var(--scrim-2));
+    --button-tertiary-fill-hover-large: linear-gradient(var(--surface-1), var(--surface-1)), var(--button-tertiary-fill-large);
+    --button-tertiary-fill-disabled-large: var(--button-tertiary-fill-large);
+    --button-tertiary-fill-small: linear-gradient(var(--scrim-2), var(--scrim-2));
+    --button-tertiary-fill-hover-small: linear-gradient(var(--surface-1), var(--surface-1)), var(--button-tertiary-fill-small);
+    --button-tertiary-fill-disabled-small: var(--button-tertiary-fill-small);
+    --button-tertiary-edge-disabled-large: linear-gradient(var(--line-subtle), var(--line-subtle));
+    --button-tertiary-edge-disabled-small: var(--line-subtle);
+    --button-neutral-fill-progress-large: var(--button-neutral-fill-disabled-large);
+    --button-neutral-edge-progress-large: var(--button-neutral-edge-disabled-large);
+    --button-neutral-fill-progress-small: var(--button-neutral-fill-disabled-small);
+    --button-neutral-edge-progress-small: var(--button-neutral-edge-disabled-small);
+    --button-neutral-ring-outer: transparent;
+    --button-neutral-ring-inner: var(--line-strong);
+    --button-neutral-label: var(--text-secondary);
+    --button-neutral-ring-outer-hover: transparent;
+    --button-neutral-ring-inner-hover: var(--line-bright);
+    --button-neutral-label-hover: var(--text-primary);
+    --button-neutral-fill-active: linear-gradient(var(--surface-1), var(--surface-1));
+    --button-neutral-glow-active: none;
+    --button-neutral-glow-blend: normal;
+    --button-neutral-glow-2-active: none;
+    --button-neutral-ring-outer-active: transparent;
+    --button-neutral-ring-inner-active: var(--line-bright);
+    --button-neutral-label-active: var(--text-primary);
+    --button-neutral-lightbar: none;
+    --button-tertiary-ring-outer: transparent;
+    --button-tertiary-ring-inner: var(--line-strong);
+    --button-tertiary-label: var(--text-secondary);
+    --button-tertiary-ring-outer-hover: transparent;
+    --button-tertiary-ring-inner-hover: var(--line-bright);
+    --button-tertiary-label-hover: var(--text-primary);
+    --button-tertiary-fill-active: linear-gradient(var(--surface-1), var(--surface-1));
+    --button-tertiary-glow-active: none;
+    --button-tertiary-glow-blend: normal;
+    --button-tertiary-glow-2-active: none;
+    --button-tertiary-ring-outer-active: transparent;
+    --button-tertiary-ring-inner-active: var(--line-bright);
+    --button-tertiary-label-active: var(--text-primary);
+    --button-tertiary-lightbar: none;
+    --button-label-stroke-ring: 2px;
+    --button-label-stroke-ring-color: transparent;
+    --button-label-shadow-ring: none;
+    --button-edge-width: 1px;
+    --button-action-base: var(--accent-confirm);
+    --button-action-wash-blend: normal;
+    --button-action-sheen: none;
+    --button-action-sheen-blend: normal;
+    --button-action-label: var(--text-primary);
+    --button-action-label-stroke-color: transparent;
+    --button-action-wash-large: none;
+    --button-action-edge-large: none;
+    --button-action-glow-inset-large: none;
+    --button-action-label-stroke-large: 4px;
+    --button-action-wash-hover-large: none;
+    --button-action-glow-outer-large: none;
+    --button-action-wash-small: none;
+    --button-action-edge-small: none;
+    --button-action-glow-inset-small: none;
+    --button-action-label-stroke-small: 3px;
+    --button-action-wash-hover-small: none;
+    --button-action-glow-outer-small: none;
+    --button-action-drop: none;
+    --button-action-tint-hover: var(--accent-confirm-strong);
+    --button-action-tint-active: var(--accent-confirm-strong);
+    --button-action-label-active: var(--text-primary);
+    --button-cancel-fill: var(--scrim-3);
+    --button-cancel-edge: var(--accent-danger);
+    --button-cancel-label: var(--accent-danger-text);
+    --button-cancel-fill-hover: var(--scrim-4);
+    --button-cancel-edge-hover: var(--accent-danger-text);
+    --button-cancel-label-hover: var(--text-primary);
+    --button-cancel-fill-active: var(--scrim-5);
+    --button-cancel-edge-active: var(--accent-danger-text);
+    --button-cancel-edge-width-active: 2px;
+    --button-cancel-label-active: var(--text-primary);
+
+    // UiTenebriumButton: on the actions that start a game. Its layout and motion are the design's. Its theme defaults
+    // to the plain filled action button: no edge, rim, glow or halo, and the texture layers blending normally. The
+    // texture is not a token: it comes from the branding pack, and without it those layers are not drawn. The layer
+    // boxes are top, right, bottom and left offsets from the button's edges, for a 224 x 56 button.
+    // Layout
+    --tenebrium-button-gap: 10px;
+    --tenebrium-button-height-large: 56px;
+    --tenebrium-button-min-width-large: 200px;
+    --tenebrium-button-pad-x-large: 32px;
+    --tenebrium-button-icon-large: 16px;
+    --tenebrium-button-height-small: 42px;
+    --tenebrium-button-min-width-small: 120px;
+    --tenebrium-button-pad-x-small: 20px;
+    --tenebrium-button-icon-small: 12px;
+    --tenebrium-button-icon-stroke: 1.5;
+    --tenebrium-button-edge-width: 1px;
+    --tenebrium-button-smoke-tile: 512px;
+    --tenebrium-button-smoke-a-box: -232px -743.7px -224px -179.2px;
+    --tenebrium-button-smoke-b-box: -32px -349.4px -424px -573.4px;
+    --tenebrium-button-smoke-c-box: -92px -743.7px -364px -179.2px;
+    --tenebrium-button-burn-tile: 370px;
+    --tenebrium-button-burn-margin: 219.6px;
+    --tenebrium-button-burn-centre-y: 100px;
+    --tenebrium-button-flare-d-box: -175px -722.4px -281px -200.5px;
+    --tenebrium-button-smoke-a-shift-disabled: -282px 4px;
+    --tenebrium-button-smoke-b-shift-disabled: 112px -196px;
+    // Motion. The smoke drifts exactly one tile per loop, so the loop has no seam. The keyframes are below.
+    --tenebrium-button-loop: 10s;
+    --tenebrium-button-smoke-a-motion:
+        ui-tenebrium-a-drift var(--tenebrium-button-loop) linear infinite, ui-tenebrium-a-turn var(--tenebrium-button-loop) infinite, ui-tenebrium-shrink var(--tenebrium-button-loop) infinite;
+    --tenebrium-button-smoke-b-motion: ui-tenebrium-b-drift var(--tenebrium-button-loop) linear infinite, ui-tenebrium-b-turn var(--tenebrium-button-loop) infinite;
+    --tenebrium-button-smoke-c-motion:
+        ui-tenebrium-c-drift var(--tenebrium-button-loop) linear infinite, ui-tenebrium-c-turn var(--tenebrium-button-loop) infinite, ui-tenebrium-shrink var(--tenebrium-button-loop) infinite,
+        ui-tenebrium-c-fade var(--tenebrium-button-loop) infinite;
+    --tenebrium-button-burn-motion: ui-tenebrium-burn-turn var(--tenebrium-button-loop) linear infinite, ui-tenebrium-burn-grow var(--tenebrium-button-loop) infinite;
+    --tenebrium-button-flare-loop: 7.5s;
+    --tenebrium-button-flare-in: 80ms;
+    --tenebrium-button-flare-out: 450ms;
+    --tenebrium-button-flare-c-motion:
+        ui-tenebrium-c-drift var(--tenebrium-button-flare-loop) linear infinite, ui-tenebrium-flare-c-turn var(--tenebrium-button-flare-loop) infinite,
+        ui-tenebrium-shrink var(--tenebrium-button-flare-loop) infinite, ui-tenebrium-c-fade var(--tenebrium-button-flare-loop) infinite;
+    --tenebrium-button-flare-d-motion:
+        ui-tenebrium-c-drift var(--tenebrium-button-flare-loop) cubic-bezier(0.22, 0, 0.58, 1) infinite, ui-tenebrium-c-turn var(--tenebrium-button-flare-loop) infinite,
+        ui-tenebrium-flare-d-grow var(--tenebrium-button-flare-loop) infinite;
+    --tenebrium-button-label-scale-active: 1.06;
+    --tenebrium-button-smoke-a-turn-disabled: 27.27deg;
+    --tenebrium-button-smoke-b-turn-disabled: -18deg;
+    // Theme
+    --tenebrium-button-radius: var(--button-radius);
+    --tenebrium-button-label: var(--button-action-label);
+    --tenebrium-button-icon-shadow: 0 0 0 transparent;
+    --tenebrium-button-icon-shadow-2: 0 0 0 transparent;
+    --tenebrium-button-disabled-opacity: var(--button-disabled-opacity);
+    --tenebrium-button-base: var(--button-action-base);
+    --tenebrium-button-base-hover: var(--button-action-tint-hover);
+    --tenebrium-button-base-active: var(--button-action-tint-active);
+    --tenebrium-button-edge: transparent;
+    --tenebrium-button-edge-hover: transparent;
+    --tenebrium-button-edge-active: transparent;
+    --tenebrium-button-rim: none;
+    --tenebrium-button-smoke-blend: normal;
+    --tenebrium-button-burn-blend: normal;
+    --tenebrium-button-burn-opacity: 1;
+    --tenebrium-button-glow-blend: normal;
+    --tenebrium-button-glow-opacity: 0;
+    --tenebrium-button-glow-edge: transparent;
+    --tenebrium-button-glow-base: transparent;
+    --tenebrium-button-glow-wash-blend: normal;
+    --tenebrium-button-glow-wash-large: none;
+    --tenebrium-button-glow-wash-small: none;
+    --tenebrium-button-glow-wash-active: none;
+    --tenebrium-button-glow-vignette-blend: normal;
+    --tenebrium-button-glow-vignette: none;
+    --tenebrium-button-glow-vignette-active: none;
+    --tenebrium-button-glow-rim: none;
+    --tenebrium-button-glow-rim-active: none;
+    --tenebrium-button-flare-blend: normal;
+    --tenebrium-button-flare-opacity: 1;
+    --tenebrium-button-halo: none;
+    --tenebrium-button-halo-active: none;
+    --tenebrium-button-smoke-opacity-disabled: 1;
+    --tenebrium-button-burn-opacity-disabled: 1;
+
+    // UiDropdown (shares the neutral button's tokens)
+    --dropdown-fill: var(--button-neutral-fill-small);
+    --dropdown-fill-hover: var(--button-neutral-fill-hover-small);
+    --dropdown-gap: 10px;
+    --dropdown-chevron: var(--text-secondary);
+    --dropdown-chevron-hover: var(--text-primary);
+    --dropdown-chevron-active: var(--text-primary);
+    --dropdown-chevron-disabled: var(--text-disabled);
+
+    // UiPanel
+    --panel-radius: var(--radius-sm);
+    --panel-pad-y: 24px;
+    --panel-pad-x: 28px;
+    --panel-rim-width: 1px;
+    --panel-rim: transparent;
+    --panel-panel-fill: none;
+    --panel-panel-base: var(--scrim-4);
+    --panel-panel-blend: normal;
+    --panel-panel-opacity: 1;
+    --panel-panel-edge-width: 2px;
+    --panel-panel-edge: var(--line-strong);
+    --panel-glass-fill: none;
+    --panel-glass-base: var(--scrim-3);
+    --panel-glass-blend: normal;
+    --panel-glass-opacity: 1;
+    --panel-glass-edge-width: 2px;
+    --panel-glass-edge: var(--line-subtle);
+    --panel-glass-blur: 0px;
+    --panel-raised-fill: none;
+    --panel-raised-base: var(--surface-2);
+    --panel-raised-blend: normal;
+    --panel-raised-opacity: 1;
+    --panel-raised-blur: 0px;
+    --panel-strip-fill: linear-gradient(var(--scrim-4), var(--scrim-4));
+    --panel-strip-edge-width: 2px;
+    --panel-strip-edge: var(--line-strong);
+    --panel-strip-shadow: none;
+    --panel-tooltip-base: var(--scrim-5);
+    --panel-tooltip-opacity: 1;
+    --panel-tooltip-rim-inner-width: 2px;
+    --panel-tooltip-rim-inner: transparent;
+    --panel-tooltip-rim: transparent;
+    --panel-deep-base: var(--bg-2);
+    --panel-deep-edge-width: 2px;
+    --panel-deep-edge: var(--line-subtle);
+    --panel-block-base: var(--surface-1);
+    --panel-block-edge-width: 1px;
+    --panel-block-edge: var(--line-subtle);
+    --panel-block-shadow: none;
+    --panel-block-dark-fill: linear-gradient(var(--scrim-2), var(--scrim-2));
+
+    // UiKeyHint
+    --key-hint-pad-y: 2px;
+    --key-hint-pad-x: 8px;
+    --key-hint-edge-width: 1px;
+    --key-hint-edge: var(--line-emphasis);
+    --key-hint-radius: var(--radius-sm);
+    --key-hint-font: var(--font-body);
+    --key-hint-size: 10.5px;
+    --key-hint-weight: var(--font-weight-semibold);
+    --key-hint-label: var(--text-muted);
+
+    // UiRankDiamonds
+    --rank-gap: 3px;
+    --rank-diamond-size: 7px;
+    --rank-earned: var(--accent-primary);
+    --rank-empty: var(--line-bright);
+    --rank-empty-stroke-width: 2;
+
+    // UiTitlePlate, on the 1920 x 1080 stage. The lean is how far each lower corner comes in.
+    --title-plate-left: 620px;
+    --title-plate-width: 650px;
+    --title-plate-height: 137px;
+    --title-plate-small-top: 27px;
+    --title-plate-small-size: 20px;
+    --title-plate-large-top: 52px;
+    --title-plate-large-size: 53px;
+    --title-plate-lean: 3.4%;
+    --title-plate-font: var(--font-display);
+    --title-plate-fill: var(--campaign-plate-fill);
+    --title-plate-small: var(--text-muted);
+    --title-plate-large-weight: var(--font-weight-semibold);
+    --title-plate-large: var(--text-primary);
+
+    // UiSiteMarker
+    --site-marker-halo-size: 100px;
+    --site-marker-halo-width: 1px;
+    --site-marker-size: 58px;
+    --site-marker-edge-width: 3px;
+    --site-marker-label-rise: 62px;
+    --site-marker-label-size: 22px;
+    --site-marker-halo: var(--line-strong);
+    --site-marker-edge: var(--accent-primary);
+    --site-marker-fill: transparent;
+    --site-marker-label-font: var(--font-display);
+    --site-marker-label-weight: var(--font-weight-semibold);
+    --site-marker-label: var(--text-primary);
+    --site-marker-label-shadow: none;
+
+    // UiSiteCallout
+    --site-callout-gap: 12px;
+    --site-callout-size: 26px;
+    --site-callout-edge-width: 2px;
+    --site-callout-pad-y: 4px;
+    --site-callout-pad-x: 12px;
+    --site-callout-name-size: 14px;
+    --site-callout-number-size: 12px;
+    --site-callout-status-size: 11px;
+    --site-callout-font: var(--font-display);
+    --site-callout-locked-opacity: var(--main-menu-disabled-opacity);
+    --site-callout-edge: var(--line-bright);
+    --site-callout-fill: transparent;
+    --site-callout-edge-won: var(--accent-primary);
+    --site-callout-fill-current: var(--surface-3);
+    --site-callout-fill-hover: var(--surface-2);
+    --site-callout-label-fill: var(--scrim-3);
+    --site-callout-name-weight: var(--font-weight-semibold);
+    --site-callout-name: var(--text-primary);
+    --site-callout-number: var(--accent-primary);
+    --site-callout-status: var(--text-muted);
+
+    // UiNecklace, on the 1920 x 1080 stage. --necklace-track, --necklace-track-width and
+    // --necklace-number-size are in _tokens.scss.
+    --necklace-left: 540px;
+    --necklace-top: 940px;
+    --necklace-width: 745px;
+    --necklace-height: 84px;
+    --necklace-track-top: 45px;
+    --necklace-pearl-size: 28px;
+    --necklace-pitch: 112px;
+    --necklace-pearl-size-next: 40px;
+    --necklace-number-top: 6px;
+    --necklace-ring-width: 2px;
+    --necklace-code-size: 9px;
+    --necklace-rank-top: 68px;
+    --necklace-step-size: 24px;
+    --necklace-step-font-size: 20px;
+    --necklace-step-offset: -58px;
+    --necklace-font: var(--font-body);
+    --necklace-number: var(--text-muted);
+    --necklace-locked-opacity: var(--main-menu-disabled-opacity);
+    --necklace-ring-shown: var(--text-primary);
+    --necklace-ring: var(--accent-primary);
+    --necklace-number-next: var(--accent-primary);
+    --necklace-number-weight: var(--font-weight-semibold);
+    --necklace-code-weight: var(--font-weight-semibold);
+    --necklace-code: var(--text-inverse);
+    --necklace-step: var(--text-secondary);
+    --planet-other: var(--surface-5);
+
+    // UiSpeaker, on the 1920 x 1080 stage
+    --speaker-left: 1232px;
+    --speaker-top: 194px;
+    --speaker-row-gap: 12px;
+    --speaker-portrait-height: 237px;
+    --speaker-portrait-width: 210px;
+    --speaker-portrait-edge-width: 1px;
+    --speaker-portrait-label-size: 12px;
+    --speaker-panel-gap: 26px;
+    --speaker-panel-pad-top: 55px;
+    --speaker-panel-pad-x: 44px;
+    --speaker-panel-edge-width: 1px;
+    --speaker-name-size: 13px;
+    --speaker-line-width: 380px;
+    --speaker-line-size: 22px;
+    --speaker-line-height: 28px;
+    --speaker-others-gap: 4px;
+    --speaker-other-width: 50px;
+    --speaker-other-height: 54px;
+    --speaker-font: var(--font-body);
+    --speaker-portrait-edge: var(--line-bright);
+    --speaker-portrait-fill: var(--surface-1);
+    --speaker-portrait-label: var(--text-muted);
+    --speaker-panel-edge: var(--line-subtle);
+    --speaker-panel-fill: var(--scrim-4);
+    --speaker-name-weight: var(--font-weight-semibold);
+    --speaker-name: var(--accent-primary);
+    --speaker-line-font: var(--font-display);
+    --speaker-line: var(--text-primary);
+    --speaker-other-edge: var(--line-subtle);
+    --speaker-other-edge-current: var(--text-primary);
+
+    // UiObjectives
+    --objectives-row-height: 51px;
+    --objectives-row-height-tall: 58px;
+    --objectives-title-gap: 8px;
+    --objectives-title-size: 12px;
+    --objectives-pad: 4px;
+    --objectives-edge-width: 1px;
+    --objectives-icon-width: 72px;
+    --objectives-icon-label-size: 10px;
+    --objectives-text-pad: 14px;
+    --objectives-text-size: 13px;
+    --objectives-status-size: 11px;
+    --objectives-font: var(--font-body);
+    --objectives-title-weight: var(--font-weight-semibold);
+    --objectives-title-tracking: var(--letter-spacing-wide);
+    --objectives-title: var(--text-primary);
+    --objectives-edge: var(--line-subtle);
+    --objectives-fill: var(--scrim-4);
+    --objectives-row-rule: var(--line-subtle);
+    --objectives-icon-fill: var(--surface-1);
+    --objectives-icon-label: var(--text-muted);
+    --objectives-text: var(--text-secondary);
+    --objectives-status-weight: var(--font-weight-semibold);
+    --objectives-status-tracking: var(--letter-spacing-wide);
+    --objectives-status-done: var(--accent-confirm);
+    --objectives-status-failed: var(--accent-danger-text);
+    --objectives-status-cancelled: var(--text-disabled);
+    --objectives-status-count: var(--accent-primary);
+
+    // UiPictureBlock
+    --picture-heading-gap: 8px;
+    --picture-heading-size: 13px;
+    --picture-edge-width: 1px;
+    --picture-note-size: 13px;
+    --picture-caption-inset: 16px;
+    --picture-caption-size: 12px;
+    --picture-label-inset: 32px;
+    --picture-label-pad-y: 4px;
+    --picture-label-pad-x: 12px;
+    --picture-label-size: 16px;
+    --picture-font: var(--font-body);
+    --picture-heading-weight: var(--font-weight-semibold);
+    --picture-heading-tracking: var(--letter-spacing-wide);
+    --picture-heading: var(--text-primary);
+    --picture-edge: var(--line-strong);
+    --picture-fill: var(--scrim-3);
+    --picture-note: var(--text-muted);
+    --picture-label-weight: var(--font-weight-semibold);
+    --picture-label-tracking: var(--letter-spacing-wide);
+    --picture-caption: var(--text-primary);
+    --picture-label-fill: var(--scrim-4);
+    --picture-label: var(--text-primary);
+}
+
+// UiTenebriumButton motion: one set of keyframes per track. Each track moves one of the separate translate, rotate and
+// scale properties, or opacity, so a layer's tracks run side by side with their own easing. The easing written inside
+// a keyframe is the curve for the stretch that starts there. Keyframes cannot be scoped, so the names carry the
+// `ui-tenebrium-` prefix; which layer plays which tracks, and for how long, is in the `--tenebrium-button-*-motion`
+// tokens above.
+
+// Texture A: one tile to the right, a turn out and back, a shrink and back.
+@keyframes ui-tenebrium-a-drift {
+    from {
+        translate: -608px -50.5px;
+    }
+    to {
+        translate: -96px -50.5px;
+    }
+}
+
+@keyframes ui-tenebrium-a-turn {
+    0% {
+        rotate: 0deg;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+    }
+    48.92% {
+        rotate: 16.937deg;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+    }
+    100% {
+        rotate: 0deg;
+    }
+}
+
+// Shared by textures A and C.
+@keyframes ui-tenebrium-shrink {
+    0% {
+        scale: 1;
+        animation-timing-function: cubic-bezier(0.213, 0, 0.74, 1);
+    }
+    49.96% {
+        scale: 0.632174;
+        animation-timing-function: cubic-bezier(0.29, 0, 0.713, 1);
+    }
+    100% {
+        scale: 1;
+    }
+}
+
+// Texture B: one tile to the right along a shallow arc, sampled every tenth of the loop.
+@keyframes ui-tenebrium-b-drift {
+    0% {
+        translate: -256px 2px;
+    }
+    10% {
+        translate: -203.8px -6.5px;
+    }
+    20% {
+        translate: -153.7px -23.9px;
+    }
+    30% {
+        translate: -103.8px -42px;
+    }
+    40% {
+        translate: -52.5px -55.6px;
+    }
+    50% {
+        translate: 0.2px -61px;
+    }
+    60% {
+        translate: 53px -56.2px;
+    }
+    70% {
+        translate: 104px -41.8px;
+    }
+    80% {
+        translate: 153.4px -22.3px;
+    }
+    90% {
+        translate: 203.5px -5.1px;
+    }
+    100% {
+        translate: 256px 2px;
+    }
+}
+
+@keyframes ui-tenebrium-b-turn {
+    0% {
+        rotate: 0deg;
+        animation-timing-function: cubic-bezier(0.4, 0.027, 0.667, 0.987);
+    }
+    27.48% {
+        rotate: 8.153deg;
+        animation-timing-function: cubic-bezier(0.267, 0.053, 0.74, 0.987);
+    }
+    60.42% {
+        rotate: -9.773deg;
+        animation-timing-function: cubic-bezier(0.333, 0.047, 0.78, 0.987);
+    }
+    100% {
+        rotate: 0deg;
+    }
+}
+
+// Texture C: as A, turning the other way and less, and fading to half and back.
+@keyframes ui-tenebrium-c-drift {
+    from {
+        translate: -598.3px -50.5px;
+    }
+    to {
+        translate: -86.3px -50.5px;
+    }
+}
+
+@keyframes ui-tenebrium-c-turn {
+    0% {
+        rotate: 0deg;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+    }
+    56.75% {
+        rotate: -6.35deg;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+    }
+    100% {
+        rotate: 0deg;
+    }
+}
+
+@keyframes ui-tenebrium-c-fade {
+    0% {
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+    }
+    45.76% {
+        opacity: 0.5;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+// The burn: one full turn, growing and back.
+@keyframes ui-tenebrium-burn-turn {
+    from {
+        rotate: -360deg;
+    }
+    to {
+        rotate: 0deg;
+    }
+}
+
+@keyframes ui-tenebrium-burn-grow {
+    0% {
+        scale: 1;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+    }
+    51.63% {
+        scale: 2.350288;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+    }
+    100% {
+        scale: 1;
+    }
+}
+
+// Pressed: texture C turns further, and texture D grows instead of shrinking.
+@keyframes ui-tenebrium-flare-c-turn {
+    0% {
+        rotate: 0deg;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+    }
+    56.75% {
+        rotate: -16.006deg;
+        animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+    }
+    100% {
+        rotate: 0deg;
+    }
+}
+
+@keyframes ui-tenebrium-flare-d-grow {
+    0% {
+        scale: 1;
+        animation-timing-function: cubic-bezier(0.213, 0, 0.74, 1);
+    }
+    49.96% {
+        scale: 1.507231;
+        animation-timing-function: cubic-bezier(0.29, 0, 0.713, 1);
+    }
+    100% {
+        scale: 1;
+    }
+}

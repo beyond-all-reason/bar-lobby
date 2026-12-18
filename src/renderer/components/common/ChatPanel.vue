@@ -152,7 +152,7 @@ function sendMessage(messageText: string) {
     display: flex;
     flex-direction: column-reverse;
     overflow-y: scroll;
-    padding: 10px;
+    padding: var(--space-md);
     flex: 1 1 auto;
     min-height: 0;
 }
@@ -160,33 +160,33 @@ function sendMessage(messageText: string) {
     align-self: center;
     opacity: 0.5;
     font-style: italic;
-    padding: 4px 8px;
+    padding: var(--space-sm) var(--space-md);
 }
 .message {
     word-break: break-word;
-    padding: 4px 8px;
+    padding: var(--space-sm) var(--space-md);
     user-select: text;
     display: flex;
     flex-direction: row;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 3px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-subtle);
+    border-radius: var(--radius-sm);
     align-self: flex-start;
     &.fromMe {
         align-self: flex-end;
-        background: rgba(240, 240, 240, 0.247);
+        background: var(--surface-4);
     }
 }
 .user-name {
-    margin-right: 10px;
-    padding: 4px 8px;
+    margin-right: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
     overflow-wrap: normal;
     word-break: normal;
-    font-weight: bold;
+    font-weight: var(--font-weight-bold);
 }
 .reply-container {
-    padding: 10px;
-    padding-right: 20px;
+    padding: var(--space-md);
+    padding-right: var(--space-xl);
 }
 .reply {
     width: 100%;
