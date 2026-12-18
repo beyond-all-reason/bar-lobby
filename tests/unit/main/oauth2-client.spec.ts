@@ -432,6 +432,14 @@ describe("offline_access", () => {
         expect(new URL(openExternal.mock.lastCall![0]).searchParams.get("scope")).toBe("tachyon.lobby profile");
     });
 
+    it("leaves profile out of the sign-in for linking when the server doesn't list it", async () => {
+        respondWith(json({ ...metadata, scopes_supported: ["tachyon.lobby"] }), json({ access_token: "link-1", expires_in: 600 }));
+
+        await authenticate("link");
+
+        expect(new URL(openExternal.mock.lastCall![0]).searchParams.get("scope")).toBe("tachyon.lobby");
+    });
+
     it("drops a refresh token the sign-in for linking still gets", async () => {
         respondWith(json(listing), json(tokens));
 

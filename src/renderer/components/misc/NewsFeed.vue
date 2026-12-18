@@ -24,6 +24,6 @@ const newsRssFeed = await miscApi.getNewsRssFeed(3);
     height: 100%;
     width: 100%;
     display: grid;
-    grid-gap: 15px;
+    grid-gap: var(--space-lg);
 }
 </style>

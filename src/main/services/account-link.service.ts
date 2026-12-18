@@ -21,6 +21,7 @@ const log = logger("account-link.service.ts");
  */
 let linkToken: { token: string; expiresAt: number } | undefined;
 let signingIn: AbortController | undefined;
+let confirming: Promise<void> | undefined;
 
 const canLink = (meta: AuthorizationServerMetadata) => !!meta.accountLinkEndpoint && !!meta.userinfoEndpoint;
 
@@ -40,6 +41,13 @@ async function status(): Promise<LinkStatus> {
     return { supported: canLink(await fetchAuthorizationServerMetadata()), ...known };
 }
 
+// The Steam session can outlive its token when renewal keeps failing, and an empty one only comes back as a 401.
+async function steamAccessToken(): Promise<string> {
+    const token = await authService.getAccessToken();
+    if (!token) throw new AccountLinkError("unavailable", "The Steam session has no usable token");
+    return token;
+}
+
 async function begin(): Promise<LinkCandidates> {
     if (!authService.hasSteamSession()) throw new AccountLinkError("not-supported", "There is no Steam session to link to");
     if (signingIn) throw new AccountLinkError("error", "A sign-in for linking is already open");
@@ -50,10 +58,12 @@ async function begin(): Promise<LinkCandidates> {
     try {
         const meta = await fetchAuthorizationServerMetadata();
         if (!canLink(meta)) throw new AccountLinkError("not-supported", "The server doesn't offer account linking");
+        // Not worth sending the player to the browser for.
+        await steamAccessToken();
         attempt.signal.throwIfAborted();
 
         const { token, expiresIn } = await authenticate("link", attempt.signal);
-        const [steamAccount, barAccount] = await Promise.all([fetchUserInfo(meta, await authService.getAccessToken()), fetchUserInfo(meta, token)]);
+        const [steamAccount, barAccount] = await Promise.all([fetchUserInfo(meta, await steamAccessToken()), fetchUserInfo(meta, token)]);
         attempt.signal.throwIfAborted();
         if (steamAccount.sub === barAccount.sub) {
             throw new AccountLinkError("same-account", "Both sign-ins are the same account");
@@ -87,7 +97,13 @@ async function sendLink(meta: AuthorizationServerMetadata, token: string) {
 // Failures after which the BAR sign-in is of no further use.
 const SPENT_BY: LinkErrorCode[] = ["invalid-link-token", "already-linked", "same-account"];
 
-async function confirm(): Promise<void> {
+// A second confirm while one is sending, as from a double click, waits on the first rather than sending the link again.
+function confirm(): Promise<void> {
+    confirming ??= confirmOnce().finally(() => (confirming = undefined));
+    return confirming;
+}
+
+async function confirmOnce(): Promise<void> {
     const pending = linkToken;
     if (!pending || pending.expiresAt <= Date.now()) {
         linkToken = undefined;

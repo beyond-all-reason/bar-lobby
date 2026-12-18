@@ -14,5 +14,3 @@ SPDX-License-Identifier: MIT
 import OfflineBattleComponent from "@renderer/components/battle/OfflineBattleComponent.vue";
 import Modal from "@renderer/components/common/Modal.vue";
 </script>
-
-<style lang="scss" scoped></style>

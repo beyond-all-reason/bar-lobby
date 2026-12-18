@@ -61,25 +61,25 @@ onBeforeUnmount(onHide);
 <style lang="scss">
 .p-contextmenu,
 .p-submenu-list {
-    border: 1px solid rgb(51, 51, 51);
-    box-shadow: 3px 3px 10px rgba(0, 0, 0, 0.4);
-    font-weight: 500;
+    border: 1px solid var(--line-strong);
+    box-shadow: 3px 3px 10px var(--shadow-3);
+    font-weight: var(--font-weight-medium);
 }
 .p-submenu-list {
-    margin-top: -1px !important;
+    margin-top: calc(-1 * var(--space-xxs)) !important;
 }
 .p-menuitem-link {
-    background: rgba(10, 10, 10, 1);
-    padding: 10px !important;
+    background: var(--bg);
+    padding: var(--space-md) !important;
     &:hover {
-        background: rgb(223, 223, 223);
-        color: #111;
+        background: var(--surface-inverse);
+        color: var(--text-inverse);
         text-shadow: none;
     }
 }
 .p-menuitem-link {
     display: flex;
-    gap: 5px;
-    font-size: 16px;
+    gap: var(--space-sm);
+    font-size: var(--font-size-16);
 }
 </style>

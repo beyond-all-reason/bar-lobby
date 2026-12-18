@@ -132,10 +132,19 @@ async function copyLocalProfile(profileId: string, created: string[]): Promise<b
 /**
  * Fixes the profile for the life of the process, so before anything reads a profile's files. A Steam
  * profile's first run copies the local profile, if no other Steam profile has. When that fails, this run uses the
- * local profile itself: the Steam one would fill up with defaults, which the next try would then keep.
+ * local profile itself: the Steam one would fill up with defaults, which the next try would then keep. So does a
+ * profiles.json that can't be opened, since without it there is no telling whether the copy is still to do.
  */
 export async function initProfile({ steamEdition, steamId }: { steamEdition: boolean; steamId?: string }): Promise<string> {
-    const store = await new FileStore<typeof profilesSchema>(path.join(CONFIG_PATH, "profiles.json"), profilesSchema).init();
+    let store: FileStore<typeof profilesSchema>;
+    try {
+        store = await new FileStore<typeof profilesSchema>(path.join(CONFIG_PATH, "profiles.json"), profilesSchema).init();
+    } catch (err) {
+        log.error(`Could not open profiles.json; using the ${LOCAL_PROFILE_ID} profile and trying again next run`, err);
+        setProfileId(LOCAL_PROFILE_ID);
+
+        return LOCAL_PROFILE_ID;
+    }
     const profileId = chooseProfile({ steamEdition, steamId, lastSteamProfile: store.model.lastSteamProfile });
     if (profileId === steamId && store.model.localAdoptedBy === undefined) {
         try {
@@ -157,7 +166,11 @@ export async function initProfile({ steamEdition, steamId }: { steamEdition: boo
     log.info(`Using the ${profileId} profile`);
     // Not before the copy: without Steam, the next run would start this profile from the defaults.
     if (profileId === steamId && store.model.lastSteamProfile !== profileId) {
-        await store.update({ lastSteamProfile: profileId });
+        try {
+            await store.update({ lastSteamProfile: profileId });
+        } catch (err) {
+            log.warn(`Could not record ${profileId} as the last Steam profile`, err);
+        }
     }
 
     return profileId;

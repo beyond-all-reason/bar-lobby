@@ -5,11 +5,12 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeModoptionValue } from "@shared/startbox-modoptions";
 import { fakeEngineSave } from "./fake-engine-save";
+import { fakeReplay, gameOver, newFrame, startPlaying } from "./fake-replay";
 
-const paths = vi.hoisted(() => ({ saves: "", devArchive: "", suspended: "", engineSaves: "", roots: [] as { source: "custom"; rootId: string; path: string }[] }));
+const paths = vi.hoisted(() => ({ saves: "", devArchive: "", suspended: "", engineSaves: "", replays: "", roots: [] as { source: "custom"; rootId: string; path: string }[] }));
 // What a Steam install with the outpost-strike example's engine, game and map would offer.
 const launching = vi.hoisted(() => ({
     launchMission: vi.fn(async () => undefined),
@@ -29,6 +30,9 @@ vi.mock("@main/config/app", () => ({
     getSuspendedMissionsPath: () => paths.suspended,
     get ENGINE_SAVES_PATH() {
         return paths.engineSaves;
+    },
+    get REPLAYS_PATH() {
+        return paths.replays;
     },
 }));
 
@@ -54,6 +58,7 @@ beforeAll(async () => {
     suspendedRoot = await fs.mkdtemp(path.join(os.tmpdir(), "singleplayer-service-suspended-"));
     paths.suspended = path.join(suspendedRoot, "missions");
     paths.engineSaves = path.join(suspendedRoot, "Saves");
+    paths.replays = path.join(suspendedRoot, "demos");
 });
 
 afterAll(async () => {
@@ -98,9 +103,12 @@ describe("singleplayerService.recordResult", () => {
 });
 
 describe("singleplayer IPC handlers", () => {
+    // What main sends the renderer without being asked.
+    const send = vi.fn();
+
     beforeAll(async () => {
         paths.saves = await fs.mkdtemp(path.join(os.tmpdir(), "singleplayer-service-"));
-        singleplayerService.registerIpcHandlers({ send: vi.fn() } as never);
+        singleplayerService.registerIpcHandlers({ send } as never);
     });
 
     afterAll(async () => {
@@ -134,6 +142,14 @@ describe("singleplayer IPC handlers", () => {
 
     it("gives the reason a change was refused as a code, with the error behind it as details", async () => {
         expect(await recordOverIpc("no-such-scenario", "no-such-scenario")).toEqual({ status: "failed", reason: "unknown_item", details: expect.stringMatching(/No scenario no-such-scenario/) });
+    });
+
+    it("starts an item's progress, and refuses for one that isn't there", async () => {
+        const startOverIpc = (kind: string, id: string) => ipc.handlers.get("singleplayer:startSave")!({}, kind, "custom", "custom", id);
+
+        expect(await startOverIpc("tutorial", "combat")).toMatchObject({ status: "success", data: { item: { kind: "tutorial", id: "combat" }, plays: {} } });
+        expect(await startOverIpc("campaign", "no-such-campaign")).toMatchObject({ status: "failed", reason: "unknown_item" });
+        await ipc.handlers.get("singleplayer:deleteSave")!({}, "tutorial", "custom", "custom", "combat");
     });
 
     const setDifficultyOverIpc = (kind: string, id: string, difficulty: string) => ipc.handlers.get("singleplayer:setDifficulty")!({}, kind, "custom", "custom", id, difficulty);
@@ -303,9 +319,82 @@ describe("singleplayer IPC handlers", () => {
             }
         });
 
+        type Launched = { engineVersion: string; gameVersion: string; script: string; onProcessClosed: () => void };
+        const lastLaunch = () => (launching.launchMission.mock.calls.at(-1) as unknown as [Launched])[0];
+
+        describe("the result of a game", () => {
+            const ended = () => send.mock.calls.filter(([channel]) => channel === "singleplayer:missionEnded").map(([, sent]) => sent);
+            const item = { kind: "scenario", ...outpostStrike };
+            // Long enough for a closed game's files to have been read, where nothing is to come of it.
+            const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+            // Plays outpost-strike: the engine writes its replay, with the script it was launched with, as it exits.
+            // The player's allyteam is the first, 0.
+            async function play(...ending: ReturnType<typeof gameOver>[]) {
+                expect(await launchOverIpc("scenario", "sdz", "outpost-strike")).toMatchObject({ status: "success" });
+                const launched = lastLaunch();
+                await fs.mkdir(paths.replays, { recursive: true });
+                await fs.writeFile(path.join(paths.replays, "20261123_185816_Quicksilver Remake 1.24_2026.07.04.barreplay"), fakeReplay(launched.script, [startPlaying(20), newFrame(21), ...ending]));
+
+                return launched;
+            }
+
+            beforeEach(() => send.mockClear());
+
+            afterEach(async () => {
+                await fs.rm(paths.replays, { recursive: true, force: true });
+            });
+
+            it("tells the renderer a game the player won, or lost, with how long the mission took", async () => {
+                (await play(gameOver(320, [0]))).onProcessClosed();
+                await vi.waitFor(() => expect(ended()).toEqual([{ item, missionId: "outpost-strike", result: { outcome: "victory", durationMs: 300_000 } }]));
+
+                send.mockClear();
+                (await play(gameOver(80, [1]))).onProcessClosed();
+                await vi.waitFor(() => expect(ended()).toEqual([{ item, missionId: "outpost-strike", result: { outcome: "failure", durationMs: 60_000 } }]));
+            });
+
+            it("tells the renderer a game the player quit has closed, with no result, and records nothing", async () => {
+                (await play()).onProcessClosed();
+                await vi.waitFor(() => expect(ended()).toEqual([{ item, missionId: "outpost-strike" }]));
+                expect(await singleplayerService.readSave("scenario", outpostStrike)).toBeUndefined();
+            });
+
+            it("tells the renderer nothing of a game that failed to start, which the launch reports", async () => {
+                launching.launchMission.mockImplementationOnce((async ({ onProcessClosed }: Launched) => {
+                    onProcessClosed();
+                    throw new Error("Game process exited with code: 1");
+                }) as never);
+
+                expect(await launchOverIpc("scenario", "sdz", "outpost-strike")).toMatchObject({ status: "failed", reason: "launch_failed" });
+                await settled();
+                expect(ended()).toEqual([]);
+            });
+
+            it("says nothing of a game with no result that closes after another was launched, but still gives a result", async () => {
+                const first = await play();
+                await play();
+                first.onProcessClosed();
+                await settled();
+                expect(ended()).toEqual([]);
+
+                const earlier = await play(gameOver(320, [0]));
+                await launchOverIpc("scenario", "sdz", "outpost-strike");
+                earlier.onProcessClosed();
+                await vi.waitFor(() => expect(ended()).toEqual([{ item, missionId: "outpost-strike", result: { outcome: "victory", durationMs: 300_000 } }]));
+            });
+
+            it("keeps a game that closes with no result the one on screen when a launch after it was refused", async () => {
+                const running = await play();
+                launching.launchMission.mockRejectedValueOnce(new Error("A game is already running"));
+                expect(await launchOverIpc("scenario", "sdz", "outpost-strike")).toMatchObject({ status: "failed" });
+
+                running.onProcessClosed();
+                await vi.waitFor(() => expect(ended()).toEqual([{ item, missionId: "outpost-strike" }]));
+            });
+        });
+
         describe("saved games", () => {
-            type Launched = { engineVersion: string; gameVersion: string; script: string; onProcessClosed: () => void };
-            const lastLaunch = () => (launching.launchMission.mock.calls.at(-1) as unknown as [Launched])[0];
             const getSuspended = () => ipc.handlers.get("singleplayer:getSuspended")!({});
             const continueOverIpc = () => ipc.handlers.get("singleplayer:continueMission")!({}, "scenario", "custom", "sdz", "outpost-strike");
 
@@ -349,6 +438,15 @@ describe("singleplayer IPC handlers", () => {
                 await playAndSave();
                 await ipc.handlers.get("singleplayer:recordResult")!({}, "scenario", "custom", "sdz", "outpost-strike", { missionId: "outpost-strike", outcome: "victory" });
                 expect(await getSuspended()).toEqual({ status: "success", data: [] });
+            });
+
+            it("keeps it when the scenario couldn't be played from the start", async () => {
+                await playAndSave();
+                launching.launchMission.mockRejectedValueOnce(new Error("A game is already running"));
+
+                expect(await launchOverIpc("scenario", "sdz", "outpost-strike")).toMatchObject({ status: "failed", reason: "launch_failed" });
+
+                expect(await getSuspended()).toMatchObject({ data: [{ missionId: "outpost-strike" }] });
             });
 
             it("won't continue it on an install without the engine it was played on", async () => {

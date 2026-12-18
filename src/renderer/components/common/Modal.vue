@@ -130,35 +130,36 @@ function sound() {
 </script>
 
 <style lang="scss" scoped>
+@use "@renderer/styles/_mixins.scss" as *;
 .container {
-    @extend .fullsize;
-    @extend .blocks-window-drag;
+    @include fullsize;
+    -webkit-app-region: no-drag;
     left: 0;
     top: 0;
     z-index: 5;
     justify-content: center;
     align-items: center;
     &.scrim {
-        background-color: rgba(0, 0, 0, 0.3);
+        background-color: var(--scrim-2);
         backdrop-filter: blur(2px);
     }
 }
 .modal-panel {
     flex-grow: 0;
-    background: rgba(0, 0, 0, 0.5);
+    background: var(--scrim-3);
 }
 .title {
-    padding: 5px 10px;
+    padding: var(--space-sm) var(--space-md);
     flex-grow: 1;
     text-transform: capitalize;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
 }
 .close {
     display: flex;
     margin-left: auto;
-    padding: 5px 10px;
+    padding: var(--space-sm) var(--space-md);
     &:hover {
-        background: rgba(219, 20, 20, 0.6);
+        background: color-mix(in srgb, var(--accent-danger) 60%, transparent);
     }
 }
 .modal-enter-active,

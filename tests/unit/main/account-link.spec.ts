@@ -191,6 +191,35 @@ describe("account linking", () => {
         expect(mocks.discard).toHaveBeenCalled();
     });
 
+    it("sends the link once when confirmed again while it is being sent", async () => {
+        let finish!: () => void;
+        mocks.link.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+        await accountLinkService.begin();
+
+        const first = accountLinkService.confirm();
+        const second = accountLinkService.confirm();
+        await vi.waitFor(() => expect(mocks.link).toHaveBeenCalled());
+        finish();
+
+        await expect(Promise.all([first, second])).resolves.toEqual([undefined, undefined]);
+        expect(mocks.link).toHaveBeenCalledOnce();
+        expect(mocks.discard).toHaveBeenCalledOnce();
+    });
+
+    it("doesn't open the browser when the Steam session has no usable token", async () => {
+        mocks.getAccessToken.mockResolvedValue("");
+
+        expect(await codeOf(() => accountLinkService.begin())).toBe("unavailable");
+        expect(mocks.authenticate).not.toHaveBeenCalled();
+    });
+
+    it("fails as unavailable, not with an empty token, when the Steam token is lost during the BAR sign-in", async () => {
+        mocks.getAccessToken.mockResolvedValueOnce("steam-a").mockResolvedValue("");
+
+        expect(await codeOf(() => accountLinkService.begin())).toBe("unavailable");
+        expect(mocks.userInfo).not.toHaveBeenCalledWith(expect.anything(), "");
+    });
+
     it("keeps the Steam session when the link fails, and the BAR sign-in when it may still be of use", async () => {
         mocks.link.mockRejectedValueOnce(new AccountLinkError("unavailable", "later")).mockRejectedValueOnce(new AccountLinkError("already-linked", "taken"));
         await accountLinkService.begin();

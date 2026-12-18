@@ -66,6 +66,11 @@ declare module "vue-router" {
         hide?: boolean;
         empty?: boolean;
         blurBg?: boolean;
+        // Where the scene behind the route is. Not given: the landing shot of the body the scene is at now. "home":
+        // the landing shot of the home body. "campaign": the campaign flow places the scene itself.
+        scene?: "home" | "campaign";
+        // The route draws its own way out, so the bottom bar is not shown.
+        hideBottomBar?: boolean;
         transition?: TransitionProps;
         overflowY?: "scroll" | "hidden";
         devOnly?: boolean;

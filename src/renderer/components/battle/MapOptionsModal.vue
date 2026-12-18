@@ -292,7 +292,7 @@ function close() {
     height: 80vh;
     position: relative;
     display: flex;
-    gap: 10px;
+    gap: var(--space-md);
 }
 
 .map-preview-container {
@@ -302,9 +302,9 @@ function close() {
 .box-buttons {
     display: flex;
     flex-direction: row;
-    gap: 5px;
+    gap: var(--space-sm);
     :deep(button) {
-        padding: 5px;
+        padding: var(--space-sm);
         &:hover {
             img {
                 opacity: 1;
@@ -322,7 +322,7 @@ function close() {
     span {
         min-width: 50px;
         opacity: 0.7;
-        font-size: 2rem;
+        font-size: var(--font-size-32);
     }
 }
 

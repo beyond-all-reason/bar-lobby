@@ -44,6 +44,7 @@ async function start() {
 }
 
 async function confirm() {
+    if (accountLinkStore.flow.step === "linking") return;
     const wasOnline = connectionStore.wantsConnection;
     accountLinkActions.set({ step: "linking" });
     const result = await fromMain(() => accountLinkApi.confirm(), failureKeys, "error");

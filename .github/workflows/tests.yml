@@ -44,6 +44,10 @@ jobs:
             - name: No Steamworks SDK files committed
               run: npm run check-steamworks-files
 
+            # The scene driver's folder can be left out of a build, so nothing outside it may import from it.
+            - name: Nothing reaches into the scene driver's folder
+              run: npm run check-scene-boundary
+
             # schemas/content is generated from src/shared/content/schema for content authors to copy, so a
             # definition changed without regenerating would leave their copies checking the old rules.
             - name: Content schemas are up to date

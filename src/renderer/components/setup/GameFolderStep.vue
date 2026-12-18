@@ -60,10 +60,10 @@ async function confirm() {
 .path-selector {
     display: flex;
     flex-direction: row;
-    gap: 8px;
+    gap: var(--space-md);
     align-items: center;
     width: 500px;
-    margin-bottom: 16px;
+    margin-bottom: var(--space-lg);
 
     .textbox {
         flex: 1;
