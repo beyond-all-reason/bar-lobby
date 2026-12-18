@@ -180,10 +180,10 @@ function isBoss(member: Member): boolean {
 
 <style lang="scss" scoped>
 .group {
-    border: 1px inset rgba(255, 255, 255, 0.1);
-    background: rgba(0, 0, 0, 0.5);
+    border: 1px inset var(--line-subtle);
+    background: var(--scrim-3);
     // min-height: 100px;
-    padding: 10px;
+    padding: var(--space-md);
     position: relative;
     display: flex;
     flex-direction: column;
@@ -191,25 +191,25 @@ function isBoss(member: Member): boolean {
         &:before {
             width: 100%;
             height: 100%;
-            background: rgba(255, 255, 255, 0.1);
+            background: var(--surface-2);
         }
     }
     &.highlight-error {
         &:before {
             width: 100%;
             height: 100%;
-            background: rgba(255, 100, 100, 0.1);
+            background: color-mix(in srgb, var(--accent-danger) 10%, transparent);
         }
     }
     &.raptor {
-        border-color: rgb(206, 73, 73);
+        border-color: var(--accent-danger);
         background-image: url("/src/renderer/assets/images/modes/raptors.jpg");
         background-position: center;
         background-repeat: no-repeat;
         background-size: cover;
     }
     &.scavenger {
-        border-color: rgb(135, 69, 176);
+        border-color: var(--state-choice);
         background-image: url("/src/renderer/assets/images/modes/scavengers.webp");
         background-position: center;
         background-repeat: no-repeat;
@@ -218,7 +218,7 @@ function isBoss(member: Member): boolean {
 }
 
 .group-header {
-    margin-bottom: 4px;
+    margin-bottom: var(--space-sm);
 }
 
 .participant {
@@ -226,12 +226,12 @@ function isBoss(member: Member): boolean {
 }
 
 .title {
-    font-size: 20px;
-    filter: drop-shadow(2px 2px 2px rgba(0, 0, 0, 0.8));
+    font-size: var(--font-size-20);
+    filter: drop-shadow(2px 2px 2px var(--shadow-4));
 }
 
 .member-count {
-    filter: drop-shadow(2px 2px 2px rgba(0, 0, 0, 0.8));
+    filter: drop-shadow(2px 2px 2px var(--shadow-4));
     display: inline-block;
     vertical-align: middle;
 }
@@ -239,9 +239,9 @@ function isBoss(member: Member): boolean {
 .team-members {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
-    margin-top: 5px;
+    margin-top: var(--space-sm);
 }
 
 .join-button {
@@ -249,20 +249,19 @@ function isBoss(member: Member): boolean {
     &.first {
         border-top: none;
     }
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-    padding: 8px;
+    border-top: 1px solid var(--line-subtle);
+    padding: var(--space-md);
     width: 100%;
     text-align: center;
     text-transform: uppercase;
-    text-shadow: inset 0 0 10px rgba(0, 0, 0, 1);
     font-size: 1.2em;
-    color: rgba(255, 255, 255, 0.15);
+    color: var(--text-disabled);
     cursor: pointer;
     transition: all 0.3s;
-    box-shadow: inset 0 0 10px rgba(0, 0, 0, 1);
+    box-shadow: inset 0 0 10px var(--shadow-4);
     &:hover {
-        color: rgba(255, 255, 255, 0.9);
-        background-color: rgba(255, 255, 255, 0.05);
+        color: var(--text-primary);
+        background-color: var(--surface-1);
     }
 }
 
@@ -270,25 +269,24 @@ function isBoss(member: Member): boolean {
     height: 46px;
     width: 100%;
 
-    border: 1px solid rgba(255, 55, 95, 0.4);
+    border: 1px solid color-mix(in srgb, var(--accent-danger) 40%, transparent);
 
-    padding: 8px;
-    margin-bottom: 4px;
+    padding: var(--space-md);
+    margin-bottom: var(--space-sm);
 
     text-align: center;
     text-transform: uppercase;
-    text-shadow: inset 0 0 10px rgba(0, 0, 0, 1);
     font-size: 1.2em;
 
-    color: rgba(255, 55, 95, 0.7);
+    color: color-mix(in srgb, var(--accent-danger-text) 70%, transparent);
     cursor: pointer;
     transition: all 0.3s;
-    box-shadow: inset 0 0 10px rgba(0, 0, 0, 1);
+    box-shadow: inset 0 0 10px var(--shadow-4);
 
     &:hover {
-        color: rgba(255, 255, 255, 0.9);
-        background-color: rgba(255, 255, 255, 0.05);
-        border-color: rgba(255, 255, 255, 0.2);
+        color: var(--text-primary);
+        background-color: var(--surface-1);
+        border-color: var(--line-strong);
     }
 }
 .collapse-team {

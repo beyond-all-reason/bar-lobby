@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <route lang="json5">
-{ meta: { empty: true, blurBg: true, transition: { name: "fade" } } }
+{ meta: { empty: true, blurBg: true, scene: "home", transition: { name: "fade" } } }
 </route>
 
 <template>
@@ -111,15 +111,15 @@ function playOffline() {
 }
 
 .logo {
-    filter: drop-shadow(3px 3px 5px rgba(0, 0, 0, 0.8));
+    filter: drop-shadow(3px 3px 5px var(--shadow-4));
     margin-bottom: 80px;
 }
 
 .play-offline {
     display: flex;
     align-self: center;
-    margin-top: 20px;
-    font-size: 32px;
+    margin-top: var(--space-xl);
+    font-size: var(--font-size-32);
     opacity: 0.3;
     &:hover {
         opacity: 1;
@@ -129,8 +129,8 @@ function playOffline() {
 .go-back-button {
     display: flex;
     align-self: center;
-    margin-top: 42px;
-    font-size: 32px;
+    margin-top: var(--space-4xl);
+    font-size: var(--font-size-32);
     opacity: 0.3;
     &:hover {
         opacity: 1;
@@ -141,15 +141,15 @@ function playOffline() {
     align-self: center;
     width: 500px;
     text-transform: uppercase;
-    font-family: Rajdhani;
-    font-weight: bold;
-    font-size: 2rem;
-    padding: 20px 40px;
-    color: #fff;
-    background: linear-gradient(90deg, #22c55e, #16a34a);
+    font-family: var(--font-display);
+    font-weight: var(--font-weight-bold);
+    font-size: var(--font-size-32);
+    padding: var(--space-xl) var(--space-4xl);
+    color: var(--text-primary);
+    background: linear-gradient(90deg, var(--accent-confirm), var(--accent-confirm-strong));
     border: none;
-    border-radius: 2px;
-    box-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 0 15px color-mix(in srgb, var(--accent-confirm) 40%, transparent);
     text-align: center;
     cursor: pointer;
     position: relative;
@@ -160,7 +160,7 @@ function playOffline() {
 }
 
 .login-button:hover {
-    box-shadow: 0 0 25px rgba(34, 197, 94, 0.6);
+    box-shadow: 0 0 25px color-mix(in srgb, var(--accent-confirm) 60%, transparent);
 }
 
 .login-button::before {
@@ -169,19 +169,19 @@ function playOffline() {
     left: 50%;
     width: 200%;
     height: 200%;
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--surface-4);
     transform: translate(-50%, -50%) scale(0);
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     transition: transform 0.4s ease;
 }
 
 .login-button:hover::before {
-    box-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
+    box-shadow: 0 0 15px color-mix(in srgb, var(--accent-confirm) 40%, transparent);
 }
 
 .buttons-container {
     display: flex;
-    gap: 20px;
+    gap: var(--space-xl);
     flex-direction: column;
     align-items: center;
 }

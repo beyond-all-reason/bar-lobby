@@ -4,15 +4,16 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { DEV_MISSION_ARCHIVE_PATH, ENGINE_SAVES_PATH, getContentRoots, SAVES_PATH, SUSPENDED_MISSIONS_PATH } from "@main/config/app";
+import { DEV_MISSION_ARCHIVE_PATH, ENGINE_SAVES_PATH, getContentRoots, REPLAYS_PATH, SAVES_PATH, SUSPENDED_MISSIONS_PATH } from "@main/config/app";
 import { getDefaultEngineVersion } from "@main/config/install-defaults";
 import { contentAPI } from "@main/content/content-api";
 import { InstallState, LaunchFailureError, LaunchTarget, missionInputs, planMissionLaunch } from "@main/content/singleplayer/mission-launch";
 import { devArchiveCopy } from "@main/content/singleplayer/mission-archive";
+import { readMissionResult } from "@main/content/singleplayer/mission-result";
 import { missionStartScript, savedGameStartScript } from "@main/content/singleplayer/mission-script";
 import * as suspended from "@main/content/singleplayer/suspended-missions";
 import type { SuspendedChange, SuspendedMission, SuspendedMissionFile, SuspendedUnusable } from "@shared/content/suspended-mission";
-import { gameAPI } from "@main/game/game";
+import { gameAPI, type MissionLaunchSettings } from "@main/game/game";
 import * as saves from "@main/content/singleplayer/saves";
 import { SaveFailureError } from "@main/content/singleplayer/saves";
 import { loadSingleplayerContent } from "@main/content/singleplayer/singleplayer-loader";
@@ -21,6 +22,7 @@ import { ipcMain } from "@main/typed-ipc";
 import { logger } from "@main/utils/logger";
 import { overIpc } from "@main/utils/over-ipc";
 import { applyResult } from "@shared/content/campaign-progress";
+import type { MissionEnded } from "@shared/content/mission-result";
 import type { ReportedResult, SaveChange, SaveFailure, SingleplayerSaves } from "@shared/content/save";
 import { Signal } from "$/jaz-ts-utils/signal";
 import type { WebContents } from "electron";
@@ -43,6 +45,8 @@ const log = logger("singleplayer.service.ts");
 // shows saved progress stays current even when the change came from main, such as a finished game.
 const onSaveChanged = new Signal<SaveChange>();
 const onSuspendedChanged = new Signal<SuspendedChange>();
+// Raised once a launched mission's game has closed, with the mission's result if it was won or lost.
+const onMissionEnded = new Signal<MissionEnded>();
 
 // Content is scanned when asked for, not watched: the depot only changes through Steam while the client is
 // closed. Something that adds content while running can ask for a rescan through singleplayer:list.
@@ -137,6 +141,20 @@ async function recordResult(kind: SingleplayerKind, ref: SingleplayerItemRef, re
     onSaveChanged.dispatch({ item: itemOf(kind, ref), save });
     // A game saved before this result no longer follows from the progress, so it can't be continued.
     await discardSuspended(kind, ref);
+
+    return save;
+}
+
+// Starts the item's progress before anything in it is played. Progress it already has is left as it is.
+async function startSave(kind: SingleplayerKind, ref: SingleplayerItemRef) {
+    checkKind(kind);
+    const item = await get(`${kind}s`, ref);
+    if (!item) {
+        throw new SaveFailureError("unknown_item", `No ${kind} ${ref.id} in ${ref.source}/${ref.rootId}`);
+    }
+
+    const save = await saves.startSave(SAVES_PATH, kind, ref, item.kind === "campaign" ? (item.config.saveVersion ?? 1) : 1);
+    onSaveChanged.dispatch({ item: itemOf(kind, ref), save });
 
     return save;
 }
@@ -253,18 +271,61 @@ async function deleteSuspended(kind: SingleplayerKind, ref: SingleplayerItemRef)
     await discardSuspended(kind, ref);
 }
 
-// Once the game has closed, keeps the save the player made in it, if they made one. Never throws: the game is over either way.
-function adoptAfterGame(launch: suspended.MissionLaunchRecord) {
-    return () => {
-        void suspended
-            .adoptEngineSave(ENGINE_SAVES_PATH, SUSPENDED_MISSIONS_PATH, launch)
-            .then(async (file) => {
-                if (file) {
-                    onSuspendedChanged.dispatch({ item: file.item, suspended: await forRendererSuspended(file) });
-                }
-            })
-            .catch((err) => log.error(`Keeping the save made in ${launch.item.kind} ${launch.item.id} failed: ${err instanceof Error ? err.message : String(err)}`));
+// Keeps the save the player made in the game, if they made one. Never throws: the game is over either way.
+async function keepSaveMadeIn(launch: suspended.MissionLaunchRecord) {
+    try {
+        const file = await suspended.adoptEngineSave(ENGINE_SAVES_PATH, SUSPENDED_MISSIONS_PATH, launch);
+        if (file) {
+            onSuspendedChanged.dispatch({ item: file.item, suspended: await forRendererSuspended(file) });
+        }
+    } catch (err) {
+        log.error(`Keeping the save made in ${launch.item.kind} ${launch.item.id} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+
+/**
+ * Tells the renderer the mission's game has closed, with the mission's result if its replay says it was won or
+ * lost. The renderer records the result, as it does one reported by hand. Never throws: a result that can't be
+ * read is no result.
+ */
+async function reportEnded(launch: suspended.MissionLaunchRecord, isLatestLaunch: boolean) {
+    const name = `${launch.item.kind} ${launch.item.id} mission ${launch.missionId}`;
+    const result = await readMissionResult(REPLAYS_PATH, launch).catch((err) => {
+        log.error(`Reading the result of ${name} failed: ${err instanceof Error ? err.message : String(err)}`);
+        return undefined;
+    });
+    log.info(result ? `The game of ${name} ended in ${result.outcome}` : `The game of ${name} closed with the mission neither won nor lost`);
+    // Without a result there is only the news that the game closed, which is stale once another has been launched.
+    if (result || isLatestLaunch) {
+        onMissionEnded.dispatch({ item: launch.item, missionId: launch.missionId, ...(result ? { result } : {}) });
+    }
+}
+
+// The game of the mission launched last, so one that closes after a later launch is known not to be the one on screen.
+let latestGame: object | undefined;
+
+/**
+ * Launches a mission's game. Once it has closed, the save the player made in it is kept, and then how the
+ * mission ended is reported. A game that failed to start reports nothing, as the launch itself says why; that
+ * is known here before the first read after the close, of the folder of saves, has finished.
+ */
+async function launchGame(settings: Omit<MissionLaunchSettings, "onProcessClosed">, launch: suspended.MissionLaunchRecord) {
+    const game = { failedToStart: false };
+    const before = latestGame;
+    latestGame = game;
+    const onProcessClosed = () => {
+        void keepSaveMadeIn(launch).then(() => (game.failedToStart ? undefined : reportEnded(launch, game === latestGame)));
     };
+    try {
+        await gameAPI.launchMission({ ...settings, onProcessClosed });
+    } catch (err) {
+        game.failedToStart = true;
+        // A launch refused while another game runs leaves that game the one on screen.
+        if (latestGame === game) {
+            latestGame = before;
+        }
+        throw err;
+    }
 }
 
 function installState(): InstallState {
@@ -316,8 +377,9 @@ async function launchTarget(kind: SingleplayerKind, ref: SingleplayerItemRef, mi
 
 /**
  * Launches the item as main last scanned it, checking again what the renderer only showed, with the difficulty
- * and campaign variables from its save. No result is read back yet, so Pass and Fail still record one. Starting
- * from the start discards the item's suspended mission, which the renderer has the player confirm.
+ * and campaign variables from its save. Once the game has closed its result is read back from its replay and
+ * reported to the renderer. Starting from the start discards the item's suspended mission, which the renderer
+ * has the player confirm.
  */
 async function launch(kind: SingleplayerKind, ref: SingleplayerItemRef, missionId: string | undefined, playerName: string, chosenVersions?: unknown) {
     const target = await launchTarget(kind, ref, missionId);
@@ -339,18 +401,12 @@ async function launch(kind: SingleplayerKind, ref: SingleplayerItemRef, missionI
         saveVersion: target.campaign?.config.saveVersion,
         startedAt: Date.now(),
     };
-    await discardSuspended(kind, ref);
     log.info(
         `Launching ${kind} ${ref.id}${missionId ? ` mission ${missionId}` : ""} as ${archiveName} on engine ${plan.engineVersion} with ${plan.gameVersion} at difficulty ${inputs.difficulty}, data directories ${dataDirs.join(", ")}`
     );
-    await gameAPI.launchMission({
-        engineVersion: plan.engineVersion,
-        gameVersion: plan.gameVersion,
-        mapSpringName: plan.mapToEnsure,
-        script,
-        dataDirs,
-        onProcessClosed: adoptAfterGame(record),
-    });
+    await launchGame({ engineVersion: plan.engineVersion, gameVersion: plan.gameVersion, mapSpringName: plan.mapToEnsure, script, dataDirs }, record);
+    // Only once the game runs, so a launch that fails leaves it to be continued.
+    await discardSuspended(kind, ref);
 }
 
 /**
@@ -387,14 +443,10 @@ async function continueMission(kind: SingleplayerKind, ref: SingleplayerItemRef)
         startedAt: Date.now(),
     };
     log.info(`Continuing ${kind} ${ref.id} mission ${file.missionId}, saved ${file.savedAt}, on engine ${file.engineVersion} with ${file.gameVersion}, data directories ${plan.dataDirs.join(", ")}`);
-    await gameAPI.launchMission({
-        engineVersion: file.engineVersion,
-        gameVersion: file.gameVersion,
-        mapSpringName: plan.mapToEnsure,
-        script: savedGameStartScript(savePath, file.playerName),
-        dataDirs: plan.dataDirs,
-        onProcessClosed: adoptAfterGame(record),
-    });
+    await launchGame(
+        { engineVersion: file.engineVersion, gameVersion: file.gameVersion, mapSpringName: plan.mapToEnsure, script: savedGameStartScript(savePath, file.playerName), dataDirs: plan.dataDirs },
+        record
+    );
 }
 
 const saveFailureOf = (err: unknown): SaveFailure => (err instanceof SaveFailureError ? err.reason : "save_failed");
@@ -411,6 +463,7 @@ function forRenderer(content: SingleplayerContent): SingleplayerContent {
 function registerIpcHandlers(webContents: WebContents) {
     ipcMain.handle("singleplayer:list", () => overIpc(() => scan().then(forRenderer), loadFailureOf));
     ipcMain.handle("singleplayer:getSaves", () => overIpc(getSaves, loadFailureOf));
+    ipcMain.handle("singleplayer:startSave", (_, kind: SingleplayerKind, source: ContentSource, rootId: string, id: string) => overIpc(() => startSave(kind, { source, rootId, id }), saveFailureOf));
     ipcMain.handle("singleplayer:recordResult", (_, kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, result: ReportedResult) =>
         overIpc(() => recordResult(kind, { source, rootId, id }, result), saveFailureOf)
     );
@@ -434,6 +487,7 @@ function registerIpcHandlers(webContents: WebContents) {
 
     onSaveChanged.add((change) => webContents.send("singleplayer:saveChanged", change));
     onSuspendedChanged.add((change) => webContents.send("singleplayer:suspendedChanged", change));
+    onMissionEnded.add((ended) => webContents.send("singleplayer:missionEnded", ended));
 }
 
 export const singleplayerService = {

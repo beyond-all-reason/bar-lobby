@@ -42,13 +42,13 @@ SPDX-License-Identifier: MIT
                         </div>
                         <div class="host-form">
                             <Textbox v-model="lobbyName" :label="t('lobby.components.battle.hostBattle.name')" />
-                            <div class="flex-row gap-sm margin-sm">
+                            <div class="flex-row gap-sm padding-sm">
                                 <p>
                                     <b>{{ t("lobby.components.battle.hostBattle.allyTeamCount") }}</b>
                                 </p>
                                 <input v-model.number="allyTeamCount" type="number" inputId="maxTeams" class="input-number" min="1" />
                             </div>
-                            <div class="flex-row gap-sm margin-sm">
+                            <div class="flex-row gap-sm padding-sm">
                                 <p>
                                     <b>{{ t("lobby.components.battle.hostBattle.teamsPerAllyTeam") }}</b>
                                 </p>
@@ -394,7 +394,7 @@ function openMapList() {
 .host-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(280px, 0.8fr);
-    gap: 20px;
+    gap: var(--space-xl);
     width: 100%;
     height: min(70vh, 700px);
     min-width: 0;
@@ -410,7 +410,7 @@ function openMapList() {
 .host-footer {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--space-md);
     min-width: 0;
     grid-column: 1;
 }
@@ -425,13 +425,13 @@ function openMapList() {
 .host-options {
     min-height: 0;
     overflow-y: auto;
-    padding-right: 6px;
+    padding-right: var(--space-sm);
 }
 
 .ally-team-list {
     max-height: 260px;
     overflow-y: auto;
-    padding-right: 6px;
+    padding-right: var(--space-sm);
 }
 
 .host-form {
@@ -443,7 +443,7 @@ function openMapList() {
 }
 
 .host-options {
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-top: 1px solid var(--line-subtle);
 }
 
 .options {
@@ -451,13 +451,13 @@ function openMapList() {
     grid-row: 1 / span 3;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-md);
     height: 100%;
     width: 100%;
     min-height: 0;
     overflow: hidden;
-    padding-left: 16px;
-    border-left: 1px solid rgba(255, 255, 255, 0.12);
+    padding-left: var(--space-lg);
+    border-left: 1px solid var(--line-subtle);
 }
 
 .options :deep(.map-container) {
@@ -478,7 +478,7 @@ function openMapList() {
 .box-buttons {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--space-sm);
 }
 
 .box-buttons img {
@@ -488,32 +488,32 @@ function openMapList() {
 }
 
 .input-number {
-    background-color: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background-color: var(--surface-2);
+    border: 1px solid var(--line-subtle);
     &:hover {
-        background-color: rgba(255, 255, 255, 0.2);
-        border-color: rgba(255, 255, 255, 0.2);
+        background-color: var(--surface-4);
+        border-color: var(--line-strong);
     }
 }
 
 .conflicts {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px;
-    border: 1px solid rgba(255, 180, 80, 0.7);
-    background-color: rgba(255, 180, 80, 0.12);
+    gap: var(--space-md);
+    padding: var(--space-md);
+    border: 1px solid color-mix(in srgb, var(--state-limited) 70%, transparent);
+    background-color: color-mix(in srgb, var(--state-limited) 12%, transparent);
 }
 
 .conflict-warning {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
 }
 
 .conflict {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--space-md);
 }
 
 @media (max-width: 760px) {
@@ -529,7 +529,7 @@ function openMapList() {
         grid-row: 1;
         padding-left: 0;
         border-left: 0;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        border-bottom: 1px solid var(--line-subtle);
     }
 
     .host-form {

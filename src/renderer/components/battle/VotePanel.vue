@@ -219,9 +219,9 @@ const voteString = computed(() => getVoteString(vote.value?.action));
 <style lang="scss" scoped>
 // Box matches LobbyTeamComponent/SpectatorsComponent so the vote panel reads as part of the same set.
 .group {
-    border: 1px inset rgba(255, 255, 255, 0.1);
-    background: rgba(0, 0, 0, 0.5);
-    padding: 10px;
+    border: 1px inset var(--line-subtle);
+    background: var(--scrim-3);
+    padding: var(--space-md);
     position: relative;
     display: flex;
     flex-direction: column;
@@ -245,7 +245,7 @@ const voteString = computed(() => getVoteString(vote.value?.action));
     left: 0;
     width: 100%;
     height: 3px;
-    background: rgba(255, 255, 255, 0.521);
+    background: var(--surface-6);
     visibility: hidden;
     &.visible {
         visibility: visible;
@@ -254,33 +254,33 @@ const voteString = computed(() => getVoteString(vote.value?.action));
 .active-vote {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-sm);
 }
 .group-header {
-    margin-bottom: 4px;
+    margin-bottom: var(--space-sm);
 }
 .title {
-    font-size: 20px;
-    filter: drop-shadow(2px 2px 2px rgba(0, 0, 0, 0.8));
+    font-size: var(--font-size-20);
+    filter: drop-shadow(2px 2px 2px var(--shadow-4));
 }
 .action {
-    font-size: 16px;
+    font-size: var(--font-size-16);
 }
 .actions {
     display: flex;
     flex-direction: row;
     width: 100%;
     justify-content: center;
-    gap: 10px;
+    gap: var(--space-md);
 }
 .vote-button {
-    font-size: 20px;
-    font-weight: 600;
+    font-size: var(--font-size-20);
+    font-weight: var(--font-weight-semibold);
     flex-grow: 1;
     &.selected {
-        outline: 2px solid rgba(255, 255, 255, 0.9);
+        outline: 2px solid var(--text-primary);
         outline-offset: -2px;
-        box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+        box-shadow: 0 0 8px var(--highlight-3);
     }
 }
 // Once I've voted, fade the other ballots so my vote stands out; they stay clickable to change it. Cancel isn't a ballot,
@@ -293,16 +293,16 @@ const voteString = computed(() => getVoteString(vote.value?.action));
 }
 .caller {
     margin-left: auto;
-    font-size: 14px;
+    font-size: var(--font-size-14);
     opacity: 0.5;
 }
 .majority-bar {
     position: relative;
     width: 100%;
     height: 10px;
-    margin-top: 4px;
-    background: rgba(255, 255, 255, 0.1);
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    margin-top: var(--space-sm);
+    background: var(--surface-2);
+    border-top: 1px solid var(--line-strong);
 }
 .fill {
     position: absolute;
@@ -311,11 +311,11 @@ const voteString = computed(() => getVoteString(vote.value?.action));
     transition: width 0.2s ease-out;
     &.yes {
         left: 0;
-        background: rgba(96, 216, 26, 0.6);
+        background: color-mix(in srgb, var(--data-positive) 60%, transparent);
     }
     &.no {
         right: 0;
-        background: rgba(165, 30, 30, 0.6);
+        background: color-mix(in srgb, var(--accent-danger) 60%, transparent);
     }
 }
 .finish-line {
@@ -324,12 +324,12 @@ const voteString = computed(() => getVoteString(vote.value?.action));
     bottom: -4px;
     width: 2px;
     transform: translateX(-50%);
-    background: rgba(255, 255, 255, 0.9);
-    box-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
+    background: var(--surface-inverse);
+    box-shadow: 0 0 2px var(--shadow-4);
 }
 .quorum-text {
     text-align: center;
-    font-size: 14px;
+    font-size: var(--font-size-14);
     opacity: 0.6;
     &.met {
         opacity: 0.9;
@@ -342,38 +342,38 @@ const voteString = computed(() => getVoteString(vote.value?.action));
     width: 100%;
     max-height: 200px;
     overflow-y: auto;
-    background: rgba(0, 0, 0, 0.9);
-    border: 1px inset rgba(255, 255, 255, 0.1);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+    background: var(--scrim-6);
+    border: 1px inset var(--line-subtle);
+    box-shadow: 0 4px 8px var(--shadow-3);
     z-index: 10;
-    padding: 15px;
+    padding: var(--space-lg);
 }
 .history-icon-passed {
-    color: rgb(96, 216, 26);
+    color: var(--data-positive);
 }
 .history-icon-failed {
-    color: rgb(206, 73, 73);
+    color: var(--accent-danger-text);
 }
 .history-icon-cancelled,
 .history-icon-timeout {
-    color: rgb(128, 128, 128);
+    color: var(--text-muted);
 }
 .history-title {
-    font-weight: bold;
+    font-weight: var(--font-weight-bold);
     display: flex;
     flex-direction: row;
     align-items: center;
     // Cancel out .group's padding so the hover gradient reaches the box edges; padding restores the text position.
-    margin: -10px;
-    padding: 10px;
+    margin: calc(-1 * var(--space-md));
+    padding: var(--space-md);
     &.separated {
-        margin-top: 8px;
-        padding-top: 6px;
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        margin-top: var(--space-md);
+        padding-top: var(--space-sm);
+        border-top: 1px solid var(--line-subtle);
     }
     &:hover {
         cursor: pointer;
-        background: linear-gradient(to right, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0));
+        background: linear-gradient(to right, transparent, var(--surface-3), transparent);
     }
 }
 .collapse-history {

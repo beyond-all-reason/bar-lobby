@@ -1,0 +1,14 @@
+/*
+ * SPDX-FileCopyrightText: 2026 The BAR Lobby Authors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+@mixin fullsize {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    content: "";
+}

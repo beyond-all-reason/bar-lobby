@@ -207,8 +207,34 @@ An install can replace parts of the client's look with files in `<assets>/brandi
 | `window-icon.png`                    | The window icon (the executable's own icon is set at build)    |
 | `backgrounds/*.jpg/.jpeg/.png/.webp` | The set the app background is picked from, if there is any     |
 | `intro/*.mp4/.webm`                  | The startup intro: every clip, played one after another        |
+| `theme.json`                         | The client's design tokens, entry by entry (see below)         |
+| `fonts/*.woff2/.ttf/.otf`            | Nothing: these fonts are added to the bundled ones             |
+| `textures/*.png/.webp/.jpg/.jpeg`    | Nothing: art some kit parts draw with, asked for by file name  |
+| `missions/<campaign>/<mission>/`     | Nothing: material a mission's screens show (see below)         |
 
-Where a slot has several extensions present, the first listed wins. A folder's files are taken in name order, with numbers compared as numbers, so `1-publisher.mp4`, `2-studio.mp4`, `10-game.mp4` play in that order. A click skips the whole intro, as does the "skip intro" setting. Other files are ignored. Campaign, scenario and tutorial art and text are not branding: they come with the content itself.
+Where a slot has several extensions present, the first listed wins. A folder's files are taken in name order, with numbers compared as numbers, so `1-publisher.mp4`, `2-studio.mp4`, `10-game.mp4` play in that order. A click skips the whole intro, as does the "skip intro" setting. Other files are ignored. Campaign, scenario and tutorial art and text are not branding: they come with the content itself. The one exception is the `missions` folder, which adds to what a campaign mission's screens show.
+
+`theme.json` holds `{ "tokens": { "--token-name": "value" } }`, new values for the custom properties in `src/renderer/styles/_tokens.scss`, and font files are named `Family-weight-style`, like `Some Font-400-normal.woff2`. Each theme entry is checked on its own and logged if rejected: the name must be a lowercase custom property, and the value at most 200 characters of letters, digits, spaces and `# % . , ( ) / + * - _ "` that calls no function other than `rgb`, `rgba`, `hsl`, `hsla`, `color-mix`, `calc`, `var`, `min`, `max`, `clamp`, `linear-gradient` and `radial-gradient`, so a theme cannot make the client fetch anything.
+
+The `missions` folder holds presentation material for campaign missions, which their content has no place for: one folder per campaign, named by the campaign id, and in it one folder per mission, named by the mission id, holding a `mission.json`. Every part is optional and a screen draws only the parts that are there, so a mission without a folder looks as it does without a pack.
+
+| In `mission.json`              | Shown                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| `version`                      | Required: `1`. A file with a higher version is left alone                      |
+| `place`                        | The `planet`, and optionally the `site`, the planet scene shows the mission at |
+| `briefing.actors`, `.runSheet` | The briefing's conversation: who is in it, and its frames in order             |
+| `briefing.objectives`          | The briefing's objectives                                                      |
+| `briefing.intel`               | The intel `picture` and its `caption`                                          |
+| `briefing.arsenal`             | The units the mission introduces, each a `name` and optionally an `icon`       |
+| `debrief.actors`, `.runSheet`  | The debrief's conversation                                                     |
+| `debrief.battleReport`         | The battle report `picture` and its `caption`                                  |
+| `results.codex`, `.defeatTip`  | What a victory adds to the codex, and a tip shown after a defeat               |
+
+An actor is an `id`, a `name` and optionally a `portrait`. A frame names its `actor` and gives the `text` spoken, and optionally a `sound` played while the line is on show (at the sound effects volume) and a `picture` shown in the intel or battle report picture's place meanwhile. A campaign folder may hold a `campaign.json` with a `version`, the `actors` every mission of the campaign can name, and a `place` for its missions that name none. A `place` here wins over the same entry in `planets/placements.json`, which is still read.
+
+A picture (`.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`) or a sound (`.ogg`, `.mp3`, `.wav`) is named by its path from the folder of the file that names it, or from the top of the pack after `pack:`, as in `pack:missions/_shared/portrait.png`. A folder whose name starts with `_` is never read as a campaign or a mission, so it can hold files several missions share. A text is the words themselves, or a key of the `language/<locale>.json` files in the mission's or the campaign's folder, which have the format of the content's own language files.
+
+The files are checked strictly, as content is: a field the format does not have, a path that steps out of its folder, or a frame naming an actor nobody defined makes the file unusable, which costs that one mission its material and is logged in one line. A picture or sound that is not in the pack is left out and logged. The log says how many missions the pack has material for. The format and its limits are in `src/shared/mission-presentation.ts`.
 
 At time of writing, the [production server (server4)](https://server4.beyondallreason.info/) isn't setup for the new client. You need
 to enable dev mode in the settings, and then, in the dev settings, choose [server5](https://server5.beyondallreason.info/) which is closer to the production

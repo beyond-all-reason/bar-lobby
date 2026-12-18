@@ -176,6 +176,7 @@ function openLobby() {
 </script>
 
 <style lang="scss" scoped>
+@use "@renderer/styles/_mixins.scss" as *;
 .active-lobby-preview {
     position: fixed;
     bottom: 0;
@@ -187,17 +188,17 @@ function openLobby() {
     display: flex;
     flex-direction: column;
     cursor: pointer;
-    font-family: Rajdhani, sans-serif;
-    box-shadow: 0 -3px 8px rgba(0, 0, 0, 0.5);
+    font-family: var(--font-display);
+    box-shadow: 0 -3px 8px var(--shadow-3);
     &:hover {
         .details-panel {
             transform: translateY(0);
-            border-color: rgba(255, 255, 255, 0.3);
+            border-color: var(--line-emphasis);
         }
         .summary {
-            border-color: rgba(255, 255, 255, 0.3);
+            border-color: var(--line-emphasis);
             border-top-color: transparent;
-            box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.05);
+            box-shadow: inset 0 0 0 999px var(--highlight-1);
         }
     }
 }
@@ -206,10 +207,10 @@ function openLobby() {
 %preview-surface {
     position: relative;
     backdrop-filter: blur(5px);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid var(--line-strong);
     border-bottom: none;
     &:before {
-        @extend .fullsize;
+        @include fullsize;
         left: 0;
         top: 0;
         content: "";
@@ -232,7 +233,7 @@ function openLobby() {
 }
 .details-panel {
     @extend %preview-surface;
-    background: linear-gradient(rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.8));
+    background: var(--scrim-5);
     transform: translateY(100%);
     transition:
         transform 0.25s ease-out,
@@ -256,7 +257,7 @@ function openLobby() {
     position: relative;
     // Own stacking context keeps the background's z-index: -1 behind the content but above the preview's backdrop.
     isolation: isolate;
-    padding: 10px 12px 6px;
+    padding: var(--space-md) var(--space-md) var(--space-sm);
 }
 
 .map-column {
@@ -283,7 +284,7 @@ function openLobby() {
     filter: brightness(0.3);
 }
 .map-name {
-    font-size: 16px;
+    font-size: var(--font-size-16);
     text-align: center;
     opacity: 0.8;
     overflow: hidden;
@@ -296,14 +297,14 @@ function openLobby() {
     flex-grow: 1;
 }
 .full-title {
-    font-size: 21px;
-    font-weight: 600;
+    font-size: var(--font-size-20);
+    font-weight: var(--font-weight-semibold);
     overflow-wrap: anywhere;
 }
 .info-groups {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 20px;
+    gap: var(--space-sm) var(--space-xl);
 }
 // The basis decides when the second group wraps below the first instead of sitting beside it.
 .info-group {
@@ -311,7 +312,7 @@ function openLobby() {
     min-width: 0;
 }
 .info-line {
-    font-size: 17px;
+    font-size: var(--font-size-16);
     opacity: 0.9;
 }
 .vote-time-left {
@@ -319,17 +320,17 @@ function openLobby() {
 }
 // Flashes in step with the summary's vote icon, so the prompt reads as the explanation for it.
 .vote-prompt {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
 }
 
 .summary {
     @extend %preview-surface;
     align-items: center;
     height: 40px;
-    padding: 0 12px;
-    font-size: 18px;
-    font-weight: 600;
-    background: linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.9));
+    padding: 0 var(--space-md);
+    font-size: var(--font-size-18);
+    font-weight: var(--font-weight-semibold);
+    background: linear-gradient(var(--scrim-5), var(--scrim-6));
     transition:
         box-shadow 0.2s,
         border-color 0.25s;
@@ -339,7 +340,7 @@ function openLobby() {
     flex-shrink: 0;
 }
 .boss-icon {
-    color: gold;
+    color: var(--accent-primary);
 }
 .title {
     flex: 1;
@@ -358,8 +359,8 @@ function openLobby() {
 // The lobby name gets priority; the map name gives up space first.
 .summary-map-name {
     flex-shrink: 3;
-    font-size: 15px;
-    font-weight: 500;
+    font-size: var(--font-size-16);
+    font-weight: var(--font-weight-medium);
     opacity: 0.6;
 }
 .line-icon {

@@ -5,13 +5,13 @@
  */
 
 $spacing: (
-    "xxs": 1px,
-    "xs": 2px,
-    "sm": 5px,
-    "md": 10px,
-    "lg": 15px,
-    "xl": 20px,
-    "xxl": 25px,
+    "xxs": var(--space-xxs),
+    "xs": var(--space-xs),
+    "sm": var(--space-sm),
+    "md": var(--space-md),
+    "lg": var(--space-lg),
+    "xl": var(--space-xl),
+    "xxl": var(--space-xxl),
 );
 
 @each $key, $value in $spacing {
@@ -22,7 +22,7 @@ $spacing: (
         padding: $value;
     }
     .margin-#{$key} {
-        padding: $value;
+        margin: $value;
     }
     @each $dir in top, left, bottom, right {
         .padding-#{$dir}-#{$key} {

@@ -104,10 +104,10 @@ async function onMapSelected(springName: string) {
 
 <style lang="scss" scoped>
 .hover-box:hover {
-    background-color: rgba(255, 255, 255, 0.212);
+    background-color: var(--surface-4);
 }
 
 .red-icon {
-    color: red;
+    color: var(--accent-danger-text);
 }
 </style>

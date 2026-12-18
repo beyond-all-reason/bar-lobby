@@ -133,24 +133,24 @@ function updateKeyboardSelectionIndex(newSelectionIndex: null | number) {
     right: 0;
 }
 .optionsContainer div {
-    padding: 10px;
+    padding: var(--space-md);
     cursor: pointer;
-    background-color: black;
-    border-bottom: 1px solid #d4d4d4;
+    background-color: var(--bg);
+    border-bottom: 1px solid var(--text-primary);
 }
 .optionsContainer div:hover,
 .optionsContainer .selected {
-    color: #000;
-    background-color: #eee;
+    color: var(--text-inverse);
+    background-color: var(--surface-inverse);
 }
 .container {
     position: relative;
     display: inline-block;
 }
 .suggestion {
-    font-size: 15px;
+    font-size: var(--font-size-16);
 }
 .description {
-    font-size: 12px;
+    font-size: var(--font-size-12);
 }
 </style>

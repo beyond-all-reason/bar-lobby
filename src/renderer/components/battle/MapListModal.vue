@@ -40,13 +40,13 @@ function mapSelected(map: MapData) {
 .layout {
     display: flex;
     flex-direction: row;
-    gap: 20px;
+    gap: var(--space-xl);
     height: 100%;
 }
 .map-filters {
     width: 300px;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: var(--space-xl);
 }
 </style>

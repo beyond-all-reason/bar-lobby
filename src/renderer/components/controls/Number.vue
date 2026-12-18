@@ -29,10 +29,10 @@ const maxInputWidth = computed(() => `${max.value.toString().length + 1}ch`);
 
 <style lang="scss" scoped>
 :deep(.p-inputtext) {
-    padding: 0 10px;
+    padding: 0 var(--space-md);
     width: v-bind(maxInputWidth);
 }
 :deep(.p-button) {
-    margin-right: 5px;
+    margin-right: var(--space-sm);
 }
 </style>

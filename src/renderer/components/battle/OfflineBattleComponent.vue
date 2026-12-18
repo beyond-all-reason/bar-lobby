@@ -87,10 +87,10 @@ SPDX-License-Identifier: MIT
                 </div>
                 <div class="flex-row flex-bottom gap-md flex-grow">
                     <div class="fullwidth" v-if="map">
-                        <Button v-if="gameStore.status === GameStatus.LOADING" class="fullwidth grey flex-grow" disabled>{{
+                        <Button v-if="gameStore.status === GameStatus.LOADING" class="fullwidth gray flex-grow" disabled>{{
                             t("lobby.components.battle.offlineBattleComponent.gameIsStarting")
                         }}</Button>
-                        <Button v-else-if="gameStore.status === GameStatus.RUNNING" class="fullwidth grey flex-grow" disabled>{{
+                        <Button v-else-if="gameStore.status === GameStatus.RUNNING" class="fullwidth gray flex-grow" disabled>{{
                             t("lobby.components.battle.offlineBattleComponent.gameIsRunning")
                         }}</Button>
                         <DownloadContentButton
@@ -177,52 +177,52 @@ function onMapSelected(map: MapData) {
     height: 100%;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-md);
 }
 
 .title {
-    font-size: 30px;
-    line-height: 1.2;
+    font-size: var(--font-size-30);
+    line-height: var(--line-height-tight);
 }
 .player-list {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
-    gap: 10px;
+    gap: var(--space-md);
     height: 100%;
 }
 .options {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-md);
     height: 100%;
     width: 400px;
 }
 .main-content {
     display: flex;
     flex-direction: row;
-    gap: 10px;
+    gap: var(--space-md);
     height: 100%;
 }
 .footer {
     display: flex;
     flex-direction: row;
-    gap: 10px;
+    gap: var(--space-md);
 }
 
 .edit-title {
-    padding: 5px;
-    color: rgba(255, 255, 255, 0.5);
+    padding: var(--space-sm);
+    color: var(--text-muted);
     &:hover {
-        color: #fff;
+        color: var(--text-primary);
     }
 }
 
 .subtitle {
-    font-size: 16px;
+    font-size: var(--font-size-16);
 }
 
 .checkbox {
-    margin-right: 10px;
+    margin-right: var(--space-md);
 }
 </style>

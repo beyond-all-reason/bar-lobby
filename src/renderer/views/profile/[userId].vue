@@ -103,8 +103,8 @@ const user = useDexieLiveQueryWithDeps([() => props.userId], () => {
 .profile-header {
     display: flex;
     align-items: center;
-    margin-bottom: 15px;
-    margin-top: 25px;
+    margin-bottom: var(--space-lg);
+    margin-top: var(--space-xxl);
     div {
         margin-right: auto;
     }
@@ -113,9 +113,9 @@ const user = useDexieLiveQueryWithDeps([() => props.userId], () => {
 .avatar {
     width: 184px;
     height: 184px;
-    border-radius: 1%;
-    margin-right: 20px;
-    border: 1px solid #5e5757;
+    border-radius: var(--radius-sm);
+    margin-right: var(--space-xl);
+    border: 1px solid var(--line-emphasis);
     backdrop-filter: blur(2px);
 }
 
@@ -125,7 +125,7 @@ const user = useDexieLiveQueryWithDeps([() => props.userId], () => {
 }
 
 .battle-history-panel {
-    margin-top: 15px;
+    margin-top: var(--space-lg);
     flex: 0 1 auto;
     min-height: 0;
 }
@@ -133,26 +133,26 @@ const user = useDexieLiveQueryWithDeps([() => props.userId], () => {
 .battle-history {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    margin-top: 10px;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
     min-height: 0;
     overflow-y: auto;
-    padding-right: 5px;
+    padding-right: var(--space-sm);
 }
 
 .battle-history-entry {
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 5px 8px;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 3px;
+    gap: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    background: var(--scrim-2);
+    border: 1px solid var(--line-subtle);
+    border-radius: var(--radius-sm);
     cursor: pointer;
     &:hover {
-        background: rgba(255, 255, 255, 0.1);
-        border-color: rgba(255, 255, 255, 0.3);
+        background: var(--surface-2);
+        border-color: var(--line-emphasis);
     }
     .summary {
         flex-grow: 1;
@@ -164,7 +164,7 @@ const user = useDexieLiveQueryWithDeps([() => props.userId], () => {
 }
 
 .crown {
-    color: gold;
+    color: var(--accent-primary);
     &.hidden {
         visibility: hidden;
     }
@@ -173,6 +173,6 @@ const user = useDexieLiveQueryWithDeps([() => props.userId], () => {
 .profile-user-info {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: var(--space-xs);
 }
 </style>

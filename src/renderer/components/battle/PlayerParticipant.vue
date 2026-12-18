@@ -139,11 +139,11 @@ async function addFriend() {
     width: 20px;
 }
 .ready {
-    font-size: 12px;
-    color: rgb(226, 0, 0);
+    font-size: var(--font-size-12);
+    color: var(--accent-danger-text);
     text-shadow: none;
     &.isReady {
-        color: rgb(121, 226, 0);
+        color: var(--data-positive);
     }
 }
 </style>

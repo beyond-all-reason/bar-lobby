@@ -84,6 +84,7 @@ import { audioApi } from "@renderer/audio/audio";
 import { fontFiles } from "@renderer/assets/assetFiles";
 import { brandingLogic } from "@renderer/logic/branding";
 import { currentBackground } from "@renderer/logic/background";
+import { themeLogic } from "@renderer/logic/theme";
 import { fetchMissingMapImages, initMapsStore, syncMapsMetadata } from "@renderer/store/maps.store";
 import { initReplaysStore } from "@renderer/store/replays.store";
 import { db, initDb } from "@renderer/store/db";
@@ -301,6 +302,7 @@ function completeStage() {
 }
 
 currentBackground.value = randomFromArray([...brandingLogic.backgroundPool()]);
+themeLogic.init();
 
 // Keys, not strings: these are defined before the user picks a language.
 const preloadSteps: [TranslationKey, () => Promise<unknown>][] = [
@@ -563,11 +565,17 @@ async function loadAllFonts() {
     for (const fontFile of Object.values(fontFiles)) {
         promises.push(loadFont(fontFile));
     }
+    // A broken font in the install's branding should not stop the client from starting.
+    for (const fontFile of brandingLogic.fonts()) {
+        promises.push(loadFont(fontFile).catch((error) => console.warn("Could not load branding font", fontFile, error)));
+    }
     await Promise.all(promises);
 }
 
+// Files are named Family-weight-style. A bar:// URL carries its path percent-encoded, and a family
+// may contain spaces, so the name is decoded before it is split.
 async function loadFont(url: string) {
-    const fileName = url.split("/").pop()!.split(".")[0];
+    const fileName = decodeURIComponent(url).split(/[\\/]/).pop()!.split(".")[0];
     const [family, weight, style] = fileName.split("-");
     const font = new FontFace(family, `url(${url})`, { weight, style });
     document.fonts.add(font);
@@ -578,19 +586,19 @@ async function loadFont(url: string) {
 <style lang="scss" scoped>
 .initial-setup {
     flex-direction: column;
-    gap: 8px;
-    text-shadow: 0 0 6px rgba(255, 255, 255, 0.4);
+    gap: var(--space-md);
+    text-shadow: 0 0 6px var(--highlight-3);
 
     &__detail {
         display: flex;
         align-items: center;
-        gap: 8px;
-        font-size: 15px;
-        color: rgba(255, 255, 255, 0.7);
-        margin-top: 4px;
+        gap: var(--space-md);
+        font-size: var(--font-size-16);
+        color: var(--text-secondary);
+        margin-top: var(--space-sm);
 
         &--text {
-            font-size: 14px;
+            font-size: var(--font-size-14);
         }
     }
 
@@ -613,32 +621,32 @@ async function loadFont(url: string) {
 }
 
 .status-error {
-    color: rgb(239, 83, 80);
+    color: var(--accent-danger-text);
 }
 
 .status-warning {
-    color: rgb(255, 183, 77);
+    color: var(--state-limited);
 }
 
 .action-slot {
     display: flex;
-    gap: 12px;
+    gap: var(--space-md);
     min-height: 32px;
     align-items: center;
     justify-content: center;
 }
 
 .play-offline-action {
-    margin-top: 16px;
+    margin-top: var(--space-lg);
 }
 
 .path-selector {
     display: flex;
     flex-direction: row;
-    gap: 8px;
+    gap: var(--space-md);
     align-items: center;
     width: 500px;
-    margin-bottom: 16px;
+    margin-bottom: var(--space-lg);
 
     .textbox {
         flex: 1;

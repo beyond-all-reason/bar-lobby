@@ -35,15 +35,15 @@ const internalActiveIndex = computed({
     max-height: 100%;
     .p-tabview-nav {
         flex-direction: row;
-        background: rgba(0, 0, 0, 0.1);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        background: var(--scrim-1);
+        border-bottom: 1px solid var(--line-subtle);
         justify-content: space-between;
     }
     .p-tabview-nav-link {
-        padding: 10px;
-        color: rgba(255, 255, 255, 0.4);
+        padding: var(--space-md);
+        color: var(--text-muted);
         &:hover {
-            color: #fff;
+            color: var(--text-primary);
         }
     }
     .p-tabview-header {
@@ -52,7 +52,7 @@ const internalActiveIndex = computed({
         overflow: hidden;
         flex-grow: 1;
         &:not(:first-child) {
-            box-shadow: inset 1px 0 0 0 rgba(255, 255, 255, 0.1);
+            box-shadow: inset 1px 0 0 0 var(--highlight-2);
         }
         .p-tabview-nav-link {
             width: 100%;
@@ -65,15 +65,15 @@ const internalActiveIndex = computed({
         }
     }
     .p-highlight .p-tabview-nav-link {
-        color: #fff;
-        background: rgba(255, 255, 255, 0.05);
+        color: var(--text-primary);
+        background: var(--surface-1);
     }
     .p-tabview-panels {
         overflow-y: auto;
     }
     .p-tabview-panel {
         position: relative;
-        padding: 25px;
+        padding: var(--space-xxl);
         flex-grow: 1;
         display: flex;
         flex-direction: column;

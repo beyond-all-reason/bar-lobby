@@ -76,15 +76,24 @@ protocol.registerSchemesAsPrivileged([
             bypassCSP: true,
             // Lets <video> and <audio> stream and seek in the branding pack's intros.
             stream: true,
+            // The planet scene reads the pack's planets with fetch(), and draws their textures with WebGL, which
+            // refuses an image from another origin unless the response allows it.
+            supportFetchAPI: true,
+            corsEnabled: true,
         },
     },
 ]);
 
 function registerBarFileProtocol() {
-    protocol.handle("bar", (request) => {
+    protocol.handle("bar", async (request) => {
         try {
             const decodedUrl = decodeURIComponent(request.url);
             const filePath = decodedUrl.slice("bar://".length);
+            // A URL can have a relative path added to it (the planet scene does), so a step up is refused outright.
+            if (filePath.split(/[\\/]/).includes("..")) {
+                log.error(`Attempt to access a file through "..": ${filePath}`);
+                return new Response();
+            }
             // Security Check: Ensure the file is within the content folder
             const resolvedFilePath = path.resolve(filePath);
             const whitelistedPaths = [SCENARIO_IMAGE_PATH, getBrandingPath(), ...getContentRoots().map((root) => root.path)];
@@ -92,7 +101,11 @@ function registerBarFileProtocol() {
                 log.error(`Attempt to access file outside whitelisted paths: ${resolvedFilePath}`);
                 return new Response();
             }
-            return net.fetch(url.pathToFileURL(resolvedFilePath).toString());
+            const file = await net.fetch(url.pathToFileURL(resolvedFilePath).toString());
+            // Readable by the app's own pages whatever their origin, so fetch() and WebGL can use it.
+            const headers = new Headers(file.headers);
+            headers.set("Access-Control-Allow-Origin", "*");
+            return new Response(file.body, { status: file.status, statusText: file.statusText, headers });
         } catch (err) {
             log.error(err);
             return new Response();

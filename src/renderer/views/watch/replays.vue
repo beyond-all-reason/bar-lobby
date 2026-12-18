@@ -13,7 +13,7 @@ SPDX-License-Identifier: MIT
         <div class="view-title">
             <h1>{{ t("lobby.views.watch.replays.title") }}</h1>
         </div>
-        <div class="flex-row flex-grow gap-md">
+        <div class="sections flex-row gap-md">
             <div class="middle-section">
                 <Panel>
                     <div class="flex-col fullheight gap-md">
@@ -318,23 +318,29 @@ function showReplayFile(replay: Replay) {
     height: 100%;
 }
 
+// The two panels share what is left of the page under its title, and no more: neither runs under the bottom bar.
+.sections {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
 .middle-section {
     flex: 1 1 0;
     min-width: 0;
-    height: 700px;
-    max-height: 100%;
+    height: 100%;
+    max-height: 700px;
 }
 
 .right-section {
     display: flex;
     flex: 0 1 400px;
     min-width: 0;
-    height: 700px;
-    max-height: 100%;
+    height: 100%;
+    max-height: 700px;
 }
 
 :deep(.p-datatable-tbody tr.highlighted-replay td) {
-    background-color: rgba(255, 200, 0, 0.3) !important;
+    background-color: color-mix(in srgb, var(--accent-primary) 30%, transparent) !important;
 }
 
 :deep(.p-datatable-tbody tr.unavailable-replay td) {
