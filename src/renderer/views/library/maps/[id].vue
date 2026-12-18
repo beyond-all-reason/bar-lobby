@@ -63,7 +63,7 @@ SPDX-License-Identifier: MIT
                         <div class="gridform flex-bottom">
                             <Button
                                 @click="toggleMapFavorite"
-                                v-if="!map.isFavorite"
+                                v-if="!isFavoriteMap(map.springName)"
                                 class="icon"
                                 v-tooltip.bottom="t('lobby.library.maps.addToFavorites')"
                             >
@@ -71,7 +71,7 @@ SPDX-License-Identifier: MIT
                             </Button>
                             <Button
                                 @click="toggleMapFavorite"
-                                v-if="map.isFavorite"
+                                v-if="isFavoriteMap(map.springName)"
                                 class="icon"
                                 v-tooltip.bottom="t('lobby.library.maps.removeFromFavorites')"
                             >
@@ -119,6 +119,7 @@ import gridIcon from "@iconify-icons/mdi/grid";
 import windPower from "@iconify-icons/mdi/wind-power";
 import { useTypedI18n } from "@renderer/i18n";
 import DownloadContentButton from "@renderer/components/controls/DownloadContentButton.vue";
+import { isFavoriteMap, toggleFavoriteMap } from "@renderer/logic/favorite-maps";
 
 const { t } = useTypedI18n();
 
@@ -135,8 +136,7 @@ async function play() {
 }
 
 function toggleMapFavorite() {
-    db.maps.update(id, { isFavorite: !map.value?.isFavorite });
-    if (map.value) map.value.isFavorite = !map.value.isFavorite;
+    toggleFavoriteMap(id);
 }
 
 function routerBack() {

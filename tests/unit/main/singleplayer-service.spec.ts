@@ -23,15 +23,11 @@ vi.mock("@main/typed-ipc", () => ({ ipcMain: { handle: (channel: string, handler
 // app.ts calls app.setPath at module scope, so it can't be imported in a test.
 vi.mock("@main/config/app", () => ({
     getContentRoots: () => [{ source: "custom", rootId: "custom", path: path.resolve("tests/fixtures/content") }, ...paths.roots],
-    get SAVES_PATH() {
-        return paths.saves;
-    },
+    getSavesPath: () => paths.saves,
     get DEV_MISSION_ARCHIVE_PATH() {
         return paths.devArchive;
     },
-    get SUSPENDED_MISSIONS_PATH() {
-        return paths.suspended;
-    },
+    getSuspendedMissionsPath: () => paths.suspended,
     get ENGINE_SAVES_PATH() {
         return paths.engineSaves;
     },

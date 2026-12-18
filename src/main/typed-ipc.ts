@@ -4,6 +4,7 @@
 
 import type { AuthState } from "@main/services/auth.service";
 import type { StoredIdentity } from "@main/model/user";
+import type { LinkCandidates, LinkStatus, SignInResult } from "@shared/auth";
 import type { BattleWithMetadata } from "@main/game/battle/battle-types";
 import type { BattleStartRequestData } from "tachyon-protocol/types";
 import type { ContentRef } from "@main/content/content-ref";
@@ -73,9 +74,14 @@ export type IPCEvents = {
 export type IPCCommands = {
     "auth:hasCredentials": () => boolean;
     "auth:identity": () => StoredIdentity | undefined;
-    "auth:login": (interactive?: boolean) => void;
+    "auth:login": (interactive?: boolean) => SignInResult;
     "auth:logout": () => void;
     "auth:state": () => AuthState;
+    "auth:link:status": () => IpcResult<LinkStatus>;
+    "auth:link:begin": () => IpcResult<LinkCandidates>;
+    "auth:link:confirm": () => IpcResult;
+    "auth:link:cancel": () => IpcResult;
+    "auth:link:dismissPrompt": () => IpcResult;
     "autoUpdater:checkForUpdates": () => boolean;
     "autoUpdater:downloadUpdate": () => void;
     "autoUpdater:installUpdates": () => void;
@@ -156,6 +162,7 @@ export type IPCCommands = {
     "engineSettings:set": (key: string, value: string) => IpcResult<EngineSettingsView>;
     "engineSettings:reset": (key: string) => IpcResult<EngineSettingsView>;
     "settings:update": (settings: Partial<Settings>) => Partial<Settings>;
+    "settings:reset": () => IpcResult<Settings>;
     "customLobbies:get": () => CustomLobbiesPreferences;
     "customLobbies:update": (data: Partial<CustomLobbiesPreferences>) => Partial<CustomLobbiesPreferences>;
     "config:get": () => Config;

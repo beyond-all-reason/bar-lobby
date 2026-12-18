@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 <template>
     <div class="map" :class="{ selected, compact }">
         <div class="background" :style="`background-image: url('${imageUrl}')`"></div>
-        <Icon class="favorite" v-if="map?.isFavorite" :icon="heartIcon" />
+        <Icon class="favorite" v-if="map && isFavoriteMap(map.springName)" :icon="heartIcon" />
         <Icon class="selected-check" v-if="selected" :icon="checkIcon" />
         <div class="name">
             {{ map?.displayName }}
@@ -29,6 +29,7 @@ import defaultMiniMap from "/src/renderer/assets/images/default-minimap.png?url"
 import { computed } from "vue";
 import { useImageBlobUrlCache } from "@renderer/composables/useImageBlobUrlCache";
 import { MapData } from "@main/content/maps/map-data";
+import { isFavoriteMap } from "@renderer/logic/favorite-maps";
 import TerrainIcon from "@renderer/components/maps/filters/TerrainIcon.vue";
 import { Icon } from "@iconify/vue";
 import personIcon from "@iconify-icons/mdi/person-multiple";

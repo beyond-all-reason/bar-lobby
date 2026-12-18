@@ -28,6 +28,7 @@ import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } 
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
 import type { EngineSettingsView } from "@shared/engine-settings/view";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
+import type { LinkCandidates, LinkStatus, SignInResult } from "@shared/auth";
 import type { TeamGameEditor, TeamGameProgress, TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
 import type { InsufficientSpace } from "@shared/disk-space";
 import type { ChosenVersions, ContentSource, SingleplayerContent, SingleplayerKind } from "@shared/content/singleplayer";
@@ -118,6 +119,7 @@ contextBridge.exposeInMainWorld("replays", replaysApi);
 const settingsApi = {
     getSettings: (): Promise<Settings> => ipcRenderer.invoke("settings:get"),
     updateSettings: (settings: Partial<Settings>): Promise<Partial<Settings>> => ipcRenderer.invoke("settings:update", settings),
+    resetSettings: (): Promise<IpcResult<Settings>> => ipcRenderer.invoke("settings:reset"),
 };
 export type SettingsApi = typeof settingsApi;
 contextBridge.exposeInMainWorld("settings", settingsApi);
@@ -137,11 +139,16 @@ export type ConfigApi = typeof configApi;
 contextBridge.exposeInMainWorld("config", configApi);
 
 const authApi = {
-    login: (interactive?: boolean): Promise<void> => ipcRenderer.invoke("auth:login", interactive),
+    login: (interactive?: boolean): Promise<SignInResult> => ipcRenderer.invoke("auth:login", interactive),
     logout: (): Promise<void> => ipcRenderer.invoke("auth:logout"),
     hasCredentials: (): Promise<boolean> => ipcRenderer.invoke("auth:hasCredentials"),
     getState: (): Promise<AuthState> => ipcRenderer.invoke("auth:state"),
     getIdentity: (): Promise<StoredIdentity | undefined> => ipcRenderer.invoke("auth:identity"),
+    getLinkStatus: (): Promise<IpcResult<LinkStatus>> => ipcRenderer.invoke("auth:link:status"),
+    beginLink: (): Promise<IpcResult<LinkCandidates>> => ipcRenderer.invoke("auth:link:begin"),
+    confirmLink: (): Promise<IpcResult> => ipcRenderer.invoke("auth:link:confirm"),
+    cancelLink: (): Promise<IpcResult> => ipcRenderer.invoke("auth:link:cancel"),
+    dismissLinkPrompt: (): Promise<IpcResult> => ipcRenderer.invoke("auth:link:dismissPrompt"),
 
     onChanged: (callback: (state: AuthState) => void) => subscribe("auth:changed", callback),
 };

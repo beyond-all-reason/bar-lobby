@@ -17,7 +17,7 @@ vi.mock("electron", () => ({}));
 vi.mock("@main/typed-ipc", () => ({ ipcMain: { handle: (channel: string, handler: (event: unknown, ...args: unknown[]) => Promise<unknown>) => ipc.handlers.set(channel, handler) } }));
 vi.mock("@main/utils/logger", () => ({ logger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }));
 vi.mock("@main/config/app", () => ({
-    PROFILE_ID: "local",
+    getProfileId: () => "local",
     get WRITE_DATA_PATH() {
         return path.join(state.dir, "data");
     },

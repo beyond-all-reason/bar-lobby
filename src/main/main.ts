@@ -22,7 +22,8 @@ import engineService from "./services/engine.service";
 import mapsService from "./services/maps.service";
 import gameService from "./services/game.service";
 import { logger } from "./utils/logger";
-import { APP_NAME, LEGACY_SAVES_PATH, SAVES_PATH, SCENARIO_IMAGE_PATH, getContentRoots, setAssetsPath } from "./config/app";
+import { APP_NAME, LEGACY_SAVES_PATH, LOCAL_PROFILE_ID, SCENARIO_IMAGE_PATH, getContentRoots, getSavesPath, setAssetsPath } from "./config/app";
+import { initProfile } from "./config/profile";
 import { moveLegacySaves } from "@main/content/singleplayer/saves";
 import { engineConfig } from "@main/game/engine-config/engine-config";
 import { shellService } from "@main/services/shell.service";
@@ -30,6 +31,7 @@ import replaysService from "@main/services/replays.service";
 import { miscService } from "@main/services/news.service";
 import autoUpdaterService from "@main/services/auto-updater.service";
 import { authService } from "@main/services/auth.service";
+import { accountLinkService } from "@main/services/account-link.service";
 import { tachyonService } from "@main/services/tachyon.service";
 import { typedWebContents } from "@main/typed-ipc";
 import { navigationService } from "@main/services/navigation.service";
@@ -179,6 +181,20 @@ app.whenReady().then(async () => {
     // Initialize services
     // Config is fetched first because it contains URLs and other values that other services may depend on.
     await configService.init();
+    // Before the profile, which is the Steam account's when there is one.
+    steamService.init();
+    // Into the local profile, before a first Steam profile copies it.
+    const localSaves = getSavesPath(LOCAL_PROFILE_ID);
+    const savesMove = await moveLegacySaves(LEGACY_SAVES_PATH, localSaves);
+    if (savesMove === "moved") {
+        log.info(`Moved singleplayer saves from ${LEGACY_SAVES_PATH} to ${localSaves}`);
+    } else if (savesMove === "both-present") {
+        log.warn(`Singleplayer saves exist in both ${LEGACY_SAVES_PATH} and ${localSaves}; using ${localSaves} and leaving the other alone`);
+    } else if (typeof savesMove === "object") {
+        log.error(`Could not move singleplayer saves from ${LEGACY_SAVES_PATH} to ${localSaves}: ${savesMove.failed}`);
+    }
+    const steam = steamService.getStatus();
+    await initProfile({ steamEdition: EDITION_FEATURES.steamApi, steamId: steam.available ? steam.steamId : undefined });
     await settingsService.init();
     const { lobbyServerOverride, customServerList } = settingsService.getSettings();
     const reconciledServers = reconcileCustomServers(lobbyServerOverride, customServerList, configService.getConfig().defaultServers);
@@ -192,14 +208,6 @@ app.whenReady().then(async () => {
     if (savedAssetsPath && !process.env.BAR_ASSETS_PATH && EDITION_FEATURES.changeAssetsPath) {
         setAssetsPath(savedAssetsPath);
     }
-    const savesMove = await moveLegacySaves(LEGACY_SAVES_PATH, SAVES_PATH);
-    if (savesMove === "moved") {
-        log.info(`Moved singleplayer saves from ${LEGACY_SAVES_PATH} to ${SAVES_PATH}`);
-    } else if (savesMove === "both-present") {
-        log.warn(`Singleplayer saves exist in both ${LEGACY_SAVES_PATH} and ${SAVES_PATH}; using ${SAVES_PATH} and leaving the other alone`);
-    } else if (typeof savesMove === "object") {
-        log.error(`Could not move singleplayer saves from ${LEGACY_SAVES_PATH} to ${SAVES_PATH}: ${savesMove.failed}`);
-    }
     // A saved assets path can point somewhere unavailable, and the screen that lets the user repoint it
     // cannot appear if this throws on the way to creating the window.
     try {
@@ -209,7 +217,6 @@ app.whenReady().then(async () => {
     }
     // After content, which lists the installed engines. Not awaited: launches and the settings view wait for it.
     void engineConfig.init();
-    steamService.init();
     await Promise.all([authService.init(), replaysService.init(), autoUpdaterService.init()]);
 
     // Before the window maps, so the desktop can find its icon on native Wayland.
@@ -223,6 +230,7 @@ app.whenReady().then(async () => {
     settingsService.registerIpcHandlers();
     customLobbiesService.registerIpcHandlers();
     authService.registerIpcHandlers(webContents);
+    accountLinkService.registerIpcHandlers();
     tachyonService.registerIpcHandlers(webContents);
     replaysService.registerIpcHandlers(webContents);
     contentService.registerIpcHandlers(webContents);

@@ -31,7 +31,8 @@ SPDX-License-Identifier: MIT
 
 <script lang="ts" setup>
 import { onActivated, ref } from "vue";
-import { useTypedI18n } from "@renderer/i18n";
+import { type TranslationKey, useTypedI18n } from "@renderer/i18n";
+import type { AuthLossReason } from "@shared/auth";
 
 import Loader from "@renderer/components/common/Loader.vue";
 import { useRouter } from "vue-router";
@@ -42,6 +43,16 @@ import { brandingLogic } from "@renderer/logic/branding";
 const { t } = useTypedI18n();
 
 const router = useRouter();
+
+// Worded here, since the error that reaches the renderer is only main's message.
+const lossReasonKeys = {
+    "steam-unavailable": "lobby.views.index.steamUnavailable",
+    "steam-disabled": "lobby.views.index.steamDisabled",
+    "steam-rejected": "lobby.views.index.steamRejected",
+    "steam-banned": "lobby.views.index.steamBanned",
+    "steam-not-owned": "lobby.views.index.steamNotOwned",
+    "steam-api-unavailable": "lobby.views.index.steamApiUnavailable",
+} as const satisfies Partial<Record<AuthLossReason, TranslationKey>>;
 
 const connecting = ref(false);
 const error = ref<string>();
@@ -74,7 +85,8 @@ async function login() {
         router.push(redirect || "/play");
     } catch (e) {
         console.error(e);
-        error.value = (e as Error).message;
+        const reason = connectionStore.authLossReason;
+        error.value = reason && reason in lossReasonKeys ? t(lossReasonKeys[reason as keyof typeof lossReasonKeys]) : (e as Error).message;
     } finally {
         // Removes the stutter when transitioning to the next page
         setTimeout(() => {

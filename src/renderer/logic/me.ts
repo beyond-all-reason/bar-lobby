@@ -13,6 +13,7 @@ import {
     UserSelfEventData,
 } from "tachyon-protocol/types";
 import { authApi } from "@renderer/api/auth";
+import { steamApi } from "@renderer/api/steam";
 import { isTachyonError, onTachyonEvent, tachyonRequest } from "@renderer/api/tachyon";
 import { ui } from "@renderer/logic/ui";
 import { battleHistoryActions } from "@renderer/store/battleHistory.store";
@@ -212,6 +213,12 @@ export async function initMeLogic() {
     const identity = await authApi.getIdentity();
     if (identity) {
         meActions.assign(identity);
+    } else {
+        // On Steam, the player's Steam name until the server gives theirs.
+        const steam = await steamApi.getStatus().catch(() => undefined);
+        if (steam?.available) {
+            meActions.assign({ username: steam.personaName, displayName: steam.personaName });
+        }
     }
 
     isInitialized = true;

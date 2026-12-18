@@ -61,6 +61,8 @@ import type { MapFilterState } from "@renderer/components/maps/filters/map-filte
 import { useInfiniteScroll } from "@vueuse/core";
 import { useTypedI18n, type TranslationKey } from "@renderer/i18n";
 import { editionLogic } from "@renderer/logic/edition";
+import { isFavoriteMap } from "@renderer/logic/favorite-maps";
+import { settingsStore } from "@renderer/store/settings.store";
 const { t } = useTypedI18n();
 
 const props = defineProps<{
@@ -98,7 +100,7 @@ function filteredMaps() {
     const gameTypeFilters = new Set([...(<GameType[]>Object.keys(gameType)).filter((key) => gameType[key]).map((k) => k)]);
 
     return db.maps.filter((map) => {
-        const favorites = !filters.favoritesOnly || map.isFavorite;
+        const favorites = !filters.favoritesOnly || isFavoriteMap(map.springName);
         const downloaded = (!filters.downloadedOnly && editionLogic.canAcquire("map")) || map.isInstalled;
         return Boolean(
             map.displayName.toLocaleLowerCase().includes(searchVal.value.toLocaleLowerCase()) &&
@@ -112,7 +114,7 @@ function filteredMaps() {
     });
 }
 
-const maps = useDexieLiveQueryWithDeps([searchVal, sortMethod, limit, () => props.filters], () =>
+const maps = useDexieLiveQueryWithDeps([searchVal, sortMethod, limit, () => props.filters, () => settingsStore.favoriteMaps], () =>
     filteredMaps()
         .limit(limit.value)
         .sortBy(sortMethod.value?.dbKey || "")

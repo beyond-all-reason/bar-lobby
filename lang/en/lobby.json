@@ -195,7 +195,13 @@
                 "changeAccount": "Change account",
                 "playOffline": "Play Offline",
                 "needToLogIn": "log in?",
-                "needToLogInToAccess": "You need to log in to access online features."
+                "needToLogInToAccess": "You need to log in to access online features.",
+                "steamUnavailable": "Steam isn't running or is offline, so you can't go online. Start Steam and sign in to it, then restart the client. You can still play offline.",
+                "steamDisabled": "Signing in with Steam is turned off on this server for now. You can still play offline.",
+                "steamRejected": "The server didn't accept your Steam sign-in. You can still play offline.",
+                "steamBanned": "This Steam account can't sign in to this server. You can still play offline.",
+                "steamNotOwned": "This Steam account doesn't own the game, so it can't sign in. You can still play offline.",
+                "steamApiUnavailable": "The server can't reach Steam right now. Try again in a few minutes. You can still play offline."
             }
         },
         "library": {
@@ -616,6 +622,13 @@
                 "deleteSingleplayerSavesBody": "This deletes your progress and saved values in every campaign, scenario and tutorial, official and custom. It cannot be undone.",
                 "deleteSingleplayerSavesConfirm": "Delete all",
                 "singleplayerSavesDeleted": "Singleplayer saved data deleted.",
+                "resetSettingsLabel": "Client settings",
+                "resetSettings": "Reset all settings to default",
+                "resetSettingsTitle": "Reset all settings to default?",
+                "resetSettingsBody": "This puts every setting on this tab, such as display and sound, back to its default. Your language, where game content is installed and your favorite maps are kept. Game settings have their own reset.",
+                "resetSettingsConfirm": "Reset all",
+                "resetSettingsDone": "Settings reset to default.",
+                "resetSettingsFailed": "Could not reset the settings.",
                 "cancel": "Cancel",
                 "tabClient": "Client settings",
                 "tabGame": "Game settings",
@@ -876,7 +889,11 @@
                         "snd_volui": "Volume for \"ui\" sound channel.",
                         "snd_volunitreply": "Volume for \"unit reply\" sound channel."
                     }
-                }
+                },
+                "sectionAccount": "Account",
+                "linkAccountLabel": "BAR account",
+                "linkAccount": "Link an existing BAR account",
+                "accountLinked": "Your Steam account is linked to your BAR account."
             },
             "friends": {
                 "unknownUser": "Unknown User",
@@ -1333,6 +1350,31 @@
                     "noChatAvailable": "This session is not holding any chat from this player.",
                     "attachEvidence": "Attach up to {max} images"
                 }
+            },
+            "accountLink": {
+                "signingInTitle": "Sign in to your BAR account",
+                "signingInBody": "Sign in to the BAR account you want to link in the browser window that just opened.",
+                "confirmTitle": "Link these two accounts?",
+                "confirmBody": "They become one account. This can't be undone from the client.",
+                "otherAccount": "Your other account",
+                "steamTag": "Steam account",
+                "barTag": "BAR account",
+                "confirm": "Link accounts",
+                "cancel": "Cancel",
+                "close": "Close",
+                "linkingTitle": "Linking accounts",
+                "linkingBody": "Linking the accounts and signing in again…",
+                "doneTitle": "Accounts linked",
+                "doneBody": "Your Steam and BAR accounts are now one account.",
+                "failedTitle": "Accounts not linked",
+                "notSupported": "This server doesn't offer account linking.",
+                "sameAccount": "These are already the same account.",
+                "invalidLinkToken": "Your BAR sign-in has expired. Start again and sign in to your BAR account.",
+                "alreadyLinked": "That BAR account is already linked to another Steam account.",
+                "refused": "The server didn't allow these accounts to be linked.",
+                "unavailable": "The server can't be reached right now. Try again later.",
+                "cancelled": "The BAR sign-in was cancelled.",
+                "error": "The accounts couldn't be linked."
             }
         },
         "campaignFlow": {

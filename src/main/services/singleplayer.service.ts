@@ -4,7 +4,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { DEV_MISSION_ARCHIVE_PATH, ENGINE_SAVES_PATH, getContentRoots, REPLAYS_PATH, SAVES_PATH, SUSPENDED_MISSIONS_PATH } from "@main/config/app";
+import { DEV_MISSION_ARCHIVE_PATH, ENGINE_SAVES_PATH, getContentRoots, getSavesPath, getSuspendedMissionsPath, REPLAYS_PATH } from "@main/config/app";
 import { getDefaultEngineVersion } from "@main/config/install-defaults";
 import { contentAPI } from "@main/content/content-api";
 import { InstallState, LaunchFailureError, LaunchTarget, missionInputs, planMissionLaunch } from "@main/content/singleplayer/mission-launch";
@@ -101,7 +101,7 @@ const KINDS = ["campaign", "scenario", "tutorial"] as const satisfies Singleplay
 // A save that can't be used says nothing reliable about whose it is, so it is matched to an item by the file
 // that item's save would be kept in. One whose item isn't installed is only logged, as there is nothing to show it on.
 async function getSaves(): Promise<SingleplayerSaves> {
-    const [read, content] = await Promise.all([saves.readSaves(SAVES_PATH), scanned().catch(() => undefined)]);
+    const [read, content] = await Promise.all([saves.readSaves(getSavesPath()), scanned().catch(() => undefined)]);
     logProblems(read.problems);
 
     const unusableFiles = new Set(read.problems.map((problem) => path.basename(problem.path)));
@@ -112,7 +112,7 @@ async function getSaves(): Promise<SingleplayerSaves> {
 
 // Saved progress, for whatever reports a finished game.
 function readSave(kind: SingleplayerKind, ref: SingleplayerItemRef) {
-    return saves.readSave(SAVES_PATH, kind, ref);
+    return saves.readSave(getSavesPath(), kind, ref);
 }
 
 // The kind comes over IPC, so it is checked rather than trusted.
@@ -136,8 +136,8 @@ async function recordResult(kind: SingleplayerKind, ref: SingleplayerItemRef, re
 
     const save =
         item.kind === "campaign"
-            ? await saves.recordResult(SAVES_PATH, kind, ref, result, item.config.saveVersion ?? 1, (progress, reported) => applyResult(item.config, progress, reported))
-            : await saves.recordResult(SAVES_PATH, kind, ref, result);
+            ? await saves.recordResult(getSavesPath(), kind, ref, result, item.config.saveVersion ?? 1, (progress, reported) => applyResult(item.config, progress, reported))
+            : await saves.recordResult(getSavesPath(), kind, ref, result);
     onSaveChanged.dispatch({ item: itemOf(kind, ref), save });
     // A game saved before this result no longer follows from the progress, so it can't be continued.
     await discardSuspended(kind, ref);
@@ -153,7 +153,7 @@ async function startSave(kind: SingleplayerKind, ref: SingleplayerItemRef) {
         throw new SaveFailureError("unknown_item", `No ${kind} ${ref.id} in ${ref.source}/${ref.rootId}`);
     }
 
-    const save = await saves.startSave(SAVES_PATH, kind, ref, item.kind === "campaign" ? (item.config.saveVersion ?? 1) : 1);
+    const save = await saves.startSave(getSavesPath(), kind, ref, item.kind === "campaign" ? (item.config.saveVersion ?? 1) : 1);
     onSaveChanged.dispatch({ item: itemOf(kind, ref), save });
 
     return save;
@@ -171,7 +171,7 @@ async function setDifficulty(kind: SingleplayerKind, ref: SingleplayerItemRef, d
         throw new SaveFailureError("invalid_difficulty", `${kind} ${item.id} does not offer difficulty ${JSON.stringify(difficulty)}. It offers ${item.difficulties.join(", ")}`);
     }
 
-    const save = await saves.setDifficulty(SAVES_PATH, kind, ref, offered, item.kind === "campaign" ? (item.config.saveVersion ?? 1) : 1);
+    const save = await saves.setDifficulty(getSavesPath(), kind, ref, offered, item.kind === "campaign" ? (item.config.saveVersion ?? 1) : 1);
     onSaveChanged.dispatch({ item: itemOf(kind, ref), save });
 
     return save;
@@ -179,15 +179,15 @@ async function setDifficulty(kind: SingleplayerKind, ref: SingleplayerItemRef, d
 
 async function deleteSave(kind: SingleplayerKind, ref: SingleplayerItemRef) {
     checkKind(kind);
-    await saves.deleteSave(SAVES_PATH, kind, ref);
+    await saves.deleteSave(getSavesPath(), kind, ref);
     onSaveChanged.dispatch({ item: itemOf(kind, ref), save: undefined });
     await discardSuspended(kind, ref);
 }
 
 // Every singleplayer save, for the settings menu. The player has confirmed it there.
 async function deleteAllSaves() {
-    await saves.deleteAllSaves(SAVES_PATH, (item) => onSaveChanged.dispatch({ item, save: undefined }));
-    await suspended.deleteAllSuspendedMissions(SUSPENDED_MISSIONS_PATH, (item) => onSuspendedChanged.dispatch({ item, suspended: undefined }));
+    await saves.deleteAllSaves(getSavesPath(), (item) => onSaveChanged.dispatch({ item, save: undefined }));
+    await suspended.deleteAllSuspendedMissions(getSuspendedMissionsPath(), (item) => onSuspendedChanged.dispatch({ item, suspended: undefined }));
 }
 
 // The archive's hash, kept while its file is unchanged, so listing suspended missions doesn't read every archive each time.
@@ -252,14 +252,14 @@ async function forRendererSuspended(file: SuspendedMissionFile): Promise<Suspend
 
 // Every suspended mission, each with whether it can be continued as the install is now.
 async function getSuspendedMissions(): Promise<SuspendedMission[]> {
-    const read = await suspended.readSuspendedMissions(SUSPENDED_MISSIONS_PATH);
+    const read = await suspended.readSuspendedMissions(getSuspendedMissionsPath());
     logProblems(read.problems);
 
     return Promise.all(read.files.map(forRendererSuspended));
 }
 
 async function discardSuspended(kind: SingleplayerKind, ref: SingleplayerItemRef) {
-    if (await suspended.deleteSuspendedMission(SUSPENDED_MISSIONS_PATH, kind, ref)) {
+    if (await suspended.deleteSuspendedMission(getSuspendedMissionsPath(), kind, ref)) {
         log.info(`Discarded the suspended ${kind} ${ref.id}`);
         onSuspendedChanged.dispatch({ item: itemOf(kind, ref), suspended: undefined });
     }
@@ -274,7 +274,7 @@ async function deleteSuspended(kind: SingleplayerKind, ref: SingleplayerItemRef)
 // Keeps the save the player made in the game, if they made one. Never throws: the game is over either way.
 async function keepSaveMadeIn(launch: suspended.MissionLaunchRecord) {
     try {
-        const file = await suspended.adoptEngineSave(ENGINE_SAVES_PATH, SUSPENDED_MISSIONS_PATH, launch);
+        const file = await suspended.adoptEngineSave(ENGINE_SAVES_PATH, getSuspendedMissionsPath(), launch);
         if (file) {
             onSuspendedChanged.dispatch({ item: file.item, suspended: await forRendererSuspended(file) });
         }
@@ -341,7 +341,7 @@ function installState(): InstallState {
 // The save a launched mission's result would go in, refused now if it couldn't take one.
 async function saveForLaunch(kind: SingleplayerKind, ref: SingleplayerItemRef, saveVersion: number | undefined) {
     try {
-        return await saves.readUsableSave(SAVES_PATH, kind, ref, saveVersion);
+        return await saves.readUsableSave(getSavesPath(), kind, ref, saveVersion);
     } catch (err) {
         if (err instanceof SaveFailureError && (err.reason === "save_unusable" || err.reason === "save_version_older" || err.reason === "save_version_newer")) {
             throw new LaunchFailureError(err.reason, err.message);
@@ -418,7 +418,7 @@ async function continueMission(kind: SingleplayerKind, ref: SingleplayerItemRef)
     if (!(KINDS as readonly string[]).includes(kind)) {
         throw new LaunchFailureError("unknown_item", `Unknown singleplayer kind ${JSON.stringify(kind)}`);
     }
-    const file = await suspended.readSuspendedMission(SUSPENDED_MISSIONS_PATH, kind, ref);
+    const file = await suspended.readSuspendedMission(getSuspendedMissionsPath(), kind, ref);
     if (!file) {
         throw new LaunchFailureError("suspended_missing", `${kind} ${ref.id} has no suspended mission`);
     }
@@ -430,7 +430,7 @@ async function continueMission(kind: SingleplayerKind, ref: SingleplayerItemRef)
     // Its result goes in the progress save, so that has to be able to take one, as for any launch.
     await saveForLaunch(kind, ref, target.campaign?.config.saveVersion);
     const plan = planMissionLaunch(target, installState());
-    const savePath = suspended.suspendedSavePath(SUSPENDED_MISSIONS_PATH, kind, ref);
+    const savePath = suspended.suspendedSavePath(getSuspendedMissionsPath(), kind, ref);
     const record: suspended.MissionLaunchRecord = {
         item: file.item,
         missionId: file.missionId,

@@ -4031,7 +4031,13 @@
                 "changeAccount": null,
                 "playOffline": null,
                 "needToLogIn": null,
-                "needToLogInToAccess": null
+                "needToLogInToAccess": null,
+                "steamUnavailable": null,
+                "steamDisabled": null,
+                "steamRejected": null,
+                "steamBanned": null,
+                "steamNotOwned": null,
+                "steamApiUnavailable": null
             }
         },
         "library": {
@@ -4452,6 +4458,13 @@
                 "deleteSingleplayerSavesBody": null,
                 "deleteSingleplayerSavesConfirm": null,
                 "singleplayerSavesDeleted": null,
+                "resetSettingsLabel": null,
+                "resetSettings": null,
+                "resetSettingsTitle": null,
+                "resetSettingsBody": null,
+                "resetSettingsConfirm": null,
+                "resetSettingsDone": null,
+                "resetSettingsFailed": null,
                 "cancel": null,
                 "tabClient": null,
                 "tabGame": null,
@@ -4712,7 +4725,11 @@
                         "snd_volui": null,
                         "snd_volunitreply": null
                     }
-                }
+                },
+                "sectionAccount": null,
+                "linkAccountLabel": null,
+                "linkAccount": null,
+                "accountLinked": null
             },
             "friends": {
                 "unknownUser": null,
@@ -5169,6 +5186,31 @@
                     "noChatAvailable": null,
                     "attachEvidence": null
                 }
+            },
+            "accountLink": {
+                "signingInTitle": null,
+                "signingInBody": null,
+                "confirmTitle": null,
+                "confirmBody": null,
+                "otherAccount": null,
+                "steamTag": null,
+                "barTag": null,
+                "confirm": null,
+                "cancel": null,
+                "close": null,
+                "linkingTitle": null,
+                "linkingBody": null,
+                "doneTitle": null,
+                "doneBody": null,
+                "failedTitle": null,
+                "notSupported": null,
+                "sameAccount": null,
+                "invalidLinkToken": null,
+                "alreadyLinked": null,
+                "refused": null,
+                "unavailable": null,
+                "cancelled": null,
+                "error": null
             }
         },
         "campaignFlow": {

@@ -15,7 +15,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Signal } from "$/jaz-ts-utils/signal";
-import { CONFIG_PATH, ENGINE_CONFIG_PATH, ENGINE_DEFAULTS_PATH, PROFILE_ID, WRITE_DATA_PATH, getSyncedSettingsPath } from "@main/config/app";
+import { CONFIG_PATH, ENGINE_CONFIG_PATH, ENGINE_DEFAULTS_PATH, WRITE_DATA_PATH, getProfileId, getSyncedSettingsPath } from "@main/config/app";
 import { getDefaultEngineVersion } from "@main/config/install-defaults";
 import { contentAPI } from "@main/content/content-api";
 import { configService } from "@main/services/config.service";
@@ -205,20 +205,20 @@ async function adopt(fileValues: EngineSettingValues): Promise<void> {
     const isKnownKey = (key: string) => listed.length === 0 || listed.some((vars) => Object.hasOwn(vars, key));
     const defaults = clientDefaults();
     let dropped: ReturnType<typeof adoptCfg>["dropped"] = [];
-    const changed = await changeMasters(PROFILE_ID, (master) => {
+    const changed = await changeMasters(getProfileId(), (master) => {
         const adopted = adoptCfg(fileValues, master, defaults, isKnownKey);
         dropped = adopted.dropped;
 
         return adopted.overrides;
     });
-    log.info(`Adopted ${userCfgPath()} into the ${PROFILE_ID} profile's engine settings`);
+    log.info(`Adopted ${userCfgPath()} into the ${getProfileId()} profile's engine settings`);
     for (const { key, value, reason } of dropped) {
         log.info(`Dropped ${key} = ${value}: ${dropReasons[reason]}`);
     }
     if (changed) {
         onChanged.dispatch();
     }
-    await writeSnapshot(snapshotPath(), { profileId: PROFILE_ID, values: fileValues });
+    await writeSnapshot(snapshotPath(), { profileId: getProfileId(), values: fileValues });
 }
 
 /**
@@ -228,14 +228,14 @@ async function adopt(fileValues: EngineSettingValues): Promise<void> {
 async function apply(engineVersion: string): Promise<AppliedSnapshot | undefined> {
     return queued(MASTERS_QUEUE, async () => {
         // Also clears game-owned keys and moves misplaced ones, in a master copy written before either was known.
-        const { changed, overrides } = await changeMastersQueued(PROFILE_ID, (unchanged) => unchanged);
+        const { changed, overrides } = await changeMastersQueued(getProfileId(), (unchanged) => unchanged);
         if (changed) {
             onChanged.dispatch();
         }
         const current = (await readCfg(userCfgPath()))?.values ?? {};
         const values = { ...effectiveOverrides(overrides), ...gameOwned(current) };
         await writeCfgAtomic(userCfgPath(), values);
-        const snapshot = { formatVersion: ENGINE_SETTINGS_FORMAT_VERSION, profileId: PROFILE_ID, engineVersion, values };
+        const snapshot = { formatVersion: ENGINE_SETTINGS_FORMAT_VERSION, profileId: getProfileId(), engineVersion, values };
         await writeSnapshot(snapshotPath(), snapshot);
 
         return snapshot;
@@ -294,7 +294,7 @@ async function initialize(): Promise<void> {
     const release = await holdGate();
     try {
         // Keys whose file changed since the last run move now, before the cloud syncs a device key elsewhere.
-        if (await changeMasters(PROFILE_ID, (overrides) => overrides)) {
+        if (await changeMasters(getProfileId(), (overrides) => overrides)) {
             onChanged.dispatch();
         }
         const snapshot = await readUsableSnapshot();
@@ -419,7 +419,7 @@ async function defaultEngineVars(): Promise<{ defaults: EngineSettingValues; inf
 export async function getView(): Promise<EngineSettingsView> {
     await initialized;
     const [masters, engine] = await Promise.all([
-        readMasters(PROFILE_ID).catch((err) => {
+        readMasters(getProfileId()).catch((err) => {
             if (err instanceof UnusableSettingsFileError) {
                 return { problem: err.message };
             }
@@ -452,7 +452,7 @@ export async function getView(): Promise<EngineSettingsView> {
 
 async function changeSetting(change: (overrides: Overrides) => Overrides): Promise<void> {
     try {
-        const changed = await changeMasters(PROFILE_ID, change);
+        const changed = await changeMasters(getProfileId(), change);
         setOutcome();
         if (changed) {
             onChanged.dispatch();

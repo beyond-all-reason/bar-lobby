@@ -168,30 +168,38 @@ export const getRemovableMapsPaths = (): readonly string[] => (EDITION_FEATURES.
 /**
  * Everything Steam Cloud syncs for one profile: small JSON files holding no paths or machine-specific
  * values, and the engine saves of suspended missions, several MB each, one per item at most. With Auto-Cloud
- * that is the patterns `*.json` and `*.ssf`, recursive, in `WinAppDataRoaming` + `BeyondAllReason/saves/<account>`,
+ * that is the patterns `*.json` and `*.ssf`, recursive, in `WinAppDataRoaming` + `BeyondAllReason/saves/{64BitSteamID}`,
  * with a quota that allows for the engine saves. On Linux STATE_PATH is under XDG_STATE_HOME, which Steam has no root
  * for, so that either assumes the default `LinuxHome` + `.local/state/...` or goes through the
  * ISteamRemoteStorage API, which only needs the file names and contents.
  *
  * Steam accounts sharing one OS user share this state dir, and Auto-Cloud uploads every matching file it
- * finds, so each account needs a folder of its own. Until the client knows the Steam account, there is only
- * the `local` profile.
+ * finds, so each Steam account has a profile of its own, named by its SteamID64 so the folder matches
+ * Auto-Cloud's root token. Everything else, and the standalone edition, uses the `local` profile. The profile
+ * is fixed once at startup, before any of these paths is read.
  */
-export const PROFILE_ID = "local";
-export const getSyncedPath = (profileId: string) => path.join(STATE_PATH, "saves", profileId);
-export const SYNCED_PATH = getSyncedPath(PROFILE_ID);
+export const LOCAL_PROFILE_ID = "local";
+let profileId = LOCAL_PROFILE_ID;
+export const getProfileId = () => profileId;
+export function setProfileId(id: string) {
+    profileId = id;
+}
+export const getSyncedPath = (id = getProfileId()) => path.join(STATE_PATH, "saves", id);
 
 // Saved singleplayer progress, one file per item played.
-export const SAVES_PATH = path.join(SYNCED_PATH, "singleplayer");
+export const getSavesPath = (id = getProfileId()) => path.join(getSyncedPath(id), "singleplayer");
 // Missions saved in game and left part way, one per item at most.
-export const SUSPENDED_MISSIONS_PATH = path.join(SYNCED_PATH, "missions");
+export const getSuspendedMissionsPath = () => path.join(getSyncedPath(), "missions");
 // Where the engine writes every save, under the name the player gives it.
 export const ENGINE_SAVES_PATH = path.join(WRITE_DATA_PATH, "Saves");
-// Where SAVES_PATH was before profiles; moved into the first profile at startup.
+// Where the saves were before profiles; moved into the local profile at startup.
 export const LEGACY_SAVES_PATH = path.join(STATE_PATH, "saves", "singleplayer");
 // Settings files are named by what they hold, such as engine.json.
-export const getSyncedSettingsPath = (profileId: string) => path.join(getSyncedPath(profileId), "settings");
-export const SYNCED_SETTINGS_PATH = getSyncedSettingsPath(PROFILE_ID);
+export const getSyncedSettingsPath = (id = getProfileId()) => path.join(getSyncedPath(id), "settings");
+
+// A profile's own lobby files that are never synced, such as its preferences and stored login. The local
+// profile's are CONFIG_PATH itself, where they were before profiles, beside the files every profile shares.
+export const getProfileConfigPath = (id = getProfileId()) => (id === LOCAL_PROFILE_ID ? CONFIG_PATH : path.join(STATE_PATH, "profiles", id));
 
 // Engine config files the client owns. Never synced.
 export const ENGINE_CONFIG_PATH = path.join(STATE_PATH, "engine-config");

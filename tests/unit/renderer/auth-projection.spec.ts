@@ -50,6 +50,11 @@ beforeEach(() => {
     windowAuth.getIdentity.mockResolvedValue(undefined);
 
     Object.defineProperty(window, "auth", { value: windowAuth, writable: true, configurable: true });
+    Object.defineProperty(window, "steam", {
+        value: { getStatus: vi.fn().mockResolvedValue({ available: false, reason: "not_steam_edition" }) },
+        writable: true,
+        configurable: true,
+    });
     Object.assign(window.tachyon as any, {
         isConnected: vi.fn().mockResolvedValue(false),
         connect: vi.fn().mockResolvedValue(undefined),
@@ -125,7 +130,11 @@ describe("renderer auth projection", () => {
         const session = { authenticated: false };
         windowAuth.hasCredentials.mockResolvedValue(true);
         windowAuth.getState.mockImplementation(async () => ({ authenticated: session.authenticated }));
-        windowAuth.login.mockImplementation(async () => void (session.authenticated = true));
+        windowAuth.login.mockImplementation(async () => {
+            session.authenticated = true;
+
+            return { steps: [] };
+        });
 
         const { connectionStore, start } = await loadStores();
         await start();
@@ -248,7 +257,11 @@ describe("startup connection", () => {
         const session = { authenticated: false };
         windowAuth.hasCredentials.mockResolvedValue(true);
         windowAuth.getState.mockImplementation(async () => ({ authenticated: session.authenticated }));
-        windowAuth.login.mockImplementation(async () => void (session.authenticated = true));
+        windowAuth.login.mockImplementation(async () => {
+            session.authenticated = true;
+
+            return { steps: [] };
+        });
         Object.assign(window.tachyon, {
             onConnected: vi.fn((handler: () => void) => void connected.push(handler)),
             connect: vi.fn(async () => connected.forEach((handler) => handler())),

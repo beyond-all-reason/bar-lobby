@@ -195,7 +195,13 @@
                 "changeAccount": "Canghe anccout",
                 "playOffline": "Paly Oniflfe",
                 "needToLogIn": "log in?",
-                "needToLogInToAccess": "You need to log in to acsces oninle feteruas."
+                "needToLogInToAccess": "You need to log in to acsces oninle feteruas.",
+                "steamUnavailable": "Steam isn't rniunng or is ofiflne, so you can't go oninle. Strat Steam and sign in to it, then rsertat the cenlit. You can slitl paly ofiflne.",
+                "steamDisabled": "Sgiinng in wtih Steam is treund off on tihs sveerr for now. You can slitl paly ofiflne.",
+                "steamRejected": "The sveerr didn't aepcct your Steam sign-in. You can slitl paly ofiflne.",
+                "steamBanned": "Tihs Steam anccout can't sign in to tihs sveerr. You can slitl paly ofiflne.",
+                "steamNotOwned": "Tihs Steam anccout deosn't own the gmae, so it can't sign in. You can slitl paly ofiflne.",
+                "steamApiUnavailable": "The sveerr can't raceh Steam rhgit now. Try agian in a few mntuies. You can slitl paly ofiflne."
             }
         },
         "library": {
@@ -616,6 +622,13 @@
                 "deleteSingleplayerSavesBody": "Tihs deteles your prsgeros and seavd vleaus in eervy ciagampn, senicaro and toaturil, ofiiacfl and cuotsm. It caonnt be unnode.",
                 "deleteSingleplayerSavesConfirm": "Deetle all",
                 "singleplayerSavesDeleted": "Sieeyglnplar seavd dtaa deteeld.",
+                "resetSettingsLabel": "Clneit seinttgs",
+                "resetSettings": "Reest all seinttgs to dfauelt",
+                "resetSettingsTitle": "Reest all seinttgs to dfauelt?",
+                "resetSettingsBody": "Tihs ptus eervy stinteg on tihs tab, such as dapsliy and suond, back to its dfauelt. Your lgguanae, werhe gmae ctnnoet is inaellstd and your fvitorae maps are kpet. Gmae seinttgs hvae tiehr own reest.",
+                "resetSettingsConfirm": "Reest all",
+                "resetSettingsDone": "Setngits reest to dfauelt.",
+                "resetSettingsFailed": "Culod not reest the seinttgs.",
                 "cancel": "Ceancl",
                 "tabClient": "Clneit seinttgs",
                 "tabGame": "Gmae seinttgs",
@@ -876,7 +889,11 @@
                         "snd_volui": "Vmolue for \"ui\" suond caennhl.",
                         "snd_volunitreply": "Vmolue for \"uint reply\" suond caennhl."
                     }
-                }
+                },
+                "sectionAccount": "Anucoct",
+                "linkAccountLabel": "BAR anccout",
+                "linkAccount": "Lnik an exnsiitg BAR anccout",
+                "accountLinked": "Your Steam anccout is likned to your BAR anccout."
             },
             "friends": {
                 "unknownUser": "Unwnokn User",
@@ -1333,6 +1350,31 @@
                     "noChatAvailable": "Tihs sesosin is not hlnodig any caht form tihs pyaler.",
                     "attachEvidence": "Atatch up to {max} iaemgs"
                 }
+            },
+            "accountLink": {
+                "signingInTitle": "Sign in to your BAR anccout",
+                "signingInBody": "Sign in to the BAR anccout you wnat to lnik in the bwerosr wnodiw that jsut opened.",
+                "confirmTitle": "Lnik teshe two atucocns?",
+                "confirmBody": "Tehy boceme one anccout. Tihs can't be unnode form the cenlit.",
+                "otherAccount": "Your otehr anccout",
+                "steamTag": "Steam anccout",
+                "barTag": "BAR anccout",
+                "confirm": "Lnik atucocns",
+                "cancel": "Ceancl",
+                "close": "Csole",
+                "linkingTitle": "Lkninig atucocns",
+                "linkingBody": "Lkninig the atucocns and sniingg in agian…",
+                "doneTitle": "Autcocns likned",
+                "doneBody": "Your Steam and BAR atucocns are now one anccout.",
+                "failedTitle": "Autcocns not likned",
+                "notSupported": "Tihs sveerr deosn't offer anccout lininkg.",
+                "sameAccount": "Teshe are adalrey the smae anccout.",
+                "invalidLinkToken": "Your BAR sign-in has eprixed. Strat agian and sign in to your BAR anccout.",
+                "alreadyLinked": "That BAR anccout is adalrey likned to aonethr Steam anccout.",
+                "refused": "The sveerr didn't allow teshe atucocns to be likned.",
+                "unavailable": "The sveerr can't be reached rhgit now. Try agian letar.",
+                "cancelled": "The BAR sign-in was cclneeald.",
+                "error": "The atucocns coludn't be likned."
             }
         },
         "campaignFlow": {

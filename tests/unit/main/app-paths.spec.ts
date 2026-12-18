@@ -139,13 +139,29 @@ describe("app paths", () => {
             const paths = await loadPaths({ edition: "steam", platform: "win32" });
             const state = path.join(appData, "BeyondAllReason");
 
-            expect(paths.SYNCED_PATH).toBe(path.join(state, "saves", "local"));
-            expect(paths.SAVES_PATH).toBe(path.join(state, "saves", "local", "singleplayer"));
-            expect(paths.SYNCED_SETTINGS_PATH).toBe(path.join(state, "saves", "local", "settings"));
+            expect(paths.getSyncedPath()).toBe(path.join(state, "saves", "local"));
+            expect(paths.getSavesPath()).toBe(path.join(state, "saves", "local", "singleplayer"));
+            expect(paths.getSyncedSettingsPath()).toBe(path.join(state, "saves", "local", "settings"));
+            expect(paths.getProfileConfigPath()).toBe(paths.CONFIG_PATH);
             expect(paths.LEGACY_SAVES_PATH).toBe(path.join(state, "saves", "singleplayer"));
             expect(paths.ENGINE_DEFAULTS_PATH).toBe(path.join(state, "engine-config", "defaults"));
             expect(paths.ENGINE_CONFIG_VARS_PATH).toBe(path.join(state, "engine-config", "config-vars"));
             expect(paths.ENGINE_SCRATCH_PATH).toBe(path.join(state, "engine-config", "scratch"));
+        });
+    });
+
+    describe("profile paths", () => {
+        it("puts a Steam profile's synced files under its SteamID and its own files beside the shared config", async () => {
+            const paths = await loadPaths({ edition: "steam", platform: "win32" });
+            const state = path.join(appData, "BeyondAllReason");
+            paths.setProfileId("76561198000000001");
+
+            expect(paths.getSavesPath()).toBe(path.join(state, "saves", "76561198000000001", "singleplayer"));
+            expect(paths.getSuspendedMissionsPath()).toBe(path.join(state, "saves", "76561198000000001", "missions"));
+            expect(paths.getSyncedSettingsPath()).toBe(path.join(state, "saves", "76561198000000001", "settings"));
+            expect(paths.getProfileConfigPath()).toBe(path.join(state, "profiles", "76561198000000001"));
+            expect(paths.getSavesPath(paths.LOCAL_PROFILE_ID)).toBe(path.join(state, "saves", "local", "singleplayer"));
+            expect(paths.getProfileConfigPath(paths.LOCAL_PROFILE_ID)).toBe(paths.CONFIG_PATH);
         });
     });
 

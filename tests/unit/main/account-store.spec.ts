@@ -28,12 +28,12 @@ const electronMock = vi.hoisted(() => {
 });
 
 vi.mock("electron", () => ({ safeStorage: electronMock.safeStorage }));
-vi.mock("@main/config/app", () => ({ CONFIG_PATH: store.dir }));
+vi.mock("@main/config/app", () => ({ getProfileConfigPath: () => store.dir }));
 
 const accountFile = () => path.join(store.dir, "account.json");
 const onDisk = () => JSON.parse(fs.readFileSync(accountFile(), "utf-8"));
 
-const tokens = { token: "access-1", refreshToken: "refresh-1", expiresAt: 1_800_000, server: "wss://server4.beyondallreason.info" };
+const tokens = { token: "access-1", refreshToken: "refresh-1", expiresAt: 1_800_000, scope: "tachyon.lobby", server: "wss://server4.beyondallreason.info" };
 
 async function loadService() {
     vi.resetModules();
@@ -161,7 +161,7 @@ describe("account store", () => {
     // encrypted and it lives beside the credentials rather than in the renderer.
     it("remembers who the credentials belong to across a restart", async () => {
         const first = await loadService();
-        await first.saveIdentity({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" });
+        await first.saveIdentity({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" }, tokens.server);
 
         const second = await loadService();
         expect(second.getIdentity()).toEqual({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" });
@@ -171,17 +171,28 @@ describe("account store", () => {
     // was recorded, so they must not carry it away with them.
     it("keeps the identity through a token renewal", async () => {
         const accountService = await loadService();
-        await accountService.saveIdentity({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" });
+        await accountService.saveIdentity({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" }, tokens.server);
         await accountService.saveTokens(tokens);
 
         expect(accountService.getIdentity()).toBeDefined();
         expect(onDisk().identity).toBeDefined();
     });
 
+    it("remembers each server an account was linked on", async () => {
+        const first = await loadService();
+        await first.markLinked("wss://one.example.com");
+        await first.markLinked("wss://two.example.com");
+
+        const second = await loadService();
+        expect(second.isLinked("wss://one.example.com")).toBe(true);
+        expect(second.isLinked("wss://two.example.com")).toBe(true);
+        expect(second.isLinked(tokens.server)).toBe(false);
+    });
+
     it("forgets the identity along with the credentials", async () => {
         const accountService = await loadService();
         await accountService.saveTokens(tokens);
-        await accountService.saveIdentity({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" });
+        await accountService.saveIdentity({ userId: "42", username: "Hectwo", displayName: "Hectwo", countryCode: "GB" }, tokens.server);
         await accountService.wipe();
 
         expect(accountService.getIdentity()).toBeUndefined();
@@ -195,6 +206,7 @@ describe("account store", () => {
         expect(await accountService.getToken()).toBe("");
         expect(await accountService.getRefreshToken()).toBe("");
         expect(accountService.getExpiresAt()).toBe(0);
+        expect(accountService.getScope()).toBeUndefined();
         expect(accountService.getServer()).toBeUndefined();
     });
 });
