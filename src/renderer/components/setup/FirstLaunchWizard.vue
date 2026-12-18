@@ -108,7 +108,7 @@ function quit() {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-md);
 }
 
 .progress {
@@ -116,13 +116,13 @@ function quit() {
 }
 
 .failure {
-    color: rgb(239, 83, 80);
+    color: var(--accent-danger-text);
 }
 
 .buttons {
     display: flex;
     flex-direction: row;
-    gap: 12px;
+    gap: var(--space-md);
 }
 
 .back {

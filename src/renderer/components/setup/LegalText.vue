@@ -65,36 +65,36 @@ const html = computed(() =>
     display: block;
     user-select: text;
     word-break: break-word;
-    line-height: 1.5;
+    line-height: var(--line-height-normal);
 
     :deep(h1),
     :deep(h2),
     :deep(h3),
     :deep(h4) {
-        margin: 20px 0 8px;
-        font-weight: 600;
+        margin: var(--space-xl) 0 var(--space-md);
+        font-weight: var(--font-weight-semibold);
     }
     :deep(h1) {
         margin-top: 0;
-        font-size: 24px;
+        font-size: var(--font-size-24);
     }
     :deep(h2) {
-        font-size: 19px;
+        font-size: var(--font-size-20);
     }
     :deep(h3),
     :deep(h4) {
-        font-size: 16px;
+        font-size: var(--font-size-16);
     }
     :deep(p),
     :deep(ul),
     :deep(ol),
     :deep(table) {
-        margin: 0 0 12px;
+        margin: 0 0 var(--space-md);
     }
     :deep(ul),
     :deep(ol) {
         display: block;
-        padding-left: 24px;
+        padding-left: var(--space-xxl);
     }
     :deep(ul) {
         list-style: disc;
@@ -107,8 +107,8 @@ const html = computed(() =>
     }
     :deep(th),
     :deep(td) {
-        padding: 4px 10px;
-        border: 1px solid rgba(255, 255, 255, 0.2);
+        padding: var(--space-sm) var(--space-md);
+        border: 1px solid var(--line-strong);
         text-align: left;
     }
 }

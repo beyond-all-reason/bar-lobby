@@ -53,7 +53,7 @@ defineExpose({ postpone: () => run(() => legalLogic.postpone(props.document)) })
 .document {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-md);
     width: min(800px, 80vw);
     min-height: 0;
 }
@@ -62,23 +62,23 @@ defineExpose({ postpone: () => run(() => legalLogic.postpone(props.document)) })
     display: block;
     height: 50vh;
     overflow-y: auto;
-    padding: 16px 20px;
-    background: rgba(0, 0, 0, 0.5);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: var(--space-lg) var(--space-xl);
+    background: var(--scrim-3);
+    border: 1px solid var(--line-strong);
 }
 
 .note {
-    color: rgb(255, 183, 77);
+    color: var(--state-limited);
 }
 
 .failure {
-    color: rgb(239, 83, 80);
+    color: var(--accent-danger-text);
 }
 
 .buttons {
     display: flex;
     flex-direction: row;
     justify-content: center;
-    gap: 12px;
+    gap: var(--space-md);
 }
 </style>

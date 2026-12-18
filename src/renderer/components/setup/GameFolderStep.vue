@@ -71,6 +71,6 @@ async function confirm() {
 }
 
 .failure {
-    color: rgb(239, 83, 80);
+    color: var(--accent-danger-text);
 }
 </style>

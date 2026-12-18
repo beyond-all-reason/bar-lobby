@@ -69,6 +69,6 @@ function skip() {
 .buttons {
     display: flex;
     flex-direction: row;
-    gap: 12px;
+    gap: var(--space-md);
 }
 </style>

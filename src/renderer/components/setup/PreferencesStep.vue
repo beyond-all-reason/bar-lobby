@@ -95,18 +95,18 @@ function done() {
 .preferences {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-md);
     width: min(640px, 80vw);
 }
 
 .section-header {
-    margin-top: 8px;
-    font-size: 11px;
+    margin-top: var(--space-md);
+    font-size: var(--font-size-11);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--letter-spacing-wide);
     opacity: 0.5;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line-strong);
+    padding-bottom: var(--space-sm);
 }
 
 .gridform {
@@ -115,6 +115,6 @@ function done() {
 
 .continue {
     align-self: center;
-    margin-top: 12px;
+    margin-top: var(--space-md);
 }
 </style>
