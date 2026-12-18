@@ -155,12 +155,17 @@ SPDX-License-Identifier: MIT
                         <small v-else-if="deleteSavesError" class="path-error">{{ t(deleteSavesError) }}</small>
                     </div>
 
-                    <template v-if="settingsStore.devMode && linkStatus.supported">
+                    <template v-if="linkStatus.supported">
                         <div class="section-header">{{ t("lobby.navbar.settings.sectionAccount") }}</div>
 
                         <div>{{ t("lobby.navbar.settings.linkAccountLabel") }}</div>
-                        <small v-if="linkStatus.linked">{{ t("lobby.navbar.settings.accountLinked") }}</small>
-                        <Button v-else class="slim" @click="linkAccount">{{ t("lobby.navbar.settings.linkAccount") }}</Button>
+                        <!-- Linked is what this profile recorded: the server doesn't say. -->
+                        <div class="flex-col gap-sm">
+                            <Button class="slim" :disabled="linkStatus.linked" @click="linkAccount">{{
+                                t("lobby.navbar.settings.linkAccount")
+                            }}</Button>
+                            <small v-if="linkStatus.linked">{{ t("lobby.navbar.settings.accountLinked") }}</small>
+                        </div>
                     </template>
 
                     <div>{{ t("lobby.navbar.settings.resetSettingsLabel") }}</div>
