@@ -11,81 +11,90 @@ SPDX-License-Identifier: MIT
                 <Playerlist />
             </div>
             <div class="options">
-                <MapBattlePreview :map="battleStore.battleOptions.map" :map-options="battleStore.battleOptions.mapOptions" />
-                <div class="flex-row flex-space-between">
-                    <div class="flex-row gap-lg flex-center-items">
-                        <div class="flex-row flex-center-items gap-sm">
-                            <Icon :icon="personIcon" />{{ map?.playerCountMin }} - {{ map?.playerCountMax }}
-                        </div>
-                        <div class="flex-row flex-center-items gap-sm">
-                            <Icon :icon="gridIcon" />{{ map?.mapWidth }} x {{ map?.mapHeight }}
-                        </div>
-                    </div>
-                    <div class="flex-row flex-justify-end">
-                        <div class="flex-row flex-center-items gap-sm">
-                            <TerrainIcon v-for="terrain in map?.terrain" :terrain="terrain" v-bind:key="terrain" />
-                        </div>
-                    </div>
-                </div>
-                <div class="flex-row gap-md">
-                    <Select
-                        :modelValue="battleStore.battleOptions.map"
-                        :options="mapListOptions"
-                        data-key="springName"
-                        label="Map"
-                        optionLabel="springName"
-                        :filter="true"
-                        class="fullwidth"
-                        @update:model-value="onMapSelected"
-                    />
-                    <Button v-tooltip.left="'Open map selector'" @click="openMapList">
-                        <Icon :icon="listIcon" height="23" />
-                    </Button>
-                    <Button v-tooltip.left="'Configure map options'" @click="openMapOptions">
-                        <Icon :icon="cogIcon" height="23" />
-                    </Button>
-                    <MapListModal
-                        v-model="mapListOpen"
-                        :title="t('lobby.components.battle.offlineBattleComponent.maps')"
-                        @map-selected="onMapSelected"
-                    />
-                    <MapOptionsModal
-                        v-if="battleStore.battleOptions.map"
-                        v-model="mapOptionsOpen"
+                <!-- What gives way in a short window: the map preview gives up height first, and what still does not fit
+                scrolls. The start button stands outside it, so it is always in view. -->
+                <div class="options-body">
+                    <MapBattlePreview
+                        class="map-preview"
+                        shrinkable
                         :map="battleStore.battleOptions.map"
                         :map-options="battleStore.battleOptions.mapOptions"
-                        :teams="battleStore.teams"
-                        @update:map-options="battleStore.battleOptions.mapOptions = $event"
-                        @add-team="battleActions.addTeam"
-                        @remove-team="battleActions.removeTeam"
                     />
+                    <div class="flex-row flex-space-between">
+                        <div class="flex-row gap-lg flex-center-items">
+                            <div class="flex-row flex-center-items gap-sm">
+                                <Icon :icon="personIcon" />{{ map?.playerCountMin }} - {{ map?.playerCountMax }}
+                            </div>
+                            <div class="flex-row flex-center-items gap-sm">
+                                <Icon :icon="gridIcon" />{{ map?.mapWidth }} x {{ map?.mapHeight }}
+                            </div>
+                        </div>
+                        <div class="flex-row flex-justify-end">
+                            <div class="flex-row flex-center-items gap-sm">
+                                <TerrainIcon v-for="terrain in map?.terrain" :terrain="terrain" v-bind:key="terrain" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex-row gap-md">
+                        <Select
+                            :modelValue="battleStore.battleOptions.map"
+                            :options="mapListOptions"
+                            data-key="springName"
+                            label="Map"
+                            optionLabel="springName"
+                            :filter="true"
+                            class="fullwidth"
+                            @update:model-value="onMapSelected"
+                        />
+                        <Button v-tooltip.left="'Open map selector'" @click="openMapList">
+                            <Icon :icon="listIcon" height="23" />
+                        </Button>
+                        <Button v-tooltip.left="'Configure map options'" @click="openMapOptions">
+                            <Icon :icon="cogIcon" height="23" />
+                        </Button>
+                        <MapListModal
+                            v-model="mapListOpen"
+                            :title="t('lobby.components.battle.offlineBattleComponent.maps')"
+                            @map-selected="onMapSelected"
+                        />
+                        <MapOptionsModal
+                            v-if="battleStore.battleOptions.map"
+                            v-model="mapOptionsOpen"
+                            :map="battleStore.battleOptions.map"
+                            :map-options="battleStore.battleOptions.mapOptions"
+                            :teams="battleStore.teams"
+                            @update:map-options="battleStore.battleOptions.mapOptions = $event"
+                            @add-team="battleActions.addTeam"
+                            @remove-team="battleActions.removeTeam"
+                        />
+                    </div>
+                    <GameModeComponent class="game-mode" />
+                    <div v-if="settingsStore.devMode">
+                        <Select
+                            :modelValue="battleStore.battleOptions.gameVersion"
+                            :options="gameListOptions"
+                            optionLabel="gameVersion"
+                            optionValue="gameVersion"
+                            label="Game"
+                            :filter="true"
+                            :placeholder="battleStore.battleOptions.gameVersion"
+                            @update:model-value="onGameSelected"
+                        />
+                    </div>
+                    <div v-if="settingsStore.devMode">
+                        <Select
+                            :modelValue="enginesStore.selectedEngineVersion"
+                            @update:model-value="selectEngineVersion"
+                            :options="installedEngineVersions"
+                            data-key="id"
+                            optionLabel="id"
+                            label="Engine"
+                            :filter="true"
+                            class="fullwidth"
+                        />
+                    </div>
                 </div>
-                <GameModeComponent />
-                <div v-if="settingsStore.devMode">
-                    <Select
-                        :modelValue="battleStore.battleOptions.gameVersion"
-                        :options="gameListOptions"
-                        optionLabel="gameVersion"
-                        optionValue="gameVersion"
-                        label="Game"
-                        :filter="true"
-                        :placeholder="battleStore.battleOptions.gameVersion"
-                        @update:model-value="onGameSelected"
-                    />
-                </div>
-                <div v-if="settingsStore.devMode">
-                    <Select
-                        :modelValue="enginesStore.selectedEngineVersion"
-                        @update:model-value="selectEngineVersion"
-                        :options="installedEngineVersions"
-                        data-key="id"
-                        optionLabel="id"
-                        label="Engine"
-                        :filter="true"
-                        class="fullwidth"
-                    />
-                </div>
-                <div class="flex-row flex-bottom gap-md flex-grow">
+                <div class="start flex-row gap-md">
                     <div class="fullwidth" v-if="map">
                         <Button v-if="gameStore.status === GameStatus.LOADING" class="fullwidth gray flex-grow" disabled>{{
                             t("lobby.components.battle.offlineBattleComponent.gameIsStarting")
@@ -196,7 +205,33 @@ function onMapSelected(map: MapData) {
     flex-direction: column;
     gap: var(--space-md);
     height: 100%;
+    min-height: 0;
     width: 400px;
+}
+// Everything above the start button. It takes the height the button leaves and never more, so the button cannot be
+// pushed down behind the bottom bar. Inside it the game mode's options take the room to spare; with none to spare the
+// map preview gives up height, down to its least; and what still does not fit scrolls here.
+.options-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    > * {
+        flex: none;
+    }
+    > .map-preview {
+        flex: 0 1 auto;
+        min-height: var(--map-preview-min-height);
+    }
+    > .game-mode {
+        flex: 1 0 0;
+        height: auto;
+    }
+}
+.start {
+    flex: none;
 }
 .main-content {
     display: flex;

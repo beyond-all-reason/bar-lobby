@@ -9,8 +9,12 @@
 import * as THREE from "three";
 import type { Decoded, Strip } from "./decode";
 
-/** Ask the decoder for strips of about this many pixels each. One takes a few milliseconds to send. */
-export const STRIP_PIXELS = 1 << 21;
+/**
+ * Ask the decoder for strips of about this many pixels each. One takes about a millisecond to send: small enough that
+ * one goes inside a frame of a 240 Hz display without that frame being late. Strips four times this size took 3 to
+ * 7 ms each, and every frame they were sent in was one or two refreshes late.
+ */
+export const STRIP_PIXELS = 1 << 19;
 
 /**
  * A texture the size of a decoded picture, with room on the graphics card but nothing in it until its strips are

@@ -14,15 +14,16 @@
 //
 // The interface does not wait for the scene to arrive. What belongs at a placement is drawn as soon as the scene is
 // headed there, with the camera still on its way behind it, and whatever the player does next re-aims the camera at
-// the newest placement. One thing only keeps it back: faster-than-light on a trip between bodies (see
-// interfaceShown). A held trip keeps it back too, for the caller that asked for the hold.
+// the newest placement. One thing only keeps it back: faster-than-light on a trip out to another body (see
+// interfaceShown). The way back to the landing shot is never kept back. A held trip keeps it back too, for the
+// caller that asked for the hold.
 
 import { computed, reactive, readonly, watch } from "vue";
 import type { Component } from "vue";
 import { currentBackground } from "@renderer/logic/background";
 import { brandingLogic } from "@renderer/logic/branding";
 import { sceneDriver } from "@renderer/logic/scene-driver";
-import type { SceneDriver } from "@renderer/logic/scene-driver";
+import type { SceneDriver, SceneMark } from "@renderer/logic/scene-driver";
 
 /** A named shot of a body, at a site on it if it has sites. */
 export interface Placement {
@@ -71,6 +72,10 @@ export function sceneCanvas(): { component: Component; key: string | undefined }
  * trip that has the effect sets off until the effect has gone from the screen. It is false while the camera settles
  * in after it, on every move that has none (within one body, or between its sites), and at rest. Still pictures have
  * no faster-than-light, and it is always false.
+ *
+ * `mark` is where the site on show is marked on screen, for what is drawn beside the mark: see SceneMark. The mark
+ * is part of what a driver draws, on the planet itself. It is null whenever there is none to be seen, and always
+ * with still pictures, which have no place to mark: what stands beside a mark is then not drawn either.
  */
 export const scene = readonly(
     reactive({
@@ -78,6 +83,7 @@ export const scene = readonly(
         phase: computed<ScenePhase>(() => (driving.value ? driving.value.report.value.phase : pictured.phase)),
         approach: computed<number>(() => (driving.value ? driving.value.report.value.approach : 1)),
         travelling: computed<boolean>(() => (driving.value ? driving.value.report.value.travelling : false)),
+        mark: computed<SceneMark | null>(() => driving.value?.mark?.value ?? null),
     })
 );
 
@@ -88,14 +94,19 @@ export function same(a: Placement | null | undefined, b: Placement | null | unde
 }
 
 /**
- * Whether the interface that belongs at a placement is drawn: the scene is there or headed there, and it is not
- * travelling through faster-than-light on the way. It does not wait for the camera to arrive. A trip between bodies
- * so shows nothing from setting off until its faster-than-light has cleared, and then the interface of where it is
- * going while the camera settles in; any other move shows it at once. Nothing is drawn over a held trip: it is
- * waiting on the caller that holds it.
+ * Whether the interface that belongs at a placement is drawn: the scene is there or headed there, and
+ * faster-than-light is not keeping it back on the way. It does not wait for the camera to arrive. A trip out to
+ * another body so shows nothing from setting off until its faster-than-light has cleared, and then the interface of
+ * where it is going while the camera settles in; any other move shows it at once. Nothing is drawn over a held trip:
+ * it is waiting on the caller that holds it.
+ *
+ * The way back to the landing shot is never kept back by faster-than-light. A trip out is part of what is told at
+ * the place it goes to, and nothing is drawn over its effect; the way back is the player leaving, and the screens
+ * they are going back to are up from the moment the camera sets off, whatever the effect is doing behind them.
  */
 export function interfaceShown(at: Placement | null | undefined): boolean {
-    return same(scene.to, at) && !scene.travelling && scene.phase !== "held";
+    const keptBack = scene.travelling && scene.to?.shot !== LANDING;
+    return same(scene.to, at) && !keptBack && scene.phase !== "held";
 }
 
 const pictures: { menu?: string; campaign?: string } = {};

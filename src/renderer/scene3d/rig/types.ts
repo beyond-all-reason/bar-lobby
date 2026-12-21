@@ -62,6 +62,12 @@ export interface Shot {
     roll?: number;
     /** Where the target sits on screen: [0,0] the middle, [-1,0] the left edge, [0,1] the top edge. */
     hero?: Vec2;
+    /**
+     * Where the sun stands for this shot, in place of the scene's usual: degrees above the horizon at the site looked
+     * at, and degrees round its compass from north towards west. A shot that looks across ground far from its site,
+     * or wants long shadows, sets its own. Either may be left out.
+     */
+    sun?: { height?: number; bearing?: number };
 }
 
 export interface ShotsFile {
@@ -243,6 +249,11 @@ export interface CameraState extends CameraMotion {
 export interface CameraPath {
     duration: number;
     at(t: number): CameraState;
+    /**
+     * The faster-than-light level alone at a time, the same number as `at(t).ftl`, for a planner that can give it
+     * without working out the whole camera. Whoever only needs the level asks here first.
+     */
+    ftl?(t: number): number;
 }
 
 /** Something the camera must not fly through. */

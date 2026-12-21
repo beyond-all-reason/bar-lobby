@@ -16,12 +16,15 @@ name, and the log. Each hint is a button that does what its key does.
   conversation waits: the other two hints are not drawn and their keys do nothing. With no line shown yet there is
   nothing to log, and no LOG hint.
 
+Once the conversation is `over` there is nothing left to step through or skip: those two hints go and their keys do
+nothing. LOG stays, as the one place left to read the conversation, and lists every line it is given.
+
 The keys are this screen's for as long as it is drawn (see useScreenKeys). Structure only; every value is a token.
 -->
 
 <template>
     <div class="hints">
-        <template v-if="!logOpen">
+        <template v-if="!logOpen && !over">
             <button class="hint" type="button" @click="emit('next')">
                 {{ t("lobby.campaignFlow.nextLine") }} <UiKeyHint>{{ t("lobby.campaignFlow.keySpace") }}</UiKeyHint>
             </button>
@@ -62,10 +65,12 @@ import { useScreenKeys } from "@renderer/composables/useScreenKeys";
 import { useTypedI18n } from "@renderer/i18n";
 
 const props = defineProps<{
-    // The lines shown so far, in order: what the log lists.
+    // What the log lists, in order: the lines shown so far, or all of them once the conversation is over.
     lines: readonly { name: string; line: string }[];
-    // What the skip hint says.
-    skipLabel: string;
+    // What the skip hint says. Not needed for a conversation that is over, which has no skip hint.
+    skipLabel?: string;
+    // The conversation has been said to its end, or skipped.
+    over?: boolean;
 }>();
 const emit = defineEmits<{ next: []; skip: [] }>();
 
@@ -92,11 +97,11 @@ watch(
 
 useScreenKeys({
     Space: () => {
-        if (logOpen.value) return false;
+        if (logOpen.value || props.over) return false;
         emit("next");
     },
     B: () => {
-        if (logOpen.value) return false;
+        if (logOpen.value || props.over) return false;
         emit("skip");
     },
     L: () => {
@@ -113,7 +118,9 @@ useScreenKeys({
 <style lang="scss" scoped>
 .hints {
     position: absolute;
-    right: var(--briefing-hints-right);
+    // Settings stands in the window's top right corner at the window's own scale, whatever the stage's. The hints
+    // stop short of it: at the design's inset where that is clear of it, and further in where it is not.
+    right: max(var(--briefing-hints-right), calc(var(--top-settings-reserve) / var(--stage-scale, 1)));
     top: var(--briefing-hints-top);
     // Over the log's dimming, so LOG can be pressed to close it.
     z-index: 2;

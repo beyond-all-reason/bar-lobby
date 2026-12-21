@@ -18,8 +18,15 @@ again to show it.
 Nothing is written to the branding pack. The styles are the pack's until the client closes or "Back to the pack's" is
 pressed; "Copy style" gives the style on show as the text its entry in the pack's styles.json would be.
 
-One setting is not a style's: how tall the ground of a planet's region mesh stands (see regionTuning.ts). It shows
-when a planet with such a mesh has been built, and goes back to the pack's value with the same button.
+Some settings are not a style's but a planet's: its clouds, and the look of the planet on show, which is how tall its
+ground stands and its air (see planetTuning.ts). The look has a slider for each setting, the client's own Range
+control on one slim line with the setting's name (see SettingRow), for the planet the camera is at once it has been
+built, and a change shows on the planet's next frame. Its settings are under small headings that fold shut, and the
+two that few planets use start shut. A setting that is not as the pack has it is marked by its name. The
+colour of its sky is set by two of them, a hue and how pure it is, and so are the colours of the two things a planet's
+air has only if asked for: an absorber and an airglow, each off until its first slider is raised. "Copy look" gives the
+look as the text to paste into that planet's planet.json, and the button that puts the styles back puts every planet
+back to its file's look.
 -->
 
 <template>
@@ -37,26 +44,35 @@ when a planet with such a mesh has been built, and goes back to the pack's value
             <p v-if="!working || !active" class="hint">{{ say("camera.noScene") }}</p>
             <template v-else>
                 <h2>{{ say("camera.style") }}</h2>
-                <div class="line">
+                <div class="line styles">
                     <button
                         v-for="style in working.styles"
                         :key="style.id"
+                        v-tooltip.bottom="tipOf(noteOf(style))"
                         class="chip"
                         :class="{ on: style.id === working.active }"
-                        :title="noteOf(style)"
                         @click="working.active = style.id"
                     >
                         {{ style.label }}
                     </button>
                 </div>
-                <div class="line">
-                    <button class="chip" @click="planetDirector.replay()">{{ say("camera.replay") }}</button>
+                <div class="line actions">
+                    <button v-tooltip.bottom="tipOf(say('camera.replayHint'))" class="chip" @click="planetDirector.replay()">
+                        {{ say("camera.replay") }}
+                    </button>
+                    <button
+                        v-tooltip.bottom="tipOf(say('camera.replayOnChangeHint'))"
+                        class="chip"
+                        :class="{ on: replayOnChange }"
+                        @click="replayOnChange = !replayOnChange"
+                    >
+                        {{ say("camera.replayOnChange") }}
+                    </button>
                     <button class="chip" @click="copy">
                         {{ say(copied ? "camera.copied" : "camera.copy") }}
                     </button>
-                    <button class="chip" @click="restore">{{ say("camera.restore") }}</button>
-                    <button class="chip" :class="{ on: replayOnChange }" @click="replayOnChange = !replayOnChange">
-                        {{ say("camera.replayOnChange") }}
+                    <button v-tooltip.bottom="tipOf(say('camera.restoreHint'))" class="chip" @click="restore">
+                        {{ say("camera.restore") }}
                     </button>
                 </div>
 
@@ -72,20 +88,20 @@ when a planet with such a mesh has been built, and goes back to the pack's value
                             <span>{{ say("camera.clouds") }}</span>
                             <button
                                 class="chip"
-                                :class="{ on: regionTuning.clouds }"
-                                @click.prevent="regionTuning.clouds = !regionTuning.clouds"
+                                :class="{ on: planetTuning.clouds }"
+                                @click.prevent="planetTuning.clouds = !planetTuning.clouds"
                             >
-                                {{ regionTuning.clouds ? "on" : "off" }}
+                                {{ planetTuning.clouds ? "on" : "off" }}
                             </button>
                         </label>
                         <label>
                             <span>{{ say("camera.cloudDetail") }}</span>
                             <button
                                 class="chip"
-                                :class="{ on: regionTuning.cloudDetail }"
-                                @click.prevent="regionTuning.cloudDetail = !regionTuning.cloudDetail"
+                                :class="{ on: planetTuning.cloudDetail }"
+                                @click.prevent="planetTuning.cloudDetail = !planetTuning.cloudDetail"
                             >
-                                {{ regionTuning.cloudDetail ? "on" : "off" }}
+                                {{ planetTuning.cloudDetail ? "on" : "off" }}
                             </button>
                         </label>
                         <label>
@@ -93,33 +109,54 @@ when a planet with such a mesh has been built, and goes back to the pack's value
                             <input
                                 class="box"
                                 type="number"
-                                :value="Math.round((regionTuning.cloudHeight ?? CLOUD_DETAIL.slab.deep) * 100000) / 100"
-                                min="0.2"
+                                :value="Math.round((planetTuning.cloudHeight ?? CLOUD_DETAIL.slab.deep) * 100000) / 100"
+                                min="0.05"
                                 max="20"
-                                step="0.5"
+                                step="0.25"
                                 @change="setCloudHeight(Number(($event.target as HTMLInputElement).value))"
                             />
                         </label>
                     </div>
                 </section>
 
-                <!-- A planet's region mesh, if one is on show: how tall its ground stands, live. Not part of a style. -->
-                <section v-if="regionTuning.fromPack !== null">
-                    <h2>{{ say("camera.region") }}</h2>
-                    <div class="dials">
-                        <label>
-                            <span>{{ say("camera.groundHeight") }}</span>
-                            <input
-                                class="box"
-                                type="number"
-                                :value="regionTuning.heightScale ?? regionTuning.fromPack"
-                                min="0"
-                                max="8"
-                                step="0.05"
-                                @change="setGroundHeight(Number(($event.target as HTMLInputElement).value))"
-                            />
-                        </label>
-                    </div>
+                <!-- The look of the planet on show: how tall its ground stands and its air, live. Not part of a style. -->
+                <section v-if="planet">
+                    <h2 class="fold" @click="open.look = !open.look">
+                        {{ say("camera.look", { planet: planet.name }) }}
+                        <span class="end">
+                            <button v-tooltip.right="tipOf(say('camera.lookGoes'))" class="chip" @click.stop="copyLookText">
+                                {{ say(copiedLook ? "camera.copied" : "camera.copyLook") }}
+                            </button>
+                            <span>{{ open.look ? "−" : "+" }}</span>
+                        </span>
+                    </h2>
+                    <template v-if="open.look">
+                        <template v-for="group in lookGroups" :key="group.id">
+                            <h3 :data-group="group.id" @click="open[`look.${group.id}`] = !open[`look.${group.id}`]">
+                                <span class="label">{{ say(`camera.lookGroups.${group.id}`) }}</span>
+                                <span v-if="group.colour" class="sky">
+                                    <i class="swatch" :style="{ background: group.colour }"></i>
+                                    {{ group.colour }}
+                                </span>
+                                <span class="mark">{{ open[`look.${group.id}`] ? "−" : "+" }}</span>
+                            </h3>
+                            <div v-if="open[`look.${group.id}`]" class="looks">
+                                <SettingRow
+                                    v-for="dial in group.dials"
+                                    :key="dial.key"
+                                    :name="dial.label"
+                                    :hint="dial.hint"
+                                    :changed="dial.changed"
+                                    :modelValue="dial.value"
+                                    :min="dial.min"
+                                    :max="dial.max"
+                                    :step="dial.step"
+                                    :data-look="dial.key"
+                                    @update:modelValue="(to: number) => setLook(dial, to)"
+                                />
+                            </div>
+                        </template>
+                    </template>
                 </section>
 
                 <section v-for="section in sections" :key="section.id">
@@ -129,8 +166,8 @@ when a planet with such a mesh has been built, and goes back to the pack's value
                     </h2>
                     <template v-if="open[section.id]">
                         <div class="dials">
-                            <label v-for="lever in section.levers" :key="lever.key" :title="lever.hint">
-                                <span>{{ lever.label }}</span>
+                            <label v-for="lever in section.levers" :key="lever.key" :class="{ changed: lever.changed }">
+                                <span v-tooltip.right="tipOf(lever.hint)">{{ lever.label }}</span>
                                 <button
                                     v-if="lever.kind === 'tick'"
                                     class="chip"
@@ -158,9 +195,9 @@ when a planet with such a mesh has been built, and goes back to the pack's value
                                 />
                             </label>
                         </div>
-                        <div v-for="easing in section.easings" :key="easing.key" class="easing" :title="easing.hint">
+                        <div v-for="easing in section.easings" :key="easing.key" class="easing">
                             <div class="line">
-                                <span>{{ easing.label }}</span>
+                                <span v-tooltip.right="tipOf(easing.hint)">{{ easing.label }}</span>
                                 <button
                                     v-for="preset in easing.presets"
                                     :key="preset.label"
@@ -171,12 +208,16 @@ when a planet with such a mesh has been built, and goes back to the pack's value
                                     {{ preset.label }}
                                 </button>
                             </div>
-                            <svg class="easing-plot" viewBox="0 0 100 60" preserveAspectRatio="none">
+                            <svg
+                                v-tooltip.right="tipOf(say('camera.easingKey'))"
+                                class="easing-plot"
+                                viewBox="0 0 100 60"
+                                preserveAspectRatio="none"
+                            >
                                 <line x1="0" y1="58" x2="100" y2="58" class="easing-axis" />
                                 <polyline :points="easingRatePlot(easing.handles)" class="easing-rate" />
                                 <polyline :points="easingPlot(easing.handles)" class="easing-curve" />
                             </svg>
-                            <p class="hint">{{ say("camera.easingKey") }}</p>
                             <div class="dials handles">
                                 <label v-for="(name, index) in HANDLES" :key="name">
                                     <span>{{ name }}</span>
@@ -205,12 +246,17 @@ when a planet with such a mesh has been built, and goes back to the pack's value
 <script lang="ts" setup>
 import { Icon } from "@iconify/vue";
 import closeThick from "@iconify-icons/mdi/close-thick";
+import vTooltip from "primevue/tooltip";
 import { computed, reactive, ref, watch } from "vue";
 import MoveCharts from "@renderer/scene3d/dev/MoveCharts.vue";
+import SettingRow from "@renderer/scene3d/dev/SettingRow.vue";
 import { say } from "@renderer/scene3d/dev/text";
 import { planetDirector } from "@renderer/scene3d/director";
-import { regionTuning } from "@renderer/scene3d/regionTuning";
+import { planetTuning } from "@renderer/scene3d/planetTuning";
+import { skyColour, skyHue } from "@renderer/scene3d/stage/planet/atmosphere";
 import { CLOUD_DETAIL } from "@renderer/scene3d/stage/planet/cloudDetail";
+import { LOOK_LIMITS, copyLook, lookText } from "@renderer/scene3d/stage/planet/look";
+import type { PlanetLook } from "@renderer/scene3d/stage/planet/look";
 import { easingCurve } from "@renderer/scene3d/rig";
 import type { Style, StylesFile } from "@renderer/scene3d/rig";
 
@@ -229,6 +275,8 @@ interface Lever {
     hint: string;
     kind: "number" | "tick" | "text";
     value: Value;
+    /** Whether it is not as the pack's own style has it. */
+    changed: boolean;
     min: number;
     max: number;
     step: number;
@@ -476,8 +524,13 @@ const copied = ref(false);
 /** With no move playing, a change plays the last move again to show itself. */
 const replayOnChange = ref(true);
 let replayLater: ReturnType<typeof setTimeout> | undefined;
-/** Which headings are unfolded. How the camera moves is what is tuned most, so it starts open. */
-const open = reactive<Record<string, boolean>>({ movement: true });
+/**
+ * Which headings are unfolded. How the camera moves is what is tuned most, so of a style's headings it alone starts
+ * open. A planet's look starts open but for the two things few planets' air has, the absorber and the airglow.
+ */
+const open = reactive<Record<string, boolean>>({ movement: true, look: true, "look.ground": true, "look.sky": true, "look.air": true });
+/** A hint as the tooltip takes it, in the development panels' own size. Nothing for a setting with nothing to say. */
+const tipOf = (value: string) => (value ? { value, class: "scene-dev-tip" } : undefined);
 /** Whether the column of charts is shown, remembered between runs. */
 const charts = ref(localStorage.getItem("sceneCamera.charts") === "on");
 
@@ -523,9 +576,11 @@ const read = (from: unknown, path: string[]): unknown =>
 function leverOf(style: Style, dotted: string): Lever[] {
     const path = dotted.split(".");
     const value = read(style, path) ?? LEFT_OUT[dotted];
+    const packsOwn = packs.value?.styles.find((own) => own.id === style.id);
+    const changed = !!packsOwn && (read(packsOwn, path) ?? LEFT_OUT[dotted]) !== value;
     const [label, range, hint] = (DIALS[dotted] ?? `${worded(path.at(-1)!)} | 0, 1, 0.05 | `).split(" | ");
     const [min, max, step] = range.split(", ").map(Number);
-    const base = { key: dotted, path, label, hint, min, max, step };
+    const base = { key: dotted, path, label, hint, min, max, step, changed };
     if (typeof value === "boolean") return [{ ...base, kind: "tick", value }];
     if (typeof value === "string") return [{ ...base, kind: "text", value }];
     if (typeof value !== "number") return [];
@@ -600,19 +655,289 @@ function easingRatePlot(handles: Handles): string {
 
 /** The cloud layer's height, typed in as thousandths of the planet's radius. */
 function setCloudHeight(to: number) {
-    if (Number.isFinite(to)) regionTuning.cloudHeight = Math.min(20, Math.max(0.2, to)) / 1000;
+    if (Number.isFinite(to)) planetTuning.cloudHeight = Math.min(20, Math.max(0.05, to)) / 1000;
 }
 
-function setGroundHeight(to: number) {
-    if (Number.isFinite(to)) regionTuning.heightScale = Math.min(8, Math.max(0, to));
+/** The planet on show, once it has been built: the one the camera is at, or is going to. */
+const planetId = computed(() => planetDirector.body.value);
+const planet = computed(() => (planetId.value ? planetTuning.planets[planetId.value] : undefined));
+/** Its look as it is drawn: what was set here, else what its file gave. */
+const lookOnShow = computed<PlanetLook | undefined>(
+    () => (planetId.value ? planetTuning.set[planetId.value] : undefined) ?? planet.value?.fromPack
+);
+const copiedLook = ref(false);
+
+/** One setting of a planet's look, as its slider and box have it. */
+interface LookDial {
+    key: LookKey;
+    label: string;
+    hint: string;
+    value: number;
+    /** Whether it is not as the planet's file has it. */
+    changed: boolean;
+    min: number;
+    max: number;
+    step: number;
+    /** How many of the box's units make one of the setting's own. */
+    shown: number;
+    write: (look: PlanetLook, to: number) => void;
+}
+type LookKey =
+    | "terrainHeight"
+    | "regionHeightScale"
+    | "skyHue"
+    | "skyPurity"
+    | "airAmount"
+    | "airHaze"
+    | "airDepth"
+    | "airGlow"
+    | "airSunset"
+    | "absorbHue"
+    | "absorbPurity"
+    | "absorbAmount"
+    | "airglowHue"
+    | "airglowPurity"
+    | "airglowStrength"
+    | "airglowHeight"
+    | "airglowThickness"
+    | "airglowDay";
+type LookGroup = "ground" | "sky" | "air" | "absorb" | "airglow";
+const LOOK_GROUPS: readonly LookGroup[] = ["ground", "sky", "air", "absorb", "airglow"];
+
+/** The colours of a planet's air that are set by a hue and a purity: where each is kept in a look. */
+type AirColour = "sky" | "absorb" | "airglow";
+const AIR_COLOURS: Record<AirColour, { read: (look: PlanetLook) => string; write: (look: PlanetLook, colour: string) => void }> = {
+    sky: { read: (look) => look.air.colour, write: (look, colour) => (look.air.colour = colour) },
+    absorb: { read: (look) => look.air.absorb.colour, write: (look, colour) => (look.air.absorb.colour = colour) },
+    airglow: { read: (look) => look.air.airglow.colour, write: (look, colour) => (look.air.airglow.colour = colour) },
+};
+/** The colour a heading shows beside it, if its group is one that sets a colour. */
+const colourOf = (group: LookGroup, look: PlanetLook): string | undefined =>
+    group in AIR_COLOURS ? AIR_COLOURS[group as AirColour].read(look) : undefined;
+
+/**
+ * A colour's two sliders stand for one colour, and a colour does not always give both back: white has no hue, and a
+ * colour kept as "#rrggbb" gives its hue back a little off. So what the sliders were last set to is kept here, by
+ * planet and by which colour, and shown for as long as the colour is still the one they made.
+ */
+const hueSet = reactive<Record<string, { hue: number; purity: number; colour: string }>>({});
+function hueOf(which: AirColour, look: PlanetLook): { hue: number; purity: number } {
+    const colour = AIR_COLOURS[which].read(look);
+    const set = hueSet[`${planetId.value}/${which}`];
+    return set && set.colour === colour ? set : skyHue(colour);
+}
+function setHue(which: AirColour, look: PlanetLook, to: { hue?: number; purity?: number }) {
+    const { hue, purity } = { ...hueOf(which, look), ...to };
+    const colour = skyColour(hue, purity);
+    AIR_COLOURS[which].write(look, colour);
+    hueSet[`${planetId.value}/${which}`] = { hue, purity, colour };
+}
+/** The two sliders of one of the air's colours. */
+const hueDials = (which: AirColour, group: LookGroup): (typeof LOOK_DIALS)[number][] => [
+    {
+        key: `${which}Hue`,
+        group,
+        has: "air",
+        range: [0, 360],
+        step: 1,
+        read: (look) => hueOf(which, look).hue,
+        write: (look, hue) => setHue(which, look, { hue }),
+    },
+    {
+        key: `${which}Purity`,
+        group,
+        has: "air",
+        range: [0, 1],
+        step: 0.01,
+        read: (look) => hueOf(which, look).purity,
+        write: (look, purity) => setHue(which, look, { purity }),
+    },
+];
+
+// The settings of a planet's look, a line each: under which heading, which planets have it, the slider's range (a
+// file's figure beyond it widens it), its step, how many of the box's units make one of its own, and where it is kept.
+const LOOK_DIALS: {
+    key: LookKey;
+    group: LookGroup;
+    has: "ground" | "regionMesh" | "air";
+    range: readonly [number, number];
+    step: number;
+    shown?: number;
+    read: (look: PlanetLook) => number;
+    write: (look: PlanetLook, to: number) => void;
+}[] = [
+    {
+        key: "terrainHeight",
+        group: "ground",
+        has: "ground",
+        range: LOOK_LIMITS.terrainHeight,
+        step: 0.01,
+        read: (look) => look.terrainHeight,
+        write: (look, to) => (look.terrainHeight = to),
+    },
+    // The slider stops well short of the most a file may ask for, so that the small figures can be set finely.
+    {
+        key: "regionHeightScale",
+        group: "ground",
+        has: "regionMesh",
+        range: [0, 2],
+        step: 0.01,
+        read: (look) => look.regionHeightScale,
+        write: (look, to) => (look.regionHeightScale = to),
+    },
+    ...hueDials("sky", "sky"),
+    {
+        key: "airSunset",
+        group: "sky",
+        has: "air",
+        range: LOOK_LIMITS.air.sunset,
+        step: 0.05,
+        read: (look) => look.air.sunset,
+        write: (look, to) => (look.air.sunset = to),
+    },
+    {
+        key: "airAmount",
+        group: "air",
+        has: "air",
+        range: [0, 40],
+        step: 0.1,
+        read: (look) => look.air.amount,
+        write: (look, to) => (look.air.amount = to),
+    },
+    {
+        key: "airHaze",
+        group: "air",
+        has: "air",
+        range: [0, 4],
+        step: 0.05,
+        read: (look) => look.air.haze,
+        write: (look, to) => (look.air.haze = to),
+    },
+    // Typed in as thousandths of the planet's radius, as the cloud layer's height is.
+    {
+        key: "airDepth",
+        group: "air",
+        has: "air",
+        range: [2, 100],
+        step: 1,
+        shown: 1000,
+        read: (look) => look.air.depth,
+        write: (look, to) => (look.air.depth = to),
+    },
+    {
+        key: "airGlow",
+        group: "air",
+        has: "air",
+        range: [0, 4],
+        step: 0.05,
+        read: (look) => look.air.glow,
+        write: (look, to) => (look.air.glow = to),
+    },
+    // Something in the air that takes part of the light out of long beams. None until its amount is raised.
+    {
+        key: "absorbAmount",
+        group: "absorb",
+        has: "air",
+        range: [0, 2],
+        step: 0.01,
+        read: (look) => look.air.absorb.amount,
+        write: (look, to) => (look.air.absorb.amount = to),
+    },
+    ...hueDials("absorb", "absorb"),
+    // A thin layer high up that gives off its own light. None until its strength is raised.
+    {
+        key: "airglowStrength",
+        group: "airglow",
+        has: "air",
+        range: [0, 20],
+        step: 0.1,
+        read: (look) => look.air.airglow.strength,
+        write: (look, to) => (look.air.airglow.strength = to),
+    },
+    ...hueDials("airglow", "airglow"),
+    {
+        key: "airglowHeight",
+        group: "airglow",
+        has: "air",
+        range: [2, 100],
+        step: 1,
+        shown: 1000,
+        read: (look) => look.air.airglow.height,
+        write: (look, to) => (look.air.airglow.height = to),
+    },
+    {
+        key: "airglowThickness",
+        group: "airglow",
+        has: "air",
+        range: [0.5, 20],
+        step: 0.5,
+        shown: 1000,
+        read: (look) => look.air.airglow.thickness,
+        write: (look, to) => (look.air.airglow.thickness = to),
+    },
+    {
+        key: "airglowDay",
+        group: "airglow",
+        has: "air",
+        range: LOOK_LIMITS.air.airglow.day,
+        step: 0.05,
+        read: (look) => look.air.airglow.day,
+        write: (look, to) => (look.air.airglow.day = to),
+    },
+];
+
+const lookGroups = computed<{ id: LookGroup; colour?: string; dials: LookDial[] }[]>(() => {
+    const [on, look] = [planet.value, lookOnShow.value];
+    if (!on || !look) return [];
+    const dials = LOOK_DIALS.filter((dial) => dial.has === "ground" || on[dial.has]).map((dial) => {
+        const [label, hint] = say(`camera.dials.${dial.key}`).split(" | ");
+        const { key, group, step, write, shown = 1 } = dial;
+        // To a thousandth of the box's unit, so a sum's last binary digits do not show.
+        const inBox = (of: PlanetLook) => Math.round(dial.read(of) * shown * 1000) / 1000;
+        const value = inBox(look);
+        return {
+            group,
+            key,
+            label,
+            hint,
+            step,
+            shown,
+            write,
+            value,
+            changed: inBox(on.fromPack) !== value,
+            min: Math.min(dial.range[0], value),
+            max: Math.max(dial.range[1], value),
+        };
+    });
+    return LOOK_GROUPS.map((id) => ({ id, colour: colourOf(id, look), dials: dials.filter((dial) => dial.group === id) })).filter(
+        (group) => group.dials.length > 0
+    );
+});
+
+// A whole new look each time, so the planet sees one change and the file's own look is never written on.
+function setLook(dial: LookDial, to: number) {
+    const [id, from] = [planetId.value, lookOnShow.value];
+    if (!id || !from || !Number.isFinite(to)) return;
+    const next = copyLook(from);
+    dial.write(next, Math.min(dial.max, Math.max(dial.min, to)) / dial.shown);
+    planetTuning.set[id] = next;
+}
+
+async function copyLookText() {
+    const [on, look] = [planet.value, lookOnShow.value];
+    if (!on || !look) return;
+    await navigator.clipboard.writeText(lookText(look, on));
+    copiedLook.value = true;
+    setTimeout(() => (copiedLook.value = false), 1500);
 }
 
 function restore() {
     if (packs.value) working.value = copyOf(packs.value);
-    regionTuning.heightScale = null;
-    regionTuning.clouds = true;
-    regionTuning.cloudDetail = true;
-    regionTuning.cloudHeight = null;
+    for (const id of Object.keys(planetTuning.set)) delete planetTuning.set[id];
+    for (const key of Object.keys(hueSet)) delete hueSet[key];
+    planetTuning.clouds = true;
+    planetTuning.cloudDetail = true;
+    planetTuning.cloudHeight = null;
 }
 
 async function copy() {
@@ -642,7 +967,7 @@ async function copy() {
 
 // Each column scrolls by itself, so the charts stay in view while a setting far down the list is changed.
 .column {
-    width: 340px;
+    width: 360px;
     flex: none;
     overflow-y: auto;
     padding: var(--space-sm) var(--space-md) var(--space-xl);
@@ -680,7 +1005,7 @@ section {
 }
 
 h2 {
-    margin: var(--space-sm) 0 var(--space-xs);
+    margin: var(--space-xs) 0 2px;
     font-size: var(--font-size-11);
     font-weight: var(--font-weight-semibold);
     letter-spacing: var(--letter-spacing-wide);
@@ -689,10 +1014,23 @@ h2 {
     &.fold {
         display: flex;
         justify-content: space-between;
+        align-items: center;
         cursor: pointer;
+        user-select: none;
         &:hover {
             color: var(--text-primary);
         }
+    }
+    // What a heading has at its right end: a button of its own, then the mark that says whether it is folded.
+    .end {
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+    }
+    .chip {
+        font-weight: var(--font-weight-normal);
+        letter-spacing: normal;
+        text-transform: none;
     }
 }
 
@@ -702,6 +1040,20 @@ h2 {
     align-items: center;
     gap: 4px;
     margin-bottom: var(--space-xs);
+    // The styles to pick from, on one line while they are few.
+    &.styles .chip {
+        padding: 1px 5px;
+    }
+    // The four things done to a style, sharing one line.
+    &.actions {
+        flex-wrap: nowrap;
+        gap: 3px;
+        .chip {
+            flex: 1 1 auto;
+            padding: 1px 2px;
+            white-space: nowrap;
+        }
+    }
 }
 
 .hint {
@@ -746,6 +1098,11 @@ h2 {
         &:hover {
             color: var(--text-primary);
         }
+        // A setting that is not as the pack's own style has it.
+        &.changed span {
+            color: var(--text-primary);
+            font-weight: var(--font-weight-semibold);
+        }
     }
     &.handles {
         grid-template-columns: repeat(4, 1fr);
@@ -778,8 +1135,55 @@ h2 {
     }
 }
 
+// A heading within a section: the ground, the sky's colour, the air. A click folds what is under it away.
+h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    height: 20px;
+    margin: 0;
+    font-size: var(--font-size-11);
+    font-weight: var(--font-weight-semibold);
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+    &:hover {
+        color: var(--text-primary);
+    }
+    .label {
+        margin-right: auto;
+    }
+    .mark {
+        width: 1ch;
+        text-align: right;
+        color: var(--text-muted);
+    }
+}
+
+// The sky's colour as it stands, beside its heading.
+.sky {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    font-weight: var(--font-weight-normal);
+    color: var(--text-muted);
+}
+
+.swatch {
+    width: 28px;
+    height: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+}
+
+// A planet's look: a line a setting, its name beside the client's own slider and number box (see SettingRow).
+.looks {
+    margin-bottom: 2px;
+    --setting-name-width: 44%;
+}
+
 .easing {
-    margin: var(--space-sm) 0;
+    margin: var(--space-xs) 0;
 }
 
 .easing-plot {

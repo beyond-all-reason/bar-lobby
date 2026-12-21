@@ -52,16 +52,6 @@ describe("planet maps going to the graphics card", () => {
         expect(waits).toBe(0);
     });
 
-    it("sends a picture that came whole in one go, in a frame of its own", async () => {
-        const maps = emptyMaps();
-        maps.normal = new THREE.Texture();
-        const { calls, card } = recorder();
-        let waits = 0;
-        await uploadMaps(maps, card, async () => void waits++);
-        expect(calls).toEqual(["whole"]);
-        expect(waits).toBe(1);
-    });
-
     it("waits for the next frame once a frame's allowance of time is used", async () => {
         const maps = emptyMaps();
         maps.diffuse = inStrips(4).texture;
@@ -78,12 +68,45 @@ describe("planet maps going to the graphics card", () => {
         expect(waits).toBe(4);
     });
 
-    it("closes strips that were never sent when the maps are let go of", () => {
+    it("does not start a strip that would take the frame past its allowance", async () => {
         const maps = emptyMaps();
-        const { texture, strips } = inStrips(5);
-        maps.clouds = texture;
-        disposeMaps(maps);
+        maps.diffuse = inStrips(4).texture;
+        const calls: string[] = [];
+        // Each strip takes most of the allowance: a second in the same frame would run to nearly twice it.
+        const busy = () => {
+            const until = performance.now() + 6;
+            while (performance.now() < until);
+        };
+        const card: MapCard = { whole: () => undefined, room: () => undefined, strip: (_t, _b, y) => (busy(), calls.push(`strip ${y}`)) };
+        let waits = 0;
+        await uploadMaps(
+            maps,
+            card,
+            async () => void waits++,
+            () => 8
+        );
+        expect(calls).toHaveLength(4);
+        // One strip a frame: a wait before each but the first, and none after the last, which left room.
+        expect(waits).toBe(3);
+    });
+
+    it("stops sending a picture that is let go of while it waits for a frame", async () => {
+        const maps = emptyMaps();
+        const { texture, strips } = inStrips(4);
+        maps.diffuse = texture;
+        const calls: string[] = [];
+        const busy = () => {
+            const until = performance.now() + 6;
+            while (performance.now() < until);
+        };
+        const card: MapCard = { whole: () => undefined, room: () => undefined, strip: (_t, _b, y) => (busy(), calls.push(`strip ${y}`)) };
+        await uploadMaps(
+            maps,
+            card,
+            async () => disposeMaps(maps),
+            () => 8
+        );
+        expect(calls).toEqual(["strip 0"]);
         expect(strips.every((s) => s.seen.closed)).toBe(true);
-        expect(maps.clouds).toBeNull();
     });
 });

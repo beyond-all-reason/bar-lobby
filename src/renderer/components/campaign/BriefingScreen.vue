@@ -5,7 +5,8 @@ SPDX-License-Identifier: MIT
 -->
 
 <!--
-The briefing: the mission's site ringed and tied by a thin line to the intel picture at the bottom left; a speaker
+The briefing: the mission's site, marked on the planet by the scene, tied by a thin line to the intel picture at the
+bottom left for as long as the mark is to be seen; a speaker
 and the line being spoken at the top right; the objectives under that; the mission in a paragraph; the new arsenal;
 and START MISSION. The same screen serves a tutorial mission, which has no overview: one left part-way is continued
 from here, with CONTINUE MISSION and RESTART MISSION in place of START MISSION. Each part is drawn only when the mission has it.
@@ -17,26 +18,29 @@ the objectives; the intel picture and its caption; and the units the mission int
 are said in place of the pack's.
 
 NEXT LINE (Space) steps through the lines. After the last line, or on SKIP BRIEFING (B), the conversation is over: the
-speaker and the hints go, the sound stops, and the rest stays until the mission is started. LOG (L) lists the lines
-shown so far (see ConversationControls, which draws the hints and takes the keys). Structure only; every value is a
-token.
+speaker and those two hints go, the sound stops, and the rest stays until the mission is started. LOG (L) lists the
+lines shown so far, and stays once the conversation is over, with every line of it (see ConversationControls, which
+draws the hints and takes the keys). Structure only; every value is a token.
 -->
 
 <template>
     <CampaignStage>
         <CampaignFrame :small="trackTitle" :large="mission?.title ?? ''" :leave-label="leaveLabel" @leave="leave">
-            <svg v-if="intel" class="leader" aria-hidden="true">
-                <line v-bind="leader" />
-            </svg>
-            <div ref="site" class="site">
-                <UiSiteMarker :at="{ x: 0, y: 0 }" />
-            </div>
+            <Transition name="leader">
+                <svg v-if="intel && leader" class="leader" aria-hidden="true">
+                    <line v-bind="leader" />
+                </svg>
+            </Transition>
 
-            <!-- The hints are the conversation's: without one there is nothing to step through, skip or log. -->
+            <!--
+            The hints are the conversation's: without one there is nothing to step through, skip or log. They outlast
+            its last line, as the log is the only place the conversation can be read again.
+            -->
             <ConversationControls
-                v-if="said"
+                v-if="heard.length"
                 :key="onShow?.id"
                 :lines="heard"
+                :over="over"
                 :skip-label="t('lobby.campaignFlow.skipBriefing')"
                 @next="conversation.next()"
                 @skip="conversation.end()"
@@ -107,7 +111,6 @@ import { useSpokenLines, type SpokenLine } from "@renderer/components/campaign/s
 import UiButton from "@renderer/components/ui/UiButton.vue";
 import UiObjectives from "@renderer/components/ui/UiObjectives.vue";
 import UiPictureBlock from "@renderer/components/ui/UiPictureBlock.vue";
-import UiSiteMarker from "@renderer/components/ui/UiSiteMarker.vue";
 import UiSpeaker from "@renderer/components/ui/UiSpeaker.vue";
 import UiTenebriumButton from "@renderer/components/ui/UiTenebriumButton.vue";
 import { useContentText } from "@renderer/composables/useContentText";
@@ -123,6 +126,7 @@ import {
     tutorialOnShow,
     unplayableOf,
 } from "@renderer/logic/campaign-flow";
+import { scene } from "@renderer/logic/scene";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
 import { settingsStore } from "@renderer/store/settings.store";
 import type { SingleplayerScenario } from "@shared/content/singleplayer";
@@ -154,7 +158,7 @@ function leave() {
 // Said to its end or skipped, the conversation is over for as long as this mission's briefing is up: nothing is
 // being said, and the rest of the briefing stays until the mission is started.
 const conversation = useSpokenLines(() => props.lines ?? briefing.value?.lines);
-const { said, spoken, heard } = conversation;
+const { said, spoken, heard, over } = conversation;
 watch(
     () => onShow.value?.id,
     () => conversation.restart()
@@ -176,9 +180,8 @@ const intel = computed(() => {
     return pictureUrl || caption ? { pictureUrl, caption } : undefined;
 });
 
-const site = ref<HTMLElement>();
 const intelBlock = ref<ComponentPublicInstance>();
-const leader = useLeader(site, intelBlock);
+const leader = useLeader(() => scene.mark, intelBlock);
 
 // In development a mission that cannot be launched can still be passed or failed by hand on the next screen.
 const unplayable = computed(() => {
@@ -222,17 +225,25 @@ async function start() {
     inset: 0;
     width: 100%;
     height: 100%;
+    // A window wider or taller than the stage has the planet, and so the site's mark, beyond the stage's edges.
+    overflow: visible;
     stroke: var(--briefing-leader);
     stroke-width: var(--briefing-leader-width);
+    pointer-events: none;
 }
 
-// The client's scene has no camera to say where the site lands on screen, so the site is placed by token.
-.site {
-    position: absolute;
-    left: var(--briefing-site-left);
-    top: var(--briefing-site-top);
-    width: 0;
-    height: 0;
+// The line comes in the time the site's mark takes to draw in, and goes in the time the mark takes to fade.
+.leader-enter-active {
+    transition: opacity var(--site-marker-draw-in);
+}
+
+.leader-leave-active {
+    transition: opacity var(--site-marker-fade-out);
+}
+
+.leader-enter-from,
+.leader-leave-to {
+    opacity: 0;
 }
 
 // The speaker's portrait fills its frame.

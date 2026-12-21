@@ -55,16 +55,25 @@ export function easingCurve(handles: [number, number, number, number]): {
     const [y1, y2] = [handles[1], handles[3]];
     const X = (s: number) => 3 * (1 - s) * (1 - s) * s * x1 + 3 * (1 - s) * s * s * x2 + s * s * s;
     const Y = (s: number) => 3 * (1 - s) * (1 - s) * s * y1 + 3 * (1 - s) * s * s * y2 + s * s * s;
+    const slopeX = (s: number) => 3 * (1 - s) * (1 - s) * x1 + 6 * (1 - s) * s * (x2 - x1) + 3 * s * s * (1 - x2);
+    // Planning a move asks for this tens of thousands of times, in the frame the player clicked in. Newton's steps
+    // find the place in a handful of tries; each is kept inside a bracket round the answer, which is halved
+    // instead whenever a step would leave it (the curve is flat at an end with a handle there).
     const at = (x: number) => {
         if (x <= 0) return 0;
         if (x >= 1) return 1;
         let [lo, hi] = [0, 1];
-        for (let i = 0; i < 48; i++) {
-            const mid = (lo + hi) / 2;
-            if (X(mid) < x) lo = mid;
-            else hi = mid;
+        let s = x;
+        for (let i = 0; i < 60; i++) {
+            const error = X(s) - x;
+            if (error < 0) lo = s;
+            else hi = s;
+            if (Math.abs(error) < 1e-15 || hi - lo < 1e-15) break;
+            const slope = slopeX(s);
+            const step = slope > 1e-12 ? s - error / slope : Number.NaN;
+            s = step > lo && step < hi ? step : (lo + hi) / 2;
         }
-        return Y((lo + hi) / 2);
+        return Y(s);
     };
     let steepest = 0;
     for (let i = 0; i < 400; i++) steepest = Math.max(steepest, (at((i + 1) / 400) - at(i / 400)) * 400);
@@ -542,6 +551,7 @@ export function planCurve(from: CameraMotion, to: CameraRest, world: Solid[], st
     const H = 1e-3;
     return {
         duration,
+        ftl: (at: number) => ftlAt(Math.min(duration, Math.max(0, at))),
         at(at: number): CameraState {
             const t = Math.min(duration, Math.max(0, at));
             const before = plain(t - H);

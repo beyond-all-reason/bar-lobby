@@ -246,6 +246,24 @@ describe("scene driver", () => {
                 expect(interfaceShown(far)).toBe(true);
             });
 
+            it("is never kept back on the way back to the landing shot, whatever faster-than-light the trip has", () => {
+                show(far, { cut: true });
+                camera("arrived", false);
+
+                show(landing);
+                camera("moving", true, landing);
+
+                expect(scene.travelling).toBe(true);
+                expect(interfaceShown(landing)).toBe(true);
+                // Only the landing's: the interface of the place left still goes at once.
+                expect(interfaceShown(far)).toBe(false);
+
+                camera("arriving", false, landing);
+                expect(interfaceShown(landing)).toBe(true);
+                camera("arrived", false, landing);
+                expect(interfaceShown(landing)).toBe(true);
+            });
+
             it("is not drawn over a held trip, in faster-than-light or before setting off, until the trip is let go", () => {
                 show(far, { hold: true });
                 camera("held", true);

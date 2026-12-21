@@ -66,3 +66,35 @@ export function softenCloudLight(shader: Shader, wrap = CLOUD_WRAP): void {
     const soft = `float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + ${wrap.toFixed(3)} ) / ${(1 + wrap).toFixed(3)} );`;
     shader.fragmentShader = shader.fragmentShader.replace(LIGHTS, () => chunk.replace(FACING, () => soft));
 }
+
+/**
+ * Where the cloud layer itself turns from the sun, its light goes, as the ground's does. The light wrapped round a
+ * lump (softenCloudLight) and the lumps of the relief map only say how a bit of cloud faces the sun on the layer;
+ * neither knows that the planet is between it and the sun on the night side. Without this the clouds past the
+ * terminator kept over a third of full sunlight, so with the sun behind the planet they glowed white on black
+ * ground. Measured on the layer's smooth surface, from slightly past side-on, as the ground's terminator is, so
+ * cloud catches the last of the light a little after the ground under it has lost it.
+ */
+export const CLOUD_TERMINATOR = [-0.12, 0.08] as const;
+/**
+ * The share of the ambient light a cloud keeps on the night side. Ambient stands for the sky's light, which the
+ * night side has little of; a white cloud under the full amount stood out pale grey over ground that took the same
+ * light dark. This leaves night cloud about as dark as the ground under it.
+ */
+export const CLOUD_NIGHT_AMBIENT = 0.3;
+
+// three's own piece that ends the working out of the lights.
+const LIGHTS_END = "#include <lights_fragment_end>";
+
+/** Take the sun, and most of the ambient, off a cloud layer's night side. */
+export function darkenCloudNight(shader: Shader): void {
+    if (!shader.fragmentShader.includes(LIGHTS_END)) throw new Error(`Cloud shader: expected to find "${LIGHTS_END}". The installed three has changed.`);
+    // The layer's outward surface: three turns the normal of a face seen from behind towards the eye, and the
+    // layer is drawn from both sides.
+    const day = `smoothstep( ${CLOUD_TERMINATOR[0].toFixed(3)}, ${CLOUD_TERMINATOR[1].toFixed(3)}, dot( nonPerturbedNormal * faceDirection, directionalLights[ 0 ].direction ) )`;
+    shader.fragmentShader = shader.fragmentShader.replace(
+        LIGHTS_END,
+        () =>
+            `${LIGHTS_END}\n#if NUM_DIR_LIGHTS > 0\n{\n    float cloudDay = ${day};\n    reflectedLight.directDiffuse *= cloudDay;\n    reflectedLight.directSpecular *= cloudDay;\n    reflectedLight.indirectDiffuse *= mix( ${CLOUD_NIGHT_AMBIENT.toFixed(3)}, 1.0, cloudDay );\n}\n#endif`
+    );
+}

@@ -6,13 +6,15 @@
 // handed a camera state and the style whose look the effects take.
 
 import * as THREE from "three";
-import { siteDirection, worldPosition, worldRadius } from "../rig";
+import { worldPosition } from "../rig";
 import type { Body, CameraState, Style, Vec3, World } from "../rig";
 import { cellsRound } from "./cells";
 import { wantedPlanets } from "./planet/choose";
 import { makeDecoder } from "./planet/decode";
-import { buildPlanet, disposeMaps, loadPlanet, textureCap, uploadMaps } from "./planet/planet";
+import { UPLOAD_BUDGET, buildPlanet, disposeMaps, loadPlanet, textureCap, uploadMaps } from "./planet/planet";
 import type { FullPlanet, PlanetData, PlanetMaps } from "./planet/planet";
+import { seedFrom, seeded } from "./seeded";
+import { SiteMarks } from "./siteMark";
 import {
     BEND_FRAGMENT,
     BEND_VERTEX,
@@ -22,14 +24,30 @@ import {
     CHAIN_VERTEX,
     CHAIN_WALLS_FEWEST,
     CHAIN_WALLS_MOST,
+    HAZE_FRAGMENT,
+    HAZE_VERTEX,
     MOSAIC_FRAGMENT,
     MOSAIC_TURN,
     MOSAIC_VERTEX,
+    STAR_FRAGMENT,
+    STAR_VERTEX,
     VIGNETTE_FRAGMENT,
     WISP_FRAGMENT,
     WISP_VERTEX,
 } from "./shaders";
+import { skyNow, skyRemakes, skyTuning, starLookOf } from "../sky";
+import type { SkyStars } from "../sky";
+import { bandAxes, makeHaze, makeStars, starUniforms } from "./stars";
+import type { StarField, StarLook } from "./stars";
 
+/**
+ * The share of one display frame that sending a planet's pictures to the graphics card may take while the scene is
+ * being watched. The frame has its drawing to do as well: at 240 Hz a frame is 4.2 ms, and one that spent 3 ms or
+ * more sending was a refresh or two late, for every frame of the third of a second a planet took to send.
+ */
+const UPLOAD_SHARE = 0.3;
+/** Milliseconds a frame may spend sending before any planet is on show: nothing is watched yet, so only speed counts. */
+const UPLOAD_UNSEEN = 8;
 /** Full planets held at once: the one the camera is at and the one it flies to. Each takes a lot of GPU memory. */
 const PLANETS_KEPT = 2;
 
@@ -57,31 +75,18 @@ const RAD = Math.PI / 180;
 // screens whatever the window's shape. A window of another shape sees more of the scene round the frame, not less.
 const FRAME_ASPECT = 16 / 9;
 
-/** A small seeded random generator, so the stars and dressing are the same every time. */
-function seeded(seed: number): () => number {
-    let s = seed >>> 0;
-    return () => {
-        s = (s + 0x6d2b79f5) >>> 0;
-        let t = Math.imul(s ^ (s >>> 15), 1 | s);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
-function seedFrom(text: string): number {
-    let h = 2166136261;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-    return h >>> 0;
-}
-
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /** Side of the cube of dust that travels with the camera, wrapping round it, so there is always something to pass. */
 const DUST_SIDE = 90;
 const DUST_COUNT = 1600;
-const STAR_COUNT = 2500;
-/** Stars ride with the camera at this distance, further than anything near. */
-const STAR_DISTANCE = 6000;
+/** The mosaic rides with the camera at this distance, further than anything near. */
+const MOSAIC_DISTANCE = 6000;
+/** The most mosaic cells that sit round a star, brightest first; cells beyond that number are scattered evenly. */
+const MOSAIC_STARS = 2500;
+/** The band's glow and then the stars are drawn before everything else that is see-through, so that all of it lies over them. */
+const HAZE_ORDER = -4;
+const STAR_ORDER = -3;
 /** Range of mosaic cell counts. */
 const MOSAIC_FEWEST = 50;
 const MOSAIC_MOST = 40000;
@@ -102,7 +107,35 @@ export class Stage {
     private ambient = new THREE.AmbientLight(0x4a5a80, 0.45);
     private sunDirection = new THREE.Vector3(1, 0.6, 0.8).normalize();
     private worldGroup = new THREE.Group();
-    private stars: THREE.Points;
+    /** The sky's numbers on show (see ../sky): the pack's, or the sky panel's in their place. Looked at every frame. */
+    private skyShown: SkyStars = skyNow();
+    /** The sky's stars as numbers: what is drawn, and what the mosaic picks its brightest from. */
+    private starField: StarField = makeStars(starLookOf(this.skyShown));
+    private stars: THREE.Mesh;
+    private starUniforms = {
+        uViewport: { value: new THREE.Vector2(1920, 1080) },
+        uScale: { value: 1 },
+        uTime: { value: 0 },
+        uMiddle: { value: new THREE.Vector2() },
+        uSpill: { value: new THREE.Vector4() },
+        uSpillReach: { value: 0 },
+        uTwinkle: { value: new THREE.Vector4() },
+        uLean: { value: 0 },
+    };
+    /** The band's glow: made the first time it is asked for, since it is usually left out. */
+    private haze: THREE.Mesh | null = null;
+    private hazeMap: THREE.DataTexture | null = null;
+    private hazeUniforms = {
+        uMap: { value: null as THREE.Texture | null },
+        uPole: { value: new THREE.Vector3() },
+        uCentre: { value: new THREE.Vector3() },
+        uSide: { value: new THREE.Vector3() },
+        uWarm: { value: new THREE.Vector3() },
+        uCool: { value: new THREE.Vector3() },
+        uStrength: { value: 0 },
+    };
+    /** What the glow's picture was last made from, to know when to make it again. */
+    private hazeMadeFrom = "";
     private dust: THREE.Points;
     private dustHome: Float32Array;
     private streaks: THREE.LineSegments;
@@ -182,9 +215,8 @@ export class Stage {
     private projected = new THREE.Vector3();
     /** Bodies that can turn about their axis, by id. */
     private turnable = new Map<string, THREE.Object3D>();
-    /** The mark on the ground at each site, by "body/site". Only the site on show has its mark drawn. */
-    private siteMarks = new Map<string, THREE.Object3D>();
-    private siteOnShow: string | null = null;
+    /** The mark on the ground at each site: see siteMark.ts. Only the site on show has its mark drawn. */
+    readonly marks = new SiteMarks();
     /** Bodies with planet data; most are stand-ins at any moment. */
     private planetSlots = new Map<string, PlanetSlot>();
     private planetPlaces: { id: string; at: Vec3 }[] = [];
@@ -194,6 +226,10 @@ export class Stage {
     /** Seconds the planets have been alive: their clouds and pulses run on it, moving or not. */
     private planetClock = 0;
     private lastDrawn = 0;
+    /** Milliseconds a frame of this display takes, as near as the frames drawn tell: the shortest gap lately. */
+    private frameTime = 1000 / 60;
+    /** Whether a full planet has been put on show yet. Until one has, the canvas is covered and nobody is watching. */
+    private shownFull = false;
     /** Bumped on every rebuild, so a planet that loads for an older world is not added to a newer one. */
     private worldVersion = 0;
     private disposed = false;
@@ -210,6 +246,7 @@ export class Stage {
         this.scene.add(this.sun, this.ambient, this.worldGroup);
 
         this.stars = this.makeStars();
+        this.tellSky(starLookOf(this.skyShown));
         const { points, home } = this.makeDust();
         this.dust = points;
         this.dustHome = home;
@@ -270,6 +307,9 @@ export class Stage {
                 if (this.disposed) return smoke.dispose();
                 smoke.wrapS = smoke.wrapT = THREE.RepeatWrapping;
                 smoke.needsUpdate = true;
+                // Onto the graphics card now. Left to its first use, it was sent in the middle of the first trip, in
+                // the frame faster-than-light came on.
+                this.renderer.initTexture(smoke);
                 this.smoke = smoke;
                 this.wispUniforms.uSmokeTex.value = smoke;
                 this.wispUniforms.uHasTex.value = 1;
@@ -314,24 +354,104 @@ export class Stage {
         return { lines, seeds };
     }
 
-    private makeStars(): THREE.Points {
-        const random = seeded(7);
-        const positions = new Float32Array(STAR_COUNT * 3);
-        const colors = new Float32Array(STAR_COUNT * 3);
-        for (let i = 0; i < STAR_COUNT; i++) {
-            const z = random() * 2 - 1;
-            const angle = random() * Math.PI * 2;
-            const r = Math.sqrt(1 - z * z);
-            positions.set([r * Math.cos(angle) * STAR_DISTANCE, z * STAR_DISTANCE, r * Math.sin(angle) * STAR_DISTANCE], i * 3);
-            const brightness = 0.25 + random() * random() * 0.75;
-            colors.set([brightness, brightness, brightness * (0.9 + random() * 0.2)], i * 3);
+    /** The stars' numbers as one batch for the graphics card: a small square patch a star. */
+    private starGeometry(): THREE.InstancedBufferGeometry {
+        const field = this.starField;
+        const geometry = new THREE.InstancedBufferGeometry();
+        geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+        geometry.setIndex([0, 1, 2, 0, 2, 3]);
+        geometry.setAttribute("aDir", new THREE.InstancedBufferAttribute(field.directions, 3));
+        geometry.setAttribute("aColor", new THREE.InstancedBufferAttribute(field.colors, 3));
+        geometry.setAttribute("aStar", new THREE.InstancedBufferAttribute(field.lights, 2));
+        geometry.instanceCount = field.count;
+        skyTuning.drawn = field.count;
+        return geometry;
+    }
+
+    /**
+     * The stars, drawn in a single call. Nothing about them is worked out again while the scene plays: the graphics
+     * card turns them with the view. They are made again only when the sky's numbers change (see showSky).
+     */
+    private makeStars(): THREE.Mesh {
+        const material = new THREE.ShaderMaterial({
+            uniforms: this.starUniforms,
+            vertexShader: STAR_VERTEX,
+            fragmentShader: STAR_FRAGMENT,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+        });
+        const stars = new THREE.Mesh(this.starGeometry(), material);
+        stars.frustumCulled = false;
+        stars.renderOrder = STAR_ORDER;
+        return stars;
+    }
+
+    /** Tell the star program and the band's glow what the look is now. Cheap: done whenever the sky's numbers change. */
+    private tellSky(look: StarLook): void {
+        const told = starUniforms(look);
+        this.starUniforms.uMiddle.value.set(...told.middle);
+        this.starUniforms.uSpill.value.set(...told.spill);
+        this.starUniforms.uSpillReach.value = told.reach;
+        this.starUniforms.uTwinkle.value.set(...told.twinkle);
+        this.starUniforms.uLean.value = told.lean;
+
+        const glow = look.haze;
+        this.hazeUniforms.uStrength.value = glow.strength;
+        if (this.haze) this.haze.visible = glow.strength > 0;
+        if (!(glow.strength > 0)) return;
+        // The glow's picture follows the band and the seed, and is made again only when one of them changes.
+        const from = JSON.stringify([look.seed, look.band, glow.spread, glow.lane]);
+        if (from !== this.hazeMadeFrom) {
+            this.hazeMadeFrom = from;
+            const picture = makeHaze(look);
+            this.hazeMap?.dispose();
+            const map = new THREE.DataTexture(picture.data, picture.width, picture.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+            map.wrapS = THREE.RepeatWrapping;
+            map.wrapT = THREE.ClampToEdgeWrapping;
+            map.magFilter = map.minFilter = THREE.LinearFilter;
+            map.needsUpdate = true;
+            this.hazeMap = map;
+            const axes = bandAxes(look.band);
+            this.hazeUniforms.uMap.value = map;
+            this.hazeUniforms.uPole.value.set(...axes.pole);
+            this.hazeUniforms.uCentre.value.set(...axes.centre);
+            this.hazeUniforms.uSide.value.set(...axes.side);
         }
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-        geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-        const points = new THREE.Points(geometry, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true }));
-        points.frustumCulled = false;
-        return points;
+        this.hazeUniforms.uWarm.value.set(...glow.warm);
+        this.hazeUniforms.uCool.value.set(...glow.cool);
+        if (!this.haze) {
+            // One sheet over the whole view, behind everything, reading the one small picture.
+            const material = new THREE.ShaderMaterial({
+                uniforms: this.hazeUniforms,
+                vertexShader: HAZE_VERTEX,
+                fragmentShader: HAZE_FRAGMENT,
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending,
+            });
+            this.haze = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+            this.haze.frustumCulled = false;
+            this.haze.renderOrder = HAZE_ORDER;
+            this.scene.add(this.haze);
+        }
+    }
+
+    /**
+     * Take up the sky's numbers when they have changed. A change that only the star program needs to hear of is
+     * told at once; one that moves, adds or recolours stars makes them all again, which takes a twentieth of a
+     * second or so, and the mosaic of faster-than-light with them the next time it is wanted.
+     */
+    private showSky(sky: SkyStars): void {
+        const look = starLookOf(sky);
+        if (skyRemakes(this.skyShown, sky)) {
+            this.starField = makeStars(look);
+            this.stars.geometry.dispose();
+            this.stars.geometry = this.starGeometry();
+            this.mosaicCells = 0;
+        }
+        this.skyShown = sky;
+        this.tellSky(look);
     }
 
     private makeDust(): { points: THREE.Points; home: Float32Array } {
@@ -348,16 +468,14 @@ export class Stage {
 
     /**
      * Build the mosaic for a number of cells: one round each of the brightest stars, then round scattered points.
+     * Only so many cells take a star, since the fainter stars crowd into a band and the cells should not.
      * A cell's glow is a fan of triangles from its point to its walls, its outline a line per wall. Chains are walks
      * from corner to corner along the walls, each keeping roughly to a direction of its own.
      */
     private buildMosaic(count: number): void {
-        const position = this.stars.geometry.getAttribute("position");
-        const color = this.stars.geometry.getAttribute("color");
-        const brightest = Array.from({ length: STAR_COUNT }, (_, i) => i)
-            .sort((a, b) => color.getX(b) - color.getX(a))
-            .slice(0, count);
-        const points = brightest.map((i): Vec3 => [position.getX(i) / STAR_DISTANCE, position.getY(i) / STAR_DISTANCE, position.getZ(i) / STAR_DISTANCE]);
+        // The stars are listed brightest first.
+        const directions = this.starField.directions;
+        const points = Array.from({ length: Math.min(count, MOSAIC_STARS, this.starField.count) }, (_, i): Vec3 => [directions[i * 3], directions[i * 3 + 1], directions[i * 3 + 2]]);
         const scatter = seeded(53);
         const anywhere = (random: () => number): Vec3 => {
             const z = random() * 2 - 1;
@@ -369,8 +487,7 @@ export class Stage {
         const cells = cellsRound(points);
         const corners = cells.reduce((sum, cell) => sum + cell.corners.length, 0);
         const random = seeded(31);
-        // Just inside the stars, so a star never hides a cell.
-        const distance = STAR_DISTANCE * 0.999;
+        const distance = MOSAIC_DISTANCE;
         const room = (vertices: number) => ({
             position: new Float32Array(vertices * 3),
             star: new Float32Array(vertices * 3),
@@ -509,12 +626,7 @@ export class Stage {
 
     /** Mark one site on the ground, by "body/site", or none: the place of the mission on show. */
     setSiteOnShow(site: string | null): void {
-        if (site === this.siteOnShow) return;
-        const was = this.siteOnShow ? this.siteMarks.get(this.siteOnShow) : undefined;
-        if (was) was.visible = false;
-        this.siteOnShow = site;
-        const now = site ? this.siteMarks.get(site) : undefined;
-        if (now) now.visible = true;
+        this.marks.show(site);
     }
 
     /** Turn each body about its axis by the given radians. Its sites turn with it. */
@@ -535,22 +647,20 @@ export class Stage {
             });
         }
         this.turnable.clear();
-        this.siteMarks.clear();
+        this.marks.clear();
         for (const slot of this.planetSlots.values()) if (slot.full) this.releasePlanet(slot);
         const groupColor = new Map(world.groups.map((group) => [group.id, group.color]));
         const markerPositions: number[] = [];
         const markerColors: number[] = [];
         for (const body of world.bodies) {
-            const color = new THREE.Color(groupColor.get(body.group) ?? "#aaaaaa");
+            // The world's data may still list nebulae: nothing is drawn for one, not even a dot.
+            if (body.kind === "nebula") continue;
             const position = worldPosition(world, body);
-            const radius = worldRadius(world, body);
-            let object: THREE.Object3D;
-            if (body.kind === "nebula") object = this.makeNebula(radius, color);
-            else if (body.kind === "black-hole") object = this.makeBlackHole(radius);
-            else object = this.makePlanet(body, color);
+            const color = new THREE.Color(groupColor.get(body.group) ?? "#aaaaaa");
+            const object = body.kind === "black-hole" ? this.makeBlackHole(body.radius) : this.makePlanet(body, color);
             object.position.set(...position);
             this.worldGroup.add(object);
-            if (body.kind !== "nebula") this.turnable.set(body.id, object);
+            this.turnable.set(body.id, object);
             markerPositions.push(...position);
             markerColors.push(color.r, color.g, color.b);
         }
@@ -646,7 +756,8 @@ export class Stage {
                                 this.stripSource.image = null;
                             },
                         },
-                        () => new Promise((resolve) => requestAnimationFrame(resolve))
+                        () => this.nextFrame(),
+                        () => this.uploadAllowance()
                     );
                     return loaded;
                 })
@@ -657,6 +768,8 @@ export class Stage {
             this.planetFiles.set(id, files);
         }
         const loaded = await files;
+        // Built in a frame of its own, not on top of the one its last pictures were sent in.
+        if (loaded && !this.disposed) await this.nextFrame();
         // The world was rebuilt, or the planet let go of, while it loaded.
         const stale = () => this.disposed || version !== this.worldVersion || this.planetFiles.get(id) !== files || !!slot.full;
         if (!loaded || stale()) {
@@ -682,15 +795,21 @@ export class Stage {
             return;
         }
         slot.full = full;
-        for (const child of slot.holder.children) {
-            if (child.name === "stand-in") child.visible = false;
-            else if (child.userData.site) {
-                // Site rings sit on the ground, which is uneven on a full planet.
-                const site = child.userData.site as { lat: number; lon: number };
-                child.position.setLength(full.groundRadius(site.lat, site.lon) * 1.004);
-            }
-        }
+        this.shownFull = true;
+        for (const child of slot.holder.children) if (child.name === "stand-in") child.visible = false;
+        // Site marks lie over the ground, which is uneven on a full planet.
+        this.marks.ground(slot.body.id, full);
         slot.holder.add(full.object);
+    }
+
+    /** The next display frame. A hidden window gets none, and what waits on this waits with it. */
+    private nextFrame(): Promise<unknown> {
+        return new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+
+    /** Milliseconds this frame may spend sending pictures to the graphics card: see UPLOAD_SHARE and UPLOAD_UNSEEN. */
+    private uploadAllowance(): number {
+        return this.shownFull ? Math.min(UPLOAD_BUDGET, this.frameTime * UPLOAD_SHARE) : UPLOAD_UNSEEN;
     }
 
     /** Free what a built planet holds on the graphics card, other than its maps. */
@@ -707,10 +826,8 @@ export class Stage {
             slot.holder.remove(slot.full.object);
             this.scrap(slot.full);
             slot.full = null;
-            for (const child of slot.holder.children) {
-                if (child.name === "stand-in") child.visible = true;
-                else if (child.userData.site) child.position.setLength(slot.body.radius * 1.004);
-            }
+            for (const child of slot.holder.children) if (child.name === "stand-in") child.visible = true;
+            this.marks.ground(slot.body.id, null);
         }
         this.dropPlanetFiles(slot.body.id);
     }
@@ -745,31 +862,12 @@ export class Stage {
         const standIn = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }));
         standIn.name = "stand-in";
         planet.add(standIn);
-        // A mark on the ground at each site: a fine pale ring with a fainter one round it. It is drawn for the site
-        // on show only, so a planet does not wear the marks of every mission played on it.
-        const band = (inner: number, outer: number, opacity: number) =>
-            new THREE.Mesh(
-                new THREE.RingGeometry(body.radius * inner, body.radius * outer, 64),
-                new THREE.MeshBasicMaterial({ color: 0xf3e9d2, side: THREE.DoubleSide, transparent: true, opacity, depthWrite: false })
-            );
+        // A mark on the ground at each site (see siteMark.ts). It is drawn for the site on show only, so a planet
+        // does not wear the marks of every mission played on it.
         for (const site of body.sites ?? []) {
-            const out = new THREE.Vector3(...siteDirection(site));
-            const mark = new THREE.Group();
-            mark.add(band(0.034, 0.038, 0.7), band(0.052, 0.054, 0.3));
-            mark.position.copy(out).multiplyScalar(body.radius * 1.004);
-            mark.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
-            mark.userData.site = site;
-            const key = `${body.id}/${site.id}`;
-            mark.visible = key === this.siteOnShow;
-            this.siteMarks.set(key, mark);
-            planet.add(mark);
+            planet.add(this.marks.add(body, site));
         }
         return planet;
-    }
-
-    private makeNebula(radius: number, color: THREE.Color): THREE.Mesh {
-        const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide });
-        return new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), material);
     }
 
     private makeBlackHole(radius: number): THREE.Group {
@@ -802,6 +900,10 @@ export class Stage {
         if (this.disposed) return;
         const waits = [this.renderer.compileAsync(root, camera, among)];
         if (among) {
+            // Asking is the part that takes time on the page (the programs' text is put together), so the second
+            // asking is left to the next frame.
+            await this.nextFrame();
+            if (this.disposed) return;
             // Only the asking is done with the off-screen picture in place; the waiting is not.
             this.renderer.setRenderTarget(this.offscreen());
             waits.push(this.renderer.compileAsync(root, camera, among));
@@ -896,8 +998,12 @@ export class Stage {
         const frameHeight = Math.min(height, width / FRAME_ASPECT);
         camera.setViewOffset(width, height, (-state.hero[0] * frameWidth) / 2, (state.hero[1] * frameHeight) / 2, width, height);
 
-        // Stars, dust and effects ride with the camera, which keeps them precise far from the origin.
-        this.stars.position.copy(camera.position);
+        const sky = skyNow();
+        if (sky !== this.skyShown) this.showSky(sky);
+        // Dust and effects ride with the camera, which keeps them precise far from the origin. The stars are
+        // directions and need no moving; they are only told the size of the picture, which sets how fine they are drawn.
+        this.starUniforms.uViewport.value.set(this.canvas.width, this.canvas.height);
+        this.starUniforms.uScale.value = this.canvas.height / 1080;
         this.dust.position.copy(camera.position);
         this.wrapDust(state.pos);
         this.sunDirection.set(...sun);
@@ -905,13 +1011,21 @@ export class Stage {
         this.choosePlanets(state, bound);
         const drawnAt = performance.now();
         // Capped so a waking window does not jump the clouds forward.
-        if (this.lastDrawn) this.planetClock += Math.min(0.1, (drawnAt - this.lastDrawn) / 1000);
+        if (this.lastDrawn) {
+            this.planetClock += Math.min(0.1, (drawnAt - this.lastDrawn) / 1000);
+            // The shortest gap is the display's own; it is let drift up a little each frame so a slower display, or
+            // the pauses of a scene at rest, are followed too.
+            this.frameTime = Math.max(2, Math.min(drawnAt - this.lastDrawn, this.frameTime * 1.05));
+        }
         this.lastDrawn = drawnAt;
+        // The stars' slow twinkle runs on the same clock.
+        this.starUniforms.uTime.value = this.planetClock;
         for (const slot of this.planetSlots.values()) slot.full?.update(this.planetClock, camera, this.sunDirection);
         this.faceTravel(state);
         this.drawMosaic(state, style.mosaic, style.distortion.glitch);
         this.drawWisps(state, style.wisps);
         this.drawStreaks(state, style.streaks);
+        this.marks.update(camera, { width, height, frameWidth, frameHeight });
         if (!this.warmed) {
             // Once, now that every effect exists: the mosaic, streaks and wisps in the scene, and the two flat passes.
             this.warmed = true;
@@ -1023,6 +1137,7 @@ export class Stage {
             });
         }
         this.smoke?.dispose();
+        this.hazeMap?.dispose();
         this.bent?.dispose();
         this.renderer.dispose();
     }

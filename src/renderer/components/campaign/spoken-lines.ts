@@ -7,7 +7,8 @@
 // screen without lines draws no speaker. A line with nothing in it is not a line.
 //
 // A conversation is said once: past its last line, or skipped, it is over, and nothing is being said until it is
-// started again. The lines shown up to then are kept, in order, for the log.
+// started again. The log lists the lines shown so far, in order, and all of them once the conversation is over, so
+// what was said or skipped can still be read.
 
 import { computed, readonly, ref, toValue, type MaybeRefOrGetter } from "vue";
 
@@ -26,8 +27,13 @@ export interface SpokenLine {
 
 const speakerOf = (spoken: SpokenLine) => spoken.speaker ?? spoken.name;
 
+/** The lines of a conversation that are said: every one with something in it. */
+export function spokenLinesOf(lines: readonly SpokenLine[] | undefined): SpokenLine[] {
+    return (lines ?? []).filter((spoken) => spoken.line.trim() !== "");
+}
+
 export function useSpokenLines(lines: MaybeRefOrGetter<readonly SpokenLine[] | undefined>) {
-    const all = computed(() => (toValue(lines) ?? []).filter((spoken) => spoken.line.trim() !== ""));
+    const all = computed(() => spokenLinesOf(toValue(lines)));
     // Everyone who speaks, in the order they first do: the participants UiSpeaker draws under the portrait.
     const speakers = computed(() => [...new Set(all.value.map(speakerOf))]);
     const step = ref(0);
@@ -43,8 +49,11 @@ export function useSpokenLines(lines: MaybeRefOrGetter<readonly SpokenLine[] | u
         return now && { name: now.name, line: now.line, participants: speakers.value.length, speaking: speakers.value.indexOf(speakerOf(now)) + 1 };
     });
 
-    /** The lines shown so far, in the order they were, the one being said last: what the log lists. */
-    const heard = computed<SpokenLine[]>(() => all.value.slice(0, at.value + 1));
+    /**
+     * What the log lists: the lines shown so far, in the order they were, the one being said last. Every line once
+     * the conversation is over, the skipped ones too.
+     */
+    const heard = computed<SpokenLine[]>(() => (over.value ? all.value : all.value.slice(0, at.value + 1)));
 
     return {
         said,

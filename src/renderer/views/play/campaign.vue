@@ -15,7 +15,9 @@ there: it does not wait for the camera, which carries on behind the screen and i
 does next. Only faster-than-light keeps a screen back. On a trip to another planet the screen left goes at once,
 nothing is drawn until the trip is out of faster-than-light, and the new screen comes in while the camera settles
 in. A move on one planet (to the briefing, onto the start shot, along the necklace) has none, so its screen is up
-from the moment the camera sets off. With still pictures every trip arrives at once, so nothing changes there.
+from the moment the camera sets off. Leaving for campaign select is not kept back either, faster-than-light or not:
+campaign select is up at once and the camera comes home behind it. With still pictures every trip arrives at once,
+so nothing changes there.
 
 A screen is mounted when it is first drawn and stays as the camera arrives, so its entrance plays once.
 
@@ -59,7 +61,8 @@ useCampaignRoute();
 // What the game reported of the mission just played, for the results. Nothing when it was not read back.
 const result = computed(() => (campaignFlow.missionTimeMs === undefined ? undefined : { durationMs: campaignFlow.missionTimeMs }));
 
-// The step's screen is drawn while the scene is where the step stands or on its way there, out of faster-than-light.
+// The step's screen is drawn while the scene is where the step stands or on its way there, and faster-than-light is
+// not keeping it back.
 const drawn = computed(() => interfaceShown(placement.value));
 
 function place() {

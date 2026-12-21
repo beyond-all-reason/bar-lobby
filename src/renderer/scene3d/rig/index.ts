@@ -29,5 +29,4 @@ export {
     stillState,
     validate,
     worldPosition,
-    worldRadius,
 } from "./rig";

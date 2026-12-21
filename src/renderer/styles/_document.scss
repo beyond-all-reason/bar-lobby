@@ -29,7 +29,7 @@
 :root {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-shadow: 1px 1px 0 var(--shadow-3);
+    text-shadow: var(--text-shadow);
     color: var(--text-primary);
     font-family: var(--font-body);
     font-size: var(--font-size-16);

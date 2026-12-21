@@ -10,11 +10,10 @@ SPDX-License-Identifier: MIT
 
 <template>
     <div class="home">
-        <!-- The home screen: the view runs edge to edge under the floating bars, darkened at the top and bottom so they
-        read, with the latest news at the bottom right. The game modes are the tabs on the bottom bar. (This comment
-        stays inside the root: beside it, it would give the view two roots inside its transition.) -->
-        <div class="scrim top"></div>
-        <div class="scrim bottom"></div>
+        <!-- The home screen: the view runs edge to edge under the floating bars, with the latest news at the bottom
+        right. Nothing here darkens the scene: the bottom bar and its tabs have fills of their own, which come and go
+        with them. The game modes are the tabs on the bottom bar. (This comment stays inside the root: beside it, it
+        would give the view two roots inside its transition.) -->
         <Headlines class="headlines" />
     </div>
 </template>
@@ -28,21 +27,6 @@ import Headlines from "@renderer/components/chrome/Headlines.vue";
     position: fixed;
     inset: 0;
     pointer-events: none;
-}
-.scrim {
-    position: absolute;
-    left: 0;
-    right: 0;
-    &.top {
-        top: 0;
-        height: var(--home-scrim-top-height);
-        background: var(--home-scrim-top);
-    }
-    &.bottom {
-        bottom: 0;
-        height: var(--home-scrim-bottom-height);
-        background: var(--home-scrim-bottom);
-    }
 }
 .headlines {
     position: absolute;

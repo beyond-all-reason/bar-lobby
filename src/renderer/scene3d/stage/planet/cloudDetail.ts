@@ -64,11 +64,12 @@ export const CLOUD_DETAIL = {
     /** The cloud layer's depth, for the close shots: see FRAGMENT_BREAK. */
     slab: {
         /**
-         * How tall the layer is, as a share of the radius its base is at (where the renderer puts the cloud sheet).
-         * The cloud layer's mesh is made larger by this, so the ball drawn is the layer's top. On the home planet
-         * this is about a fifth of the height of the planet's own mountains: low cloud, with the hills standing through it.
+         * How tall the layer is, as a share of the radius its base is at. The cloud layer's mesh is made larger by
+         * this, so the ball drawn is the layer's top. Its base stands clear of the planet's highest ground (see
+         * look.ts), so all of the layer is over the ground and none of the ground is in it. A thousandth of the
+         * radius is six kilometres on a planet the size of the Earth: a deck of cloud, not a wall. (It was 0.003.)
          */
-        deep: 0.003,
+        deep: 0.001,
         /** How many steps each look takes through it. */
         steps: 28,
         /** How high the thinnest cloud's top stands in the layer, 0..1. The thickest stands to the top. */
@@ -121,8 +122,6 @@ vec2 cloudDetailPull = vec2(0.0);
 uniform vec3 uCloudEye;
 uniform vec3 uCloudSun;
 uniform vec4 uCloudSlab;
-uniform sampler2D uCloudGround;
-uniform vec4 uCloudGroundAt;
 // Where on the cloud map a direction from the planet's centre falls, as three lays a map on a ball. Only ever used
 // as the difference between two of these.
 vec2 cloudSlabUv(vec3 d) {
@@ -166,11 +165,12 @@ const FRAGMENT_NOISE = `
 // (thick cloud is tall, thin cloud low, all of it on one flat base). What comes out is how much of the look is
 // blocked, and how high up in the cloud, on average, it was blocked.
 //
-// Where the layer is matters. The renderer's cloud sheet lies nearly on the ground: on the home planet a
-// thousandth of a radius over the lake and under most of the land. A layer hung under that sheet is underground,
-// and showed as white paint lying on the lake. So the layer stands up from where the sheet was: its base is the
-// sheet's old height, the ball that is drawn is its top (the mesh is made larger by the layer's depth), and the
-// walk stops where it meets the ground.
+// Where the layer is matters. The renderer's cloud sheet can lie nearly on the ground, a thousandth of a radius
+// over a planet's lowest ground and under most of its land. A layer hung under that sheet is underground, and
+// showed as white paint lying on a lake; a layer standing up from it had the hills coming through its top, which
+// hid the cloud where they stood above it and flickered against it where the two met. So the layer's base is kept
+// clear of the highest ground the planet can draw (see look.ts), and the layer stands up from there: the ball that
+// is drawn is its top (the mesh is made larger by the layer's depth), and no look through it meets ground.
 //
 // Looked straight down on, a cloud lets through just what the map says, so from above nothing changes.
 const FRAGMENT_BREAK = `
@@ -223,14 +223,6 @@ const FRAGMENT_BREAK = `
                 float cloudSlabUp = (cloudSlabOut - cloudSlabBase) / cloudSlabDeep;
                 vec2 cloudSlabAside = cloudSlabUv(cloudSlabAt / cloudSlabOut) - cloudSlabHere;
                 cloudSlabAside.x = fract(cloudSlabAside.x + 0.5) - 0.5;
-                // The ground under this step, from the planet's own height map (which the clouds drift over). A
-                // look that has gone into a hillside has ended there, and cloud stands on the ground, not in it.
-                float cloudSlabFloor = cloudSlabBase;
-                if (uCloudGroundAt.w > 0.5) {
-                    float cloudSlabGround = uCloudGroundAt.x + uCloudGroundAt.y * textureLod(uCloudGround, vMapUv + cloudSlabAside + vec2(uCloudGroundAt.z, 0.0), cloudSlabPixel + 2.0).r;
-                    if (cloudSlabOut < cloudSlabGround) break;
-                    cloudSlabFloor = max(cloudSlabBase, cloudSlabGround);
-                }
                 float cloudSlabMap = textureLod(map, vMapUv + cloudDetailPull + cloudSlabAside, cloudSlabCoarse).a * opacity;
                 float cloudSlabCover = min(1.0, clamp((cloudSlabMap - cloudDetailWear) / (1.0 - cloudDetailWear), 0.0, 1.0) * cloudDetailGain);
                 // The map's faintest haze is not cloud with a shape: left out here, or a long look through it adds
@@ -239,7 +231,7 @@ const FRAGMENT_BREAK = `
                 // Thick cloud stands tall, thin cloud low. Inside it, it blocks the look by so much that straight
                 // down through all of it blocks just what the map says.
                 float cloudSlabTop = mix(UCLOUD_SLAB_LOW, 1.0, cloudSlabCover);
-                float cloudSlabInside = smoothstep(0.0, 0.12, cloudSlabTop - cloudSlabUp) * smoothstep(0.0, 0.18, (cloudSlabOut - cloudSlabFloor) / cloudSlabDeep);
+                float cloudSlabInside = smoothstep(0.0, 0.12, cloudSlabTop - cloudSlabUp) * smoothstep(0.0, 0.18, cloudSlabUp);
                 float cloudSlabBlocks = -log(1.0 - 0.97 * cloudSlabCover) / cloudSlabTop;
                 float cloudSlabAfter = cloudSlabThrough * exp(-cloudSlabBlocks * cloudSlabInside * cloudSlabCounts);
                 float cloudSlabGives = cloudSlabThrough - cloudSlabAfter;
@@ -317,33 +309,18 @@ export interface CloudDetailHandles {
     sun: THREE.IUniform<THREE.Vector3>;
     /** x: the layer's depth; y: the cloud map's width in pixels; w: how much the layer has depth now, 0..1. Set w each frame. */
     slab: THREE.IUniform<THREE.Vector4>;
-    /** z: how far round the clouds have drifted over the ground, as a share of a turn. Set z each frame. */
-    ground: THREE.IUniform<THREE.Vector4>;
 }
 
-/** The ground under a cloud layer, for the layer's depth to stop at: all in the layer's own space, where its top is at radius 1. */
-export interface CloudGround {
-    /** The planet's height map. */
-    heights: THREE.Texture;
-    /** The radius of the lowest ground, and how far above it the highest stands. */
-    bottom: number;
-    relief: number;
-}
-
-/** How many times larger than the renderer's cloud sheet a layer with depth is drawn: its top, not its base. */
+/** How many times larger than its base a layer with depth is drawn: its top, not its base. */
 export const CLOUD_LAYER_TOP = 1 + CLOUD_DETAIL.slab.deep;
 
 /**
- * Set a cloud layer's height while it is on show: `deep` is its height as a share of the radius of its base, and
- * `base` that radius, `bottom` the radius of the lowest ground and `relief` how far the highest stands above it,
- * all in the planet's own units. Returns the radius to draw the layer's ball at.
+ * Set a cloud layer's height while it is on show: `deep` is its height as a share of the radius of its base. In
+ * the layer's own space its top is at radius 1, so its depth there is a little under that share. The ball is drawn
+ * at the base's radius times one and `deep` (see cloudLayer in look.ts).
  */
-export function setCloudHeight(handles: CloudDetailHandles, deep: number, base: number, bottom: number, relief: number): number {
-    const top = base * (1 + deep);
+export function setCloudHeight(handles: CloudDetailHandles, deep: number): void {
     handles.slab.value.x = deep / (1 + deep);
-    handles.ground.value.x = bottom / top;
-    handles.ground.value.y = relief / top;
-    return top;
 }
 
 /** How much the cloud layer has depth with the eye `distance` planet radii from the planet's centre: all of it close, none far. */
@@ -354,18 +331,17 @@ export function cloudDepthAt(distance: number): number {
 /**
  * Break a cloud layer's map up with the detail picture. Call from the cloud material's onBeforeCompile, after its
  * other patches. `detail` must repeat both ways; `cloudMap` is the layer's own cloud map, and the layer must be a plain
- * ball of radius 1 in its own space, with no lumps of its own. The handles are for update(): see CloudDetailHandles.
+ * ball of radius 1 in its own space, with no lumps of its own, the whole of it over the ground. The handles are for
+ * update(): see CloudDetailHandles.
  */
-export function patchCloudDetail(shader: Shader, detail: THREE.Texture, cloudMap: THREE.Texture | null = null, under: CloudGround | null = null): CloudDetailHandles {
+export function patchCloudDetail(shader: Shader, detail: THREE.Texture, cloudMap: THREE.Texture | null = null): CloudDetailHandles {
     const width = Number((detail.image as { width?: number } | null | undefined)?.width) || 1024;
     const mapWidth = Number((cloudMap?.image as { width?: number } | null | undefined)?.width) || 4096;
     const look = { value: new THREE.Vector4(CLOUD_DETAIL.first, CLOUD_DETAIL.second, CLOUD_DETAIL.strength, CLOUD_DETAIL.bend) };
     const eye = { value: new THREE.Vector3(0, 0, 10) };
     const sun = { value: new THREE.Vector3(0, 1, 0) };
-    // In the layer's own space its top is at radius 1 and its base where the sheet was, so its depth is a little
-    // under the share it is given as.
+    // In the layer's own space its top is at radius 1, so its depth is a little under the share it is given as.
     const slab = { value: new THREE.Vector4(1 - 1 / CLOUD_LAYER_TOP, mapWidth, 0, 0) };
-    const ground = { value: new THREE.Vector4(under?.bottom ?? 0, under?.relief ?? 0, 0, under ? 1 : 0) };
 
     Object.assign(shader.uniforms, {
         uCloudDetail: { value: detail },
@@ -375,8 +351,6 @@ export function patchCloudDetail(shader: Shader, detail: THREE.Texture, cloudMap
         uCloudEye: eye,
         uCloudSun: sun,
         uCloudSlab: slab,
-        uCloudGround: { value: under?.heights ?? null },
-        uCloudGroundAt: ground,
     });
     shader.vertexShader = put(shader.vertexShader, "#include <common>", `#include <common>${VERTEX_PARS}`);
     shader.vertexShader = put(shader.vertexShader, "#include <begin_vertex>", `#include <begin_vertex>${VERTEX_MAIN}`);
@@ -401,7 +375,7 @@ export function patchCloudDetail(shader: Shader, detail: THREE.Texture, cloudMap
     const after = fragment.includes(CLOUD_RELIEF_CALMED) ? CLOUD_RELIEF_CALMED : "#include <normal_fragment_maps>";
     fragment = put(fragment, after, `${after}${FRAGMENT_LUMPS}`);
     shader.fragmentShader = fragment;
-    return { look, eye, sun, slab, ground };
+    return { look, eye, sun, slab };
 }
 
 // The shadows the clouds cast on the ground, made to match the clouds as they are now drawn.
@@ -413,11 +387,23 @@ export function patchCloudDetail(shader: Shader, detail: THREE.Texture, cloudMap
 //
 // So the ground reads the cloud where the sun's ray to it comes through the middle of the cloud layer, and wears
 // what it reads by the same noise, read at the same place on the cloud layer, as the cloud itself was worn by.
+//
+// How far up the ray that is depends on the ground: the layer stands at one height over the whole planet, clear of
+// its highest ground, so it is much further above a plain than above a peak. Each bit of ground measures it from
+// its own height.
 const SHADOW_VERTEX_PARS = `
-varying vec3 vCloudShadowAt;`;
+varying vec3 vCloudShadowAt;
+varying float vCloudShadowRadius;`;
 
 const SHADOW_VERTEX_MAIN = `
 vCloudShadowAt = normalize(position);`;
+
+// three's own piece that follows the raising of the ground, whichever of the ball and a region's mesh is drawn:
+// how far this bit of ground is from the planet's centre, in the mesh's own units.
+const SHADOW_VERTEX_RAISED = "#include <project_vertex>";
+const SHADOW_VERTEX_RADIUS = `
+vCloudShadowRadius = length(transformed);
+`;
 
 const SHADOW_FRAGMENT_PARS = `
 uniform sampler2D uCloudShadowDetail;
@@ -426,6 +412,7 @@ uniform vec4 uCloudShadowLight;
 uniform vec4 uCloudShadowSun;
 uniform float uCloudShadowTurn;
 varying vec3 vCloudShadowAt;
+varying float vCloudShadowRadius;
 vec2 cloudShadowUv(vec3 d) {
     return vec2(atan(d.z, -d.x) * 0.15915494, 1.0 - acos(clamp(d.y, -1.0, 1.0)) * 0.31830989);
 }
@@ -442,8 +429,10 @@ const SHADOW_MAKE = "float boostedCloud = min(cloudTex.r * cloudTex.a * uShadowB
 
 const SHADOW_FRAGMENT = `
             vec3 cloudShadowHere = normalize(vCloudShadowAt);
-            // Up the sun's ray from this bit of ground to the middle of the cloud layer.
-            vec3 cloudShadowUp = normalize(cloudShadowHere + uCloudShadowSun.xyz * (uCloudShadowSun.w / max(dot(cloudShadowHere, uCloudShadowSun.xyz), 0.2)));
+            // Up the sun's ray from this bit of ground to the middle of the cloud layer, which is this far above
+            // it as a share of its own distance from the planet's centre.
+            float cloudShadowHigh = max(uCloudShadowSun.w / max(vCloudShadowRadius, 0.0001) - 1.0, 0.0);
+            vec3 cloudShadowUp = normalize(cloudShadowHere + uCloudShadowSun.xyz * (cloudShadowHigh / max(dot(cloudShadowHere, uCloudShadowSun.xyz), 0.2)));
             vec2 cloudShadowAside = cloudShadowUv(cloudShadowUp) - cloudShadowUv(cloudShadowHere);
             cloudShadowAside.x = fract(cloudShadowAside.x + 0.5) - 0.5;
             float cloudShadowCover = 0.0;
@@ -470,7 +459,7 @@ const SHADOW_FRAGMENT = `
 export interface CloudShadowHandles {
     /** z: the detail's strength now. Set each frame, as the cloud layer's own is. */
     look: THREE.IUniform<THREE.Vector4>;
-    /** xyz: the way to the sun, in the planet's own space; w: the height of the middle of the cloud layer over the ground, as a share of the radius. Set each frame. */
+    /** xyz: the way to the sun, in the planet's own space; w: the radius of the middle of the cloud layer, in the units of the planet's mesh. Set each frame. */
     sun: THREE.IUniform<THREE.Vector4>;
     /** How far the cloud layer has turned over the ground, in radians. Set each frame. */
     turn: THREE.IUniform<number>;
@@ -478,12 +467,13 @@ export interface CloudShadowHandles {
 
 /**
  * Make the planet's surface cast the shadows of its clouds as the detail draws them. Call from the surface
- * material's onBeforeCompile, after the renderer's own patch. The handles are for update().
+ * material's onBeforeCompile, after the renderer's own patch and a region's. `middle` is the radius of the middle
+ * of the cloud layer, in the units of the planet's mesh. The handles are for update().
  */
-export function patchCloudShadow(shader: Shader, detail: THREE.Texture): CloudShadowHandles {
+export function patchCloudShadow(shader: Shader, detail: THREE.Texture, middle = 1): CloudShadowHandles {
     const width = Number((detail.image as { width?: number } | null | undefined)?.width) || 1024;
     const look = { value: new THREE.Vector4(CLOUD_DETAIL.first, CLOUD_DETAIL.second, CLOUD_DETAIL.strength, CLOUD_DETAIL.bend) };
-    const sun = { value: new THREE.Vector4(0, 1, 0, CLOUD_DETAIL.slab.deep / 2) };
+    const sun = { value: new THREE.Vector4(0, 1, 0, middle) };
     const turn = { value: 0 };
     Object.assign(shader.uniforms, {
         uCloudShadowDetail: { value: detail },
@@ -494,6 +484,7 @@ export function patchCloudShadow(shader: Shader, detail: THREE.Texture): CloudSh
     });
     shader.vertexShader = put(shader.vertexShader, "#include <common>", `#include <common>${SHADOW_VERTEX_PARS}`);
     shader.vertexShader = put(shader.vertexShader, "#include <begin_vertex>", `#include <begin_vertex>${SHADOW_VERTEX_MAIN}`);
+    shader.vertexShader = put(shader.vertexShader, SHADOW_VERTEX_RAISED, `${SHADOW_VERTEX_RADIUS}${SHADOW_VERTEX_RAISED}`);
     let fragment = put(shader.fragmentShader, "#include <common>", `#include <common>${SHADOW_FRAGMENT_PARS}`);
     fragment = put(fragment, SHADOW_READ, "");
     fragment = put(fragment, SHADOW_MAKE, SHADOW_FRAGMENT.replace("UCLOUD_DETAIL_PULL", CLOUD_DETAIL.pull.toFixed(5)));

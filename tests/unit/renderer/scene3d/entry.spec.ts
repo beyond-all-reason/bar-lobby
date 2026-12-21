@@ -6,12 +6,14 @@
 // folder is in the build, so loading the registration point alone must leave the planet scene registered.
 
 import { describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
 
 vi.mock("@renderer/logic/branding", () => ({ brandingLogic: { backgroundPool: () => ["a.jpg", "b.jpg"], has: () => true, planetsBase: () => undefined } }));
 
 import { registerSceneDevTool, registerSceneDriver, resetSceneDriver, sceneDevTools, sceneDriver } from "@renderer/logic/scene-driver";
 import { planetDirector } from "@renderer/scene3d/director";
 import install from "@renderer/scene3d/entry";
+import { SKY_DEFAULTS, skyTuning } from "@renderer/scene3d/sky";
 import { sceneData } from "./fixture";
 
 const placements = { home: { body: "alpha", site: "a1" }, camp: { m1: { body: "alpha", site: "a2" }, m2: { body: "beta", site: "b1" } } };
@@ -22,7 +24,12 @@ describe("the planet scene's entry", () => {
 
         expect(driver).not.toBeNull();
         expect(driver!.report).toBe(planetDirector.report);
-        expect(sceneDevTools.map((tool) => [tool.id, tool.label])).toEqual([["camera", "Scene Camera"]]);
+        // And where it marks the site on show, for what the interface draws beside the mark.
+        expect(driver!.mark).toBe(planetDirector.mark);
+        expect(sceneDevTools.map((tool) => [tool.id, tool.label])).toEqual([
+            ["camera", "Scene Camera"],
+            ["sky", "Sky"],
+        ]);
     });
 
     it("says it is usable only while the pack has planets and their data has not failed", () => {
@@ -61,6 +68,17 @@ describe("the planet scene's entry", () => {
         install({ registerDriver: registerSceneDriver, registerDevTool: registerSceneDevTool });
 
         expect(sceneDriver.value?.report).toBe(planetDirector.report);
-        expect(sceneDevTools).toHaveLength(1);
+        expect(sceneDevTools).toHaveLength(2);
+    });
+
+    it("gives the sky the pack's own numbers, and the code's when the pack has none", () => {
+        const sky = { ...SKY_DEFAULTS, bright: 450 };
+        planetDirector.useLoaded({ base: "bar://pack/planets/", data: sceneData(), placements, planets: [], sky });
+        return nextTick().then(async () => {
+            expect(skyTuning.fromPack).toEqual(sky);
+            planetDirector.useLoaded({ base: "bar://pack/planets/", data: sceneData(), placements, planets: [] });
+            await nextTick();
+            expect(skyTuning.fromPack).toEqual(SKY_DEFAULTS);
+        });
     });
 });

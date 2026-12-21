@@ -10,6 +10,10 @@ the mission, the difficulty, the rank as three large diamonds with the difficult
 new in the codex, and MAIN MENU, BATTLE STATS, REPLAY MISSION and the way on. Defeat: no rank and a tip in its place,
 and BATTLE STATS, BACK TO CAMPAIGN and RESTART MISSION. BATTLE STATS is drawn and inert.
 
+A victory comes here from the debrief's conversation, which is over by then. LOG (L) stays at the top right, where the
+debrief had it, and lists every line of that conversation (see ConversationControls); there is no hint for a next line
+or a skip, as nothing is left to say.
+
 The codex entries and the tip are the pack's presentation material for the mission (see
 @shared/mission-presentation), each drawn only when the pack has it.
 
@@ -98,6 +102,8 @@ drawn when the result has it. Structure only; every value is a token.
                     </template>
                 </div>
             </div>
+
+            <ConversationControls v-if="told.length" :lines="told" over />
         </div>
     </CampaignStage>
 </template>
@@ -106,9 +112,11 @@ drawn when the result has it. Structure only; every value is a token.
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import CampaignStage from "@renderer/components/campaign/CampaignStage.vue";
+import ConversationControls from "@renderer/components/campaign/ConversationControls.vue";
 import { missionContentOf } from "@renderer/components/campaign/mission-content";
 import { clockOf, type ShownMissionResult } from "@renderer/components/campaign/mission-result";
 import { rankOf } from "@renderer/components/campaign/pearls";
+import { spokenLinesOf } from "@renderer/components/campaign/spoken-lines";
 import UiButton from "@renderer/components/ui/UiButton.vue";
 import UiObjectives from "@renderer/components/ui/UiObjectives.vue";
 import UiPanel from "@renderer/components/ui/UiPanel.vue";
@@ -152,6 +160,8 @@ const objectives = computed(() => props.result?.objectives ?? []);
 const presentation = useMissionPresentation();
 const codex = computed(() => (won.value ? (presentation.value?.results?.codex ?? []) : []));
 const defeatTip = computed(() => presentation.value?.results?.defeatTip);
+// What the debrief said on the way here, all of it, for the log. A defeat has no debrief.
+const told = computed(() => (won.value ? spokenLinesOf(presentation.value?.debrief?.lines) : []));
 
 // After a track's last mission: the tutorial leads on to campaign select; a campaign back to its overview. A win that
 // wasn't saved has opened no next mission, so it leads back to where the track is played from.

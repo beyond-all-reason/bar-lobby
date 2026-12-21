@@ -18,6 +18,7 @@ SPDX-License-Identifier: MIT
 import { partyLogic } from "@renderer/logic/party";
 import { alertRequestFailure } from "@renderer/utils/alert-request-failure";
 import { db } from "@renderer/store/db";
+import { useDexieLiveQueryWithDeps } from "@renderer/composables/useDexieLiveQuery";
 import Button from "@renderer/components/controls/Button.vue";
 import { Icon } from "@iconify/vue";
 import accountOff from "@iconify-icons/mdi/account-off";
@@ -29,7 +30,8 @@ const props = defineProps<{
     userId: string;
 }>();
 
-const user = await db.users.get(props.userId);
+// Looked up live, not awaited in setup, for the reason given in PartyMember.
+const user = useDexieLiveQueryWithDeps([() => props.userId], () => db.users.get(props.userId));
 
 async function cancelInvite() {
     try {

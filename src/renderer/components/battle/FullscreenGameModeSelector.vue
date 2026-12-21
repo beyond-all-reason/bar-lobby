@@ -46,6 +46,12 @@ function completeSelection() {
     &.hidden {
         opacity: 0;
     }
+    // The window's drag area in the top bar is geometric, not hit-tested, so covering it is not enough: on a short
+    // window the tops of the modes reach under it, and a press there moved the window. Only while this is shown, so
+    // the window can still be dragged the rest of the time.
+    &:not(.hidden) {
+        -webkit-app-region: no-drag;
+    }
     backdrop-filter: blur(5px) saturate(20%);
 }
 .hidden {

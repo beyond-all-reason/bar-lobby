@@ -30,6 +30,19 @@ export interface SceneReport {
     travelling: boolean;
 }
 
+/**
+ * Where a driver has drawn the mark of the site on show, for what the interface draws beside it (the site's name, a
+ * line to it). The mark itself is the driver's, part of what it draws: the interface draws none. `x` and `y` are
+ * its middle as shares of the width and height of the design's frame, the one the campaign screens are laid out in
+ * (0 to 1 across the frame, beyond in a window wider or taller than it); `radius` is how far out the mark reaches
+ * from there, as a share of the frame's height.
+ */
+export interface SceneMark {
+    x: number;
+    y: number;
+    radius: number;
+}
+
 /** What the scene needs of whatever draws it in place of the still pictures. */
 export interface SceneDriver {
     /** It can draw the scene: it is starting up, or ready. False is how it says it is off or has failed. */
@@ -38,6 +51,13 @@ export interface SceneDriver {
     ready: Readonly<Ref<boolean>>;
     /** Worked out from its camera's real state. */
     report: Readonly<Ref<SceneReport>>;
+    /**
+     * Where the mark of the site on show is, followed frame by frame as the camera moves. Null whenever no mark is
+     * to be seen: the placement names no site, the camera is on its way to another place (the mark of the place it
+     * left has gone, and the mark of the place it is going to is drawn as it arrives), or the site is out of sight.
+     * A driver that marks nothing leaves this out.
+     */
+    mark?: Readonly<Ref<SceneMark | null>>;
     /** Go to a placement. The last request wins. */
     show(to: Placement, how?: ShowOptions): void;
     /** End the move on show without playing it, for when nobody can see it played. A held move stays held. */

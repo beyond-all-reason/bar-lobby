@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-    <div class="map-container">
+    <div class="map-container" :class="{ shrinkable: props.shrinkable }">
         <div v-if="props.map" class="map" :style="aspectRatioDrivenStyle">
             <img loading="lazy" :src="mapTextureUrl" />
             <!--
@@ -34,8 +34,6 @@ SPDX-License-Identifier: MIT
                     v-for="shape in polygonOverlays"
                     :key="`poly${shape.index}`"
                     :d="shape.path"
-                    fill="rgba(255, 255, 255, 0.08)"
-                    stroke="rgba(255, 255, 255, 0.9)"
                     stroke-dasharray="6, 6"
                     stroke-width="1.5"
                     vector-effect="non-scaling-stroke"
@@ -102,6 +100,8 @@ const props = defineProps<{
     map?: MapData;
     mapOptions: BattleOptions["mapOptions"];
     arrangement?: StartboxArrangement;
+    // The preview may be given less height than width, and the map then fits whichever side is the shorter.
+    shrinkable?: boolean;
 }>();
 
 const mapTextureUrl = computed(() => {
@@ -144,6 +144,8 @@ const aspectRatioDrivenStyle = computed(() => {
         return;
     }
     const aspectRatio = `${props.map.mapWidth} / ${props.map.mapHeight}`;
+    // The stylesheet sizes it from the map's shape, its width over its height.
+    if (props.shrinkable) return { "--map-shape": String(props.map.mapWidth / props.map.mapHeight), aspectRatio };
     return props.map.mapWidth / props.map.mapHeight > 1
         ? { width: "100%", height: "auto", maxHeight: "100%", aspectRatio }
         : { width: "auto", height: "100%", maxWidth: "100%", aspectRatio };
@@ -169,6 +171,16 @@ const rgbColors = [
     justify-content: center;
     border: 1px solid var(--line-subtle);
     background-color: var(--scrim-2);
+    // Square while there is room. Where the layout around it gives it less height, it is measured as it stands, so
+    // that the map inside can be sized against both its sides.
+    &.shrinkable {
+        container-type: size;
+        // As wide as the preview, or as wide as its height allows the map's shape, whichever is the less.
+        .map {
+            width: min(100cqw, 100cqh * var(--map-shape));
+            height: auto;
+        }
+    }
 }
 
 .map {
@@ -203,6 +215,8 @@ const rgbColors = [
     height: 100%;
 }
 
+// A start box or polygon is a tint of its outline colour over the map. The tint is mixed with transparent here because
+// a theme may make the surface tokens opaque, and the map has to show through whatever a theme sets.
 .box {
     position: absolute;
     box-sizing: border-box;
@@ -210,7 +224,7 @@ const rgbColors = [
     align-items: center;
     justify-content: center;
     border: 2px dashed var(--text-primary);
-    background-color: var(--surface-2);
+    background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
     pointer-events: none;
     color: var(--text-primary);
     font-size: var(--font-size-24);
@@ -224,6 +238,10 @@ const rgbColors = [
     height: 100%;
     z-index: 1;
     pointer-events: none;
+    path {
+        fill: color-mix(in srgb, var(--text-primary) 10%, transparent);
+        stroke: var(--text-primary);
+    }
 }
 
 .polygon-labels {

@@ -174,12 +174,18 @@ export function openingEntry(campaign: SingleplayerCampaign): MissionEntry | und
     return list.find((entry) => entry.id === saved) ?? nextOf(list);
 }
 
-/** Past campaign select the screens are the campaign's alone: the logo and the top cluster are not drawn. */
+/**
+ * Past campaign select the screens are the campaign's alone: the logo and the top cluster are not drawn. Settings
+ * alone stays in their place, on every step, the briefing and the debrief among them.
+ */
 export const campaignHidesTop = computed(() => campaignFlow.step !== "select");
+
+/** What the scene, and the pack's table of places, call the track on show: its campaign, or the tutorial's root. */
+export const trackBody = computed(() => (campaignFlow.tutorial ? `tutorial:${campaignFlow.tutorial.rootId}` : currentCampaign.value?.id));
 
 /** Where the scene is for the step on show. A track's body is its campaign, or the tutorial's root. */
 export const placement = computed<Placement>(() => {
-    const body = campaignFlow.tutorial ? `tutorial:${campaignFlow.tutorial.rootId}` : currentCampaign.value?.id;
+    const body = trackBody.value;
     if (campaignFlow.step === "select" || !body) return { shot: LANDING, body: HOME_BODY };
     // The tutorial's planet screen looks at the whole planet, not at one mission.
     const site = campaignFlow.step === "hub" ? undefined : onShow.value?.id;

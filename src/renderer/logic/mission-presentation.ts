@@ -35,6 +35,18 @@ export interface PresentedMission {
     results?: { codex: { kind?: string; name: string; iconUrl?: string }[]; defeatTip?: string };
 }
 
+/** A campaign that is not ready yet, as campaign select announces it: every word and picture is the pack's. */
+export interface PresentedUpcomingCampaign {
+    id: string;
+    kicker?: string;
+    title: string;
+    pitch?: string;
+    status?: string;
+    button?: string;
+    markUrl?: string;
+    pictureUrl?: string;
+}
+
 /**
  * One mission's material in one language. Each text is looked up as a key in the mission's own language files and
  * then in its campaign's, in the language asked for, then its base language, then English; a text no file has is
@@ -79,8 +91,53 @@ function of(campaignId: string | undefined, missionId: string | undefined, local
     return presentMission(campaign.missions[missionId], campaign.language, locale);
 }
 
+/**
+ * The campaign the pack announces as not ready yet, in a language: the first by id that is not among the campaigns
+ * the install has to play. None when the pack announces none, or the install has them all by now.
+ */
+function upcoming(playable: readonly string[], locale: string): PresentedUpcomingCampaign | undefined {
+    const all = brandingLogic.missions() ?? {};
+    // Own entries only, as above: Object.keys gives no others.
+    const id = Object.keys(all)
+        .sort()
+        .find((candidate) => all[candidate].upcoming && !playable.includes(candidate));
+    const announced = id === undefined ? undefined : all[id].upcoming;
+    if (id === undefined || !announced) return undefined;
+    const tables = [all[id].language] as LanguageTables[];
+    const text = (written: string) => resolveContentText(written, locale, tables);
+
+    return {
+        id,
+        kicker: announced.kicker && text(announced.kicker),
+        title: text(announced.title),
+        pitch: announced.pitch && text(announced.pitch),
+        status: announced.status && text(announced.status),
+        button: announced.button && text(announced.button),
+        markUrl: announced.mark,
+        pictureUrl: announced.picture,
+    };
+}
+
+/** What the pack puts over a campaign's title on campaign select, in a language: a kicker, a mark, both or neither. */
+export interface PresentedCampaignHead {
+    kicker?: string;
+    markUrl?: string;
+}
+
+function head(campaignId: string, locale: string): PresentedCampaignHead {
+    const all = brandingLogic.missions();
+    // Own entries only, as above.
+    if (!all || !Object.hasOwn(all, campaignId)) return {};
+    const campaign = all[campaignId];
+    const kicker = campaign.kicker && resolveContentText(campaign.kicker, locale, [campaign.language] as LanguageTables[]);
+
+    return { ...(kicker && { kicker }), ...(campaign.mark && { markUrl: campaign.mark }) };
+}
+
 export const missionPresentationLogic = {
     of,
+    upcoming,
+    head,
     /** How many missions the pack has material for, in branded mode. */
     count: () => countMissionPresentations(brandingLogic.missions()),
 };

@@ -14,6 +14,9 @@ its shots, so what is drawn on the planet stays on the planet. The layer itself 
 left over round the frame is given as four lengths a part can move by to stand at the window's edge instead of the
 frame's: --pin-left and --pin-top (out to the left and up, so negative), --pin-right and --pin-bottom. The bars along
 the top and bottom, and what hangs from them, are pinned this way; what belongs to the planet is not.
+
+The factor itself is given as --stage-scale, for a part that has to keep clear of something drawn at the window's own
+scale: a length of the window divided by it is that length in the design's units.
 -->
 
 <template>
@@ -48,6 +51,7 @@ function measure() {
 
 const layerStyle = computed(() => ({
     transform: `scale(${scale.value})`,
+    "--stage-scale": String(scale.value),
     "--stage-x": `${room.x}px`,
     "--stage-y": `${room.y}px`,
     "--pin-left": `${-room.x}px`,
