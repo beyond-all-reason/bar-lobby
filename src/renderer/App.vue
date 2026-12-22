@@ -244,13 +244,16 @@ function onInitialSetupDone() {
 
 .lobby-version {
     position: absolute;
-    left: 3px;
-    // Above the bottom bar.
-    bottom: var(--bottom-bar-reserve);
+    // The very corner of the window, over the top bar.
+    top: 1px;
+    left: 1px;
+    line-height: 1;
+    // Never in the way of the bar under it, or of dragging the window by it.
+    pointer-events: none;
     font-size: var(--font-size-12);
     color: var(--text-disabled);
     transition: opacity var(--bars-fade);
-    // It goes and comes back with the bar it stands on, over the same time.
+    // It goes and comes back with the bottom bar, over the same time.
     &.hidden {
         opacity: 0;
     }

@@ -118,17 +118,18 @@ describe("reading a pack that announces a campaign as not ready yet", () => {
         expect(log.lines.warn).toEqual(["missions/second-campaign/campaign.json: left out, not found in the pack: mark.svg, pack:missions/_shared/sequel.png"]);
     });
 
-    it("announces nothing from a file that is wrong anywhere, with one line, and keeps the other campaigns", () => {
+    it("keeps a campaign closed when its announcement is wrong anywhere, with one line, and keeps the other campaigns", () => {
         write("missions/second-campaign/campaign.json", { version: 1, upcoming: { ...announced, link: "https://example.invalid" } });
         write("missions/third-campaign/campaign.json", { version: 1, upcoming: { pitch: "No title" } });
         const log = recordingLog();
         const read = readMissionPresentations(pack, log)!;
 
-        expect(Object.keys(read)).toEqual(["sample-campaign"]);
+        expect(Object.keys(read)).toEqual(["sample-campaign", "second-campaign", "third-campaign"]);
+        for (const id of ["second-campaign", "third-campaign"]) expect(read[id]).toEqual({ language: {}, missions: {}, closed: true });
         expect(log.lines.warn).toEqual([
             'Ignoring missions/second-campaign/campaign.json: /upcoming must NOT have additional properties (got "link")',
             "Ignoring missions/third-campaign/campaign.json: /upcoming must have required property 'title'",
         ]);
-        expect(log.lines.info).toEqual([`Mission presentations from ${path.join(pack, "missions")}: 1 mission in 1 campaign`]);
+        expect(log.lines.info).toEqual([`Mission presentations from ${path.join(pack, "missions")}: 1 mission in 3 campaigns`]);
     });
 });

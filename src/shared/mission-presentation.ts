@@ -122,7 +122,8 @@ export const UpcomingCampaign = Type.Object(
     {
         additionalProperties: false,
         title: "Campaign not ready yet",
-        description: "Announces this folder's campaign on campaign select as one that cannot be played yet. Shown only while the install has no campaign of this id to play.",
+        description:
+            "Announces this folder's campaign on campaign select as one that cannot be played yet. While it is here the campaign stays locked, even if the install has content for it, and campaigns this pack has no folder for are not listed.",
     }
 );
 
@@ -255,6 +256,8 @@ export interface ResolvedCampaignPresentation {
     // By mission id.
     missions: Record<string, ResolvedMissionPresentation>;
     upcoming?: ResolvedUpcomingCampaign;
+    // Its file announces it as not ready yet but cannot be used: there is nothing to show, and it is still not open.
+    closed?: true;
 }
 
 /** Everything the pack's missions folder gave, by campaign id. */

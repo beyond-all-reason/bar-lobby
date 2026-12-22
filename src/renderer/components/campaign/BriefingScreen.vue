@@ -284,12 +284,15 @@ async function start() {
     font-family: var(--overview-font);
 }
 
-// From its place down to the bottom band and no further: a long description scrolls inside.
+// From its place down to the mark on the necklace and no further: a long description scrolls inside.
 .mission {
     left: var(--briefing-mission-left);
     top: var(--briefing-mission-top);
     width: var(--briefing-mission-width);
-    max-height: calc(var(--stage-height) - var(--campaign-band-bottom-height) - var(--briefing-mission-top) - var(--briefing-label-gap));
+    max-height: calc(
+        var(--necklace-top) + var(--necklace-track-top) - var(--necklace-mark-width) /
+            2 - var(--briefing-mission-top) - var(--briefing-label-gap)
+    );
     // With the arsenal under it, down to the arsenal.
     &.is-above-arsenal {
         max-height: calc(var(--briefing-arsenal-top) - var(--briefing-mission-top) - var(--briefing-label-gap));

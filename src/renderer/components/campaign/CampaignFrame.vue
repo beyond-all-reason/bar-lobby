@@ -6,8 +6,9 @@ SPDX-License-Identifier: MIT
 
 <!--
 What the campaign screens share once a track is open, laid out on the design's stage: dark bands along the top and
-bottom edges, the title plate at the top, the leave button with its key hint at the bottom left, the necklace along
-the bottom, and at the bottom right the difficulty and the screen's main action. The screen's own content goes in the
+bottom edges, the title plate at the top, the leave button with its key hint at the top left, and at the bottom
+right the difficulty and the screen's main action. The necklace along the bottom is not the frame's: it outlasts the
+screens (see CampaignNecklace). The screen's own content goes in the
 default slot; `above` and `below` take more buttons round the main action, `action` the main action itself.
 Structure only; every value is a token.
 -->
@@ -26,8 +27,6 @@ Structure only; every value is a token.
             <UiKeyHint>{{ t("lobby.campaignFlow.keyEsc") }}</UiKeyHint>
         </div>
 
-        <UiNecklace class="necklace" :pearls="pearls" :next="nextEntry?.number ?? 0" :shown="onShow?.number ?? 0" @select="select" />
-
         <div class="actions">
             <slot name="above" />
             <UiDropdown v-if="chosen" class="difficulty" :title="t('lobby.campaignFlow.changeDifficulty')" @click="cycleDifficulty">
@@ -44,15 +43,14 @@ Structure only; every value is a token.
 import { computed } from "vue";
 import { useScreenKeys } from "@renderer/composables/useScreenKeys";
 import { useTypedI18n } from "@renderer/i18n";
-import { campaignFlowLogic, difficulty, onShow, nextEntry } from "@renderer/logic/campaign-flow";
+import { difficulty } from "@renderer/logic/campaign-flow";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
 import UiButton from "@renderer/components/ui/UiButton.vue";
 import UiDropdown from "@renderer/components/ui/UiDropdown.vue";
 import UiKeyHint from "@renderer/components/ui/UiKeyHint.vue";
-import UiNecklace from "@renderer/components/ui/UiNecklace.vue";
 import UiRankDiamonds from "@renderer/components/ui/UiRankDiamonds.vue";
 import UiTitlePlate from "@renderer/components/ui/UiTitlePlate.vue";
-import { pearlSelect, rankOf, usePearls } from "@renderer/components/campaign/pearls";
+import { rankOf } from "@renderer/components/campaign/pearls";
 
 defineProps<{ small: string; large: string; leaveLabel: string }>();
 const emit = defineEmits<{ leave: [] }>();
@@ -61,9 +59,7 @@ const { t } = useTypedI18n();
 
 useScreenKeys({ Escape: () => emit("leave") });
 
-const pearls = usePearls();
 const chosen = computed(() => difficulty.chosen());
-const select = pearlSelect((id) => campaignFlowLogic.showMission(id));
 
 // The kit draws no opened list: a click steps to the next difficulty the mission offers.
 function cycleDifficulty() {
@@ -100,25 +96,19 @@ function cycleDifficulty() {
 
 .leave {
     position: absolute;
-    left: var(--campaign-leave-left);
-    top: var(--campaign-leave-top);
+    left: var(--campaign-frame-leave-left);
+    top: var(--campaign-frame-leave-top);
     display: flex;
     align-items: center;
     gap: var(--campaign-leave-gap);
     pointer-events: auto;
-    // At the window's bottom left corner.
-    translate: var(--pin-left) var(--pin-bottom);
+    // At the window's top left corner.
+    translate: var(--pin-left) var(--pin-top);
 }
 
 // Hanging from the window's top edge.
 .campaign-frame > .title {
     translate: 0 var(--pin-top);
-}
-
-// Along the window's bottom edge.
-.campaign-frame > .necklace {
-    pointer-events: auto;
-    translate: 0 var(--pin-bottom);
 }
 
 .actions {

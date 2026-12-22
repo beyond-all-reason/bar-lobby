@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
 import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/singleplayer";
 
-vi.mock("@renderer/logic/branding", () => ({ brandingLogic: { backgroundPool: () => ["a.jpg", "b.jpg"], has: () => false, planetsBase: () => undefined } }));
+vi.mock("@renderer/logic/branding", () => ({ brandingLogic: { backgroundPool: () => ["a.jpg", "b.jpg"], has: () => false, planetsBase: () => undefined, missions: () => undefined } }));
 const launch = vi.hoisted(() => vi.fn());
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {

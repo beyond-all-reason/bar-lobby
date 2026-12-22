@@ -17,7 +17,7 @@ nothing is drawn until the trip is out of faster-than-light, and the new screen 
 in. A move on one planet (to the briefing, onto the start shot, along the necklace) has none, so its screen is up
 from the moment the camera sets off. Leaving for campaign select is not kept back either, faster-than-light or not:
 campaign select is up at once and the camera comes home behind it. With still pictures every trip arrives at once,
-so nothing changes there.
+so nothing changes there. The necklace is the one part that is not kept back: it stays up through a trip.
 
 A screen is mounted when it is first drawn and stays as the camera arrives, so its entrance plays once.
 
@@ -35,12 +35,16 @@ there is campaign select's to decide.
             <DebriefScreen v-else-if="campaignFlow.step === 'debrief'" />
             <ResultsScreen v-else-if="campaignFlow.step === 'results'" :result="result" />
         </template>
+        <Transition name="fade">
+            <CampaignNecklace v-if="withNecklace" />
+        </Transition>
         <DiscardSavedGameModal />
     </div>
 </template>
 
 <script lang="ts" setup>
 import { computed, onActivated, onMounted, watch } from "vue";
+import CampaignNecklace from "@renderer/components/campaign/CampaignNecklace.vue";
 import BriefingScreen from "@renderer/components/campaign/BriefingScreen.vue";
 import CampaignSelectScreen from "@renderer/components/campaign/CampaignSelectScreen.vue";
 import DebriefScreen from "@renderer/components/campaign/DebriefScreen.vue";
@@ -64,6 +68,7 @@ const result = computed(() => (campaignFlow.missionTimeMs === undefined ? undefi
 // The step's screen is drawn while the scene is where the step stands or on its way there, and faster-than-light is
 // not keeping it back.
 const drawn = computed(() => interfaceShown(placement.value));
+const withNecklace = computed(() => campaignFlow.step === "briefing" || (campaignFlow.step === "overview" && !!campaign.value));
 
 function place() {
     show(placement.value);

@@ -92,15 +92,33 @@ function of(campaignId: string | undefined, missionId: string | undefined, local
 }
 
 /**
- * The campaign the pack announces as not ready yet, in a language: the first by id that is not among the campaigns
- * the install has to play. None when the pack announces none, or the install has them all by now.
+ * Those of the install's campaigns that are open to the player. While the pack announces a campaign as not ready yet,
+ * the pack says what is: the announced one is left out though the install may already have content for it, and so is
+ * one the pack knows nothing of, such as a test campaign. Where the pack knows none of them, those not announced are
+ * all open, so nothing is held back for want of an entry in the pack.
  */
-function upcoming(playable: readonly string[], locale: string): PresentedUpcomingCampaign | undefined {
+function open<T extends { readonly id: string }>(installed: readonly T[]): T[] {
+    const all = brandingLogic.missions() ?? {};
+    // Own entries only, as above.
+    const known = (campaign: T) => Object.hasOwn(all, campaign.id);
+    const notReady = (campaign: (typeof all)[string]) => !!campaign.upcoming || !!campaign.closed;
+    if (!Object.values(all).some(notReady)) return [...installed];
+    const ready = installed.filter((campaign) => !known(campaign) || !notReady(all[campaign.id]));
+    const presented = ready.filter(known);
+
+    return presented.length ? presented : ready;
+}
+
+/**
+ * The campaign the pack announces as not ready yet, in a language: the first by id. None when the pack announces
+ * none. The pack alone says when a campaign is ready, by no longer announcing it; content for it changes nothing.
+ */
+function upcoming(locale: string): PresentedUpcomingCampaign | undefined {
     const all = brandingLogic.missions() ?? {};
     // Own entries only, as above: Object.keys gives no others.
     const id = Object.keys(all)
         .sort()
-        .find((candidate) => all[candidate].upcoming && !playable.includes(candidate));
+        .find((candidate) => all[candidate].upcoming);
     const announced = id === undefined ? undefined : all[id].upcoming;
     if (id === undefined || !announced) return undefined;
     const tables = [all[id].language] as LanguageTables[];
@@ -136,6 +154,7 @@ function head(campaignId: string, locale: string): PresentedCampaignHead {
 
 export const missionPresentationLogic = {
     of,
+    open,
     upcoming,
     head,
     /** How many missions the pack has material for, in branded mode. */

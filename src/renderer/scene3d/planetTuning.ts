@@ -10,6 +10,7 @@
 // planet's file. Nothing is written to the pack.
 
 import { reactive } from "vue";
+import { PARALLAX_STRENGTH } from "@renderer/scene3d/parallax";
 import type { PlanetLook } from "@renderer/scene3d/stage/planet/look";
 
 /** A planet that has been built, as the panel needs to know it. */
@@ -34,4 +35,6 @@ export const planetTuning = reactive<{
     cloudDetail: boolean;
     /** Set from the panel: how tall a cloud layer with depth is, as a share of the radius of its base. Null for the usual. */
     cloudHeight: number | null;
-}>({ planets: {}, set: {}, clouds: true, cloudDetail: true, cloudHeight: null });
+    /** Set from the panel: how far the camera moves with the pointer at rest, as a share of the planet's radius. 0 is not at all. */
+    parallax: number;
+}>({ planets: {}, set: {}, clouds: true, cloudDetail: true, cloudHeight: null, parallax: PARALLAX_STRENGTH });

@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 <!--
 The tutorial's planet screen: the planet alone in the view, a callout for each mission reached with its number, name
 and whether it is next or completed, and the necklace along the bottom. No title, no text, no panels; only the way
-back out at the bottom left. Picking a mission, by its callout or its pearl, opens its briefing. With no camera to say
+back out at the top left. Picking a mission, by its callout or its pearl, opens its briefing. With no camera to say
 where each mission's site is, the callouts stand evenly across the middle of the view. Structure only; every value is
 a token.
 -->
@@ -84,13 +84,13 @@ function statusOf(entry: MissionEntry) {
 
 .leave {
     position: absolute;
-    left: var(--campaign-leave-left);
-    top: var(--campaign-leave-top);
+    left: var(--campaign-frame-leave-left);
+    top: var(--campaign-frame-leave-top);
     display: flex;
     align-items: center;
     gap: var(--campaign-leave-gap);
     pointer-events: auto;
-    // At the window's bottom left corner.
-    translate: var(--pin-left) var(--pin-bottom);
+    // At the window's top left corner, as on a mission's screens.
+    translate: var(--pin-left) var(--pin-top);
 }
 </style>

@@ -35,6 +35,7 @@ import { MAX_REGIONS, NOT_REGION_MESH, disposeRegion, loadRegions, meshDirection
 import type { RegionPatch, RegionTop } from "./region";
 import { cloudLayer, copyLook, loweredRadius, planetHeights, planetLook, sameLook } from "./look";
 import type { PlanetLook, PlanetLookFile, PlanetShape } from "./look";
+import { disposeHeroClouds, loadHeroClouds, patchHeroClouds, type HeroClouds } from "./cloudHero";
 import { planetTuning } from "../../planetTuning";
 
 /** The turn about the axis that puts the renderer's longitude 0 on the rig's (world +z). */
@@ -47,14 +48,56 @@ export const SHINE = 0.35;
 /**
  * Share of the renderer's cloud speed that is kept. A planet's clouds are weather thousands of kilometres across: at
  * the renderer's speeds the home planet's go right round it in under six minutes, which from the close shots is a
- * race across the view. At this share they take about a day, a drift that shows only if watched.
+ * race across the view. At this share they take about five hours.
  *
- * It was 0.06 (an hour and a half round) while the closest shot stood a third of a radius up. The landing shot now
- * stands a twentieth of a radius up, where the same drift carried the nearest cloud across two degrees of the view
- * every second. How fast cloud crosses the view goes by how close the eye is to it, so the share came down with the
- * camera: fifteen times.
+ * It was 0.06 while the closest shot stood a third of a radius up. The landing shot now stands a tenth of a radius up,
+ * where that was far too fast, and it came down to 0.004. That was a still picture: measured on the landing shot, a
+ * cloud went one pixel in 25 seconds. At this it goes one every two to four seconds, by how near it is.
  */
-export const CLOUD_DRIFT = 0.004;
+export const CLOUD_DRIFT = 0.02;
+/**
+ * How many times faster than that the clouds go when the whole planet is in view, where the same drift crosses fewer
+ * pixels. It comes in between the two distances below, of the eye from the planet's centre in radii.
+ */
+export const CLOUD_DRIFT_FAR = 2;
+/**
+ * The furthest the far views' faster drift may put the clouds ahead, in radians. What it added is let go of as the eye
+ * comes in: this much is hidden by the move, and the lead of a long stay would be seen as clouds running backwards.
+ */
+export const CLOUD_LEAD = 0.105;
+export const CLOUD_DRIFT_FAR_FROM = 1.8;
+export const CLOUD_DRIFT_FAR_TO = 4;
+/**
+ * A planet with fine clouds over its hero region has them on the cloud layer, which would carry them off the region
+ * within the hour. So its layer sways this far either way, in radians, instead of going round: about ten minutes from
+ * one end to the other at an even pace, with a soft turn at each end.
+ */
+export const HERO_CLOUD_SWAY = 0.105;
+/** How sharply a sway turns at its ends: towards 1 is sharper. */
+const SWAY_EVENNESS = 0.995;
+
+/** Out and back between -reach and reach, at an even pace of `gone` but for a soft turn at each end. */
+function sway(gone: number, reach: number): number {
+    const most = Math.asin(SWAY_EVENNESS);
+    return (reach * Math.asin(SWAY_EVENNESS * Math.sin((gone / reach) * (most / SWAY_EVENNESS)))) / most;
+}
+
+/**
+ * How far a planet's cloud layer has turned at a moment, `clock` seconds of universal time, with `far` of the far
+ * views' faster drift (see farDriftShare). It goes by the clock alone, so everyone has the same clouds in the same
+ * place at the same time, wherever they are and whenever they started. The clock is the computer's own: nothing is
+ * asked of a server, and one that is wrong only shows its owner another moment's clouds.
+ */
+export function cloudTurn(clock: number, speed: number, sways: boolean, far = 0): number {
+    const gone = speed * clock * 60 * CLOUD_DRIFT;
+    // Within one turn: the shaders take this as a single-precision number, which half a century of turning is not.
+    const turned = sways ? sway(gone, HERO_CLOUD_SWAY) : gone % (Math.PI * 2);
+    return turned + sway(gone * (CLOUD_DRIFT_FAR - 1), CLOUD_LEAD) * far;
+}
+/** The share of the far drift the clouds have, with the eye `distance` radii from the planet's centre. */
+export function farDriftShare(distance: number): number {
+    return THREE.MathUtils.smoothstep(distance, CLOUD_DRIFT_FAR_FROM, CLOUD_DRIFT_FAR_TO);
+}
 /**
  * No texture is loaded wider than this. A narrower source loads at its own size; a wider one is shrunk as it loads.
  * The close shots put the camera about a third of a radius above the ground, where a 4096-wide map is stretched over
@@ -95,6 +138,11 @@ export interface PlanetData extends PlanetLookFile {
     regions?: string[];
     /** Strength of a region's normal map; 1 is as its maker measured the ground. */
     regionNormalScale?: number;
+    /**
+     * Folders beside planet.json holding the hero region's own clouds, made finer from the cloud map:
+     * one per tile, each with clouds.json and its picture. See cloudHero.ts.
+     */
+    heroClouds?: string[];
 }
 
 export type PlanetMaps = Record<Slot, THREE.Texture | null> & {
@@ -102,6 +150,8 @@ export type PlanetMaps = Record<Slot, THREE.Texture | null> & {
     heights: { data: Uint8ClampedArray; width: number; height: number } | null;
     /** Finer patches of the surface for the close shots, if the planet has any, in the order it lists them. */
     regions?: RegionPatch[];
+    /** The hero region's own finer clouds, if the planet has them. */
+    heroClouds?: HeroClouds | null;
 };
 
 /** The stage's light as the planet's shaders see it, colours already multiplied by strength. */
@@ -139,6 +189,8 @@ export function disposeMaps(maps: PlanetMaps): void {
     }
     for (const region of maps.regions ?? []) disposeRegion(region);
     maps.regions = [];
+    disposeHeroClouds(maps.heroClouds);
+    maps.heroClouds = null;
 }
 
 interface Shader {
@@ -426,6 +478,8 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
     let clouds: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial> | null = null;
     // The cloud detail's uniforms exist once the cloud shader is built, on its first draw.
     let cloudDetail: CloudDetailHandles | null = null;
+    // A cloud map fine enough to be drawn as it is says so, and is neither broken up by noise nor given depth.
+    const plainClouds = !!config.CloudsPlain;
     if (maps.clouds) {
         const cloudMaterial = new THREE.MeshStandardMaterial({
             map: maps.clouds,
@@ -453,15 +507,18 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
         cloudMaterial.onBeforeCompile = (shader) => {
             patchClouds(shader, scale, over);
             // Dark on the night side, relief or not: see cloudLight.ts.
-            darkenCloudNight(shader);
-            if (cloudRelief) {
-                shadeClouds(shader);
-                softenCloudLight(shader);
-            }
+            darkenCloudNight(shader, plainClouds);
+            if (cloudRelief) shadeClouds(shader);
+            // The soft light also reaches cloud at the edge of night. Without it that cloud has the sky's light back
+            // before it has the sun's, and shows as a patch of the sky's colour.
+            if (cloudRelief || plainClouds) softenCloudLight(shader);
             if (cloudsDetail) cloudDetail = patchCloudDetail(shader, cloudsDetail, maps.clouds);
+            if (cloudsDetail && heroClouds) patchHeroClouds(shader, heroClouds);
         };
-        // A cloud layer with detail is a different program from one without.
-        cloudMaterial.customProgramCacheKey = () => `planet-clouds${cloudRelief ? "-relief" : ""}${cloudsDetail ? "-detail" : ""}`;
+        // A cloud layer with detail is a different program from one without, and one with hero clouds from both.
+        const heroClouds = maps.heroClouds ?? null;
+        cloudMaterial.customProgramCacheKey = () =>
+            `planet-clouds${cloudRelief ? "-relief" : ""}${plainClouds ? "-plain" : ""}${cloudsDetail ? "-detail" : ""}${cloudsDetail && heroClouds ? `-hero${heroClouds.tiles.length}` : ""}`;
         clouds = new THREE.Mesh(ball(1, quality.segments), cloudMaterial);
         clouds.frustumCulled = false;
         clouds.scale.setScalar(cloudsRadius());
@@ -539,19 +596,20 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
             const cloudy = !!clouds && planetTuning.clouds;
             if (clouds) {
                 clouds.visible = cloudy;
-                clouds.rotation.y = config.CloudsSpeed * frames * CLOUD_DRIFT;
+                const far = farDriftShare(camera.position.distanceTo(object.getWorldPosition(centre)) / body.radius);
+                clouds.rotation.y = cloudTurn(Date.now() / 1000, Number(config.CloudsSpeed), !!maps.heroClouds, far);
                 // Over the highest ground as it is now drawn, so the layer follows the ground made taller or lower.
                 clouds.scale.setScalar(cloudsRadius());
                 if (cloudDetail) {
                     // The scene camera panel can switch the detail off, to compare.
-                    cloudDetail.look.value.z = planetTuning.cloudDetail ? CLOUD_DETAIL.strength : 0;
+                    cloudDetail.look.value.z = planetTuning.cloudDetail && !plainClouds ? CLOUD_DETAIL.strength : 0;
                     // The layer has depth in the close shots: the eye, in the layer's own space, and how close it is.
                     clouds.worldToLocal(cloudDetail.eye.value.copy(camera.position));
                     // And the way to the sun, in that space: cloud shades itself.
                     cloudDetail.sun.value.copy(sun).normalize().applyQuaternion(clouds.getWorldQuaternion(planetTurn).invert());
                     // How tall the layer is can be set from the scene camera panel while it is on show.
                     setCloudHeight(cloudDetail, cloudDeep());
-                    cloudDetail.slab.value.w = planetTuning.cloudDetail ? cloudDepthAt(camera.position.distanceTo(object.getWorldPosition(centre)) / body.radius) : 0;
+                    cloudDetail.slab.value.w = planetTuning.cloudDetail && !plainClouds ? cloudDepthAt(camera.position.distanceTo(object.getWorldPosition(centre)) / body.radius) : 0;
                 }
             }
             if (cloudShadow && clouds) {
@@ -560,7 +618,7 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
                 sunInPlanet.copy(sun).normalize().applyQuaternion(planet.getWorldQuaternion(planetTurn).invert());
                 cloudShadow.sun.value.set(sunInPlanet.x, sunInPlanet.y, sunInPlanet.z, cloudLayer(heights, cloudDeep()).middle);
                 cloudShadow.turn.value = clouds.rotation.y;
-                cloudShadow.look.value.z = planetTuning.cloudDetail ? CLOUD_DETAIL.strength : 0;
+                cloudShadow.look.value.z = planetTuning.cloudDetail && !plainClouds ? CLOUD_DETAIL.strength : 0;
             }
             // The surface's uniforms exist once its shader is built, on its first draw.
             if (surface) {
@@ -607,7 +665,11 @@ export async function uploadMaps(maps: PlanetMaps, card: MapCard, next: () => Pr
     let spent = 0;
     /** What a strip has been costing, in milliseconds: a running mean, weighted to the latest. */
     let usual = 0;
-    for (const texture of [...SLOTS.map((slot) => maps[slot]), ...(maps.regions ?? []).flatMap((region) => [region.texture, region.colour])]) {
+    for (const texture of [
+        ...SLOTS.map((slot) => maps[slot]),
+        ...(maps.regions ?? []).flatMap((region) => [region.texture, region.colour]),
+        ...(maps.heroClouds?.tiles ?? []).map((tile) => tile.texture),
+    ]) {
         if (!texture) continue;
         const strips = stripsOf(texture);
         if (!strips) {
@@ -697,6 +759,15 @@ export async function loadPlanet(base: string, id: string, cap = TEXTURE_CAP, an
             maps.regions = await loadRegions(folder, regionNames, anisotropy, PLANET_RADIUS, decoder);
         } catch (error) {
             console.warn(`The planet regions for ${id} could not be loaded; the planet is shown without them.`, error);
+        }
+    }
+    // The hero region's own clouds are an extra too, and only for a cloud layer with detail, whose reads they replace.
+    if (maps.clouds && maps.cloudsDetail && Array.isArray(data.heroClouds) && data.heroClouds.length > 0) {
+        try {
+            const mapWidth = Number((maps.clouds.image as { width?: number } | null)?.width) || 4096;
+            maps.heroClouds = await loadHeroClouds(folder, data.heroClouds, mapWidth, anisotropy, decoder);
+        } catch (error) {
+            console.warn(`The hero clouds for ${id} could not be loaded; the cloud map is used there.`, error);
         }
     }
     return { data, maps };

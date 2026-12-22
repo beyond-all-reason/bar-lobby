@@ -293,6 +293,7 @@ export function readMissionPresentations(packPath: string, log: PresentationLog)
         const cast: Cast = { actors: [], folder: campaignFolder };
         let place: ResolvedMissionPresentation["place"];
         let upcoming: ResolvedUpcomingCampaign | undefined;
+        let closed = false;
         let head: { kicker?: string; mark?: string } = {};
 
         if (names.includes(CAMPAIGN_FILE)) {
@@ -301,6 +302,8 @@ export function readMissionPresentations(packPath: string, log: PresentationLog)
             const read = typeof text === "string" ? parseCampaignPresentationFile(text) : { unusable: `cannot be read (${text?.unreadable ?? "not a file"})` };
             if ("unusable" in read) {
                 pack.warn(file, read.unusable);
+                // Looked for in the text, as it may not be JSON: a slip in an announcement must not open the campaign.
+                closed = typeof text === "string" && text.includes('"upcoming"');
             } else {
                 cast.actors = read.file.actors ?? [];
                 place = read.file.place;
@@ -332,8 +335,8 @@ export function readMissionPresentations(packPath: string, log: PresentationLog)
         }
 
         const found = Object.keys(missions).length;
-        if (found || place || upcoming || head.kicker || head.mark) {
-            presentations[campaignId] = { place, language: pack.language(campaignFolder), ...head, missions, ...(upcoming && { upcoming }) };
+        if (found || place || upcoming || closed || head.kicker || head.mark) {
+            presentations[campaignId] = { place, language: pack.language(campaignFolder), ...head, missions, ...(upcoming && { upcoming }), ...(closed && { closed }) };
             missionCount += found;
             if (upcoming) upcomingCount++;
         }

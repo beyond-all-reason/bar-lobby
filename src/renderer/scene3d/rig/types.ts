@@ -157,7 +157,7 @@ export interface Style {
     linger: { seconds: number; beyond: number };
     /** A slower landing: from share `from` the pace falls to `slower` times slower; `settle` is a least time for the last stretch. */
     landing: { slower: number; from: number; settle?: number };
-    /** Seconds over which a moving camera's own velocity is blended into a new move. */
+    /** Seconds over which a moving camera's own velocity is let go of as a new move takes over: how long a camera re-aimed in flight runs on, less near a planet. */
     momentum: number;
     /** Least height above any surface, in radii, unless an end of the move is lower. */
     clearance: number;
