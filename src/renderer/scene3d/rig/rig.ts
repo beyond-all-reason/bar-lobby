@@ -26,11 +26,6 @@ export function worldPosition(world: World, body: Body): Vec3 {
     return scale(body.position, world.spread ?? 1);
 }
 
-/** A body's size in the world. Nebulae are part of the map and stretch with it; everything else keeps its radius. */
-export function worldRadius(world: World, body: Body): number {
-    return body.kind === "nebula" ? body.radius * (world.spread ?? 1) : body.radius;
-}
-
 /** Unit direction from a body's centre through a place on it, with the body turned by `turn` radians about its axis. */
 export function siteDirection(site: Pick<Site, "lat" | "lon"> | undefined, turn = 0): Vec3 {
     const lat = (site?.lat ?? 0) * RAD;
@@ -120,7 +115,7 @@ export function slowerFor(style: Style, from: PoseRef, to: PoseRef): number {
     return to.shot === START_SHOT && navigationOf(from, to) !== "travel" && above0(value) ? value : 1;
 }
 
-/** What the camera must not pass through. Nebulae are backdrop. */
+/** What the camera must not pass through. A nebula in the world's data is not drawn, and is nothing to steer round. */
 export function solidsOf(world: World): Solid[] {
     return world.bodies.filter((body) => body.kind !== "nebula").map((body) => ({ id: body.id, position: worldPosition(world, body), radius: body.radius }));
 }
@@ -148,14 +143,26 @@ export function prepare(data: SceneData, from: PoseRef, to: PoseRef, styleId?: s
 }
 
 /**
+ * A move's faster-than-light level at a time. Sampling a whole move for it is done as the move starts, in the frame
+ * the player clicked in, so the level is taken from the path alone where the planner can give it: working out the
+ * whole camera hundreds of times for one number of it took tens of milliseconds there.
+ */
+function ftlLevelOf(ctx: MoveContext): (t: number) => number {
+    const path = ctx.path;
+    const alone = path.ftl?.bind(path);
+    return alone ?? ((t) => path.at(t).ftl);
+}
+
+/**
  * When a move's faster-than-light is fully on and when it has gone off, as shares of the move; null for a move
  * that has none. Read by sampling the move.
  */
 export function ftlWindow(ctx: MoveContext, samples = 240): { full: number; off: number } | null {
     let full = -1;
     let off = -1;
+    const levelAt = ftlLevelOf(ctx);
     for (let i = 0; i <= samples; i++) {
-        const level = ctx.path.at((i / samples) * ctx.duration).ftl;
+        const level = levelAt((i / samples) * ctx.duration);
         if (full < 0 && level >= 0.99) full = i;
         if (level > 0.001) off = i;
     }
@@ -177,8 +184,9 @@ export const FTL_SHOWS = 0.05;
 export function ftlGone(ctx: MoveContext, samples = 240): number | null {
     let shows = false;
     let last = -1;
+    const levelAt = ftlLevelOf(ctx);
     for (let i = 0; i <= samples; i++) {
-        const level = ctx.path.at((i / samples) * ctx.duration).ftl;
+        const level = levelAt((i / samples) * ctx.duration);
         if (level >= FTL_SHOWS) shows = true;
         if (level > 0.001) last = i;
     }
@@ -217,6 +225,12 @@ export function validate(data: SceneData): string[] {
         if (!vec(shot.position, 3) || !vec(shot.target, 3)) problems.push(`shots: '${id}' needs position and target [x, y, z]`);
         if (shot.hero !== undefined && !vec(shot.hero, 2)) problems.push(`shots: '${id}' hero must be [x, y]`);
         if (shot.fov !== undefined && !(shot.fov > 1 && shot.fov < 170)) problems.push(`shots: '${id}' fov must be between 1 and 170`);
+        if (shot.sun !== undefined) {
+            const { height, bearing } = shot.sun ?? {};
+            if (typeof shot.sun !== "object" || shot.sun === null) problems.push(`shots: '${id}' sun must be { height, bearing }`);
+            else if (height !== undefined && !(num(height) && height >= -90 && height <= 90)) problems.push(`shots: '${id}' sun height must be between -90 and 90`);
+            else if (bearing !== undefined && !num(bearing)) problems.push(`shots: '${id}' sun bearing must be a number`);
+        }
     }
     if (!Array.isArray(styles?.styles) || styles.styles.length === 0) {
         problems.push("styles: needs a non-empty 'styles' list");

@@ -321,14 +321,14 @@ describe("the necklace's pearls", () => {
         return made.value.map((pearl) => `${pearl.n}:${pearl.locked ? "locked" : "open"}`);
     }
 
-    it("lock the missions the save has not reached while dev mode is off", () => {
+    it("leave out the missions the save has not reached while dev mode is off", () => {
         settingsActions.changed({ devMode: false });
         campaignFlowLogic.open(campaign);
 
-        expect(pearls()).toEqual(["1:open", "2:locked", "3:locked"]);
+        expect(pearls()).toEqual(["1:open"]);
     });
 
-    it("lock none in dev mode, so a mission not reached can be opened from the necklace", () => {
+    it("have every mission in dev mode, none locked, so a mission not reached can be opened from the necklace", () => {
         campaignFlowLogic.open(campaign);
 
         expect(pearls()).toEqual(["1:open", "2:open", "3:open"]);
@@ -338,15 +338,14 @@ describe("the necklace's pearls", () => {
         expect(place()).toEqual({ step: "overview", missionId: "third", outcome: undefined });
     });
 
-    it("on the campaign's frame, do not answer for a mission not reached with dev mode off, and open its overview in dev mode", async () => {
+    it("on the campaign's frame, are not there for a mission not reached with dev mode off, and open its overview in dev mode", async () => {
         settingsActions.changed({ devMode: false });
         campaignFlowLogic.open(campaign);
         const frame = mount(CampaignFrame, { props: { small: "", large: "", leaveLabel: "" } });
         const third = () => frame.findAll(".ui-necklace .pearl")[2];
 
-        expect(frame.findAll(".ui-necklace .pearl").map((pearl) => pearl.attributes("disabled") !== undefined)).toEqual([false, true, true]);
-        await third().trigger("click");
-        expect(place()).toEqual({ step: "overview", missionId: "first", outcome: undefined });
+        expect(frame.findAll(".ui-necklace .pearl").map((pearl) => pearl.attributes("disabled") !== undefined)).toEqual([false]);
+        expect(frame.findAll(".ui-necklace .pearl .number").map((number) => number.text())).toEqual(["1"]);
 
         settingsActions.changed({ devMode: true });
         await nextTick();

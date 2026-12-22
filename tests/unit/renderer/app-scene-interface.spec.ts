@@ -2,14 +2,16 @@
 //
 // SPDX-License-Identifier: MIT
 
-// The client's own interface over the scene: the bars and the home screens' view. On the way home from another planet
-// they are kept back while the trip's faster-than-light is in the way, and come in as it clears with the camera still
-// settling in; on any move that has none they are there at once. The driver here is made up and reports what it is
-// told to.
+// The client's own interface over the scene: the top corners, the bottom bar and the version that stands on it. On a
+// trip out to a mission the top is kept back while the trip's faster-than-light is in the way, and comes in as it
+// clears with the camera still settling in. Leaving the campaign is never kept back: what the player goes back to is
+// up at once, and the camera comes home behind it. Past campaign select Settings alone is left of the top. The driver
+// here is made up and reports what it is told to.
 
 import { shallowMount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, ref } from "vue";
+import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/singleplayer";
 
 Object.defineProperty(window, "barNavigation", { value: { onNavigateTo: vi.fn() }, writable: true });
 
@@ -22,6 +24,17 @@ vi.mock("@renderer/store/tachyon.store", () => ({ tachyonStore: {} }));
 vi.mock("@renderer/utils/play-random-music", () => ({ playRandomMusic: vi.fn() }));
 vi.mock("@renderer/composables/useGlobalKeybindings", () => ({ useGlobalKeybindings: vi.fn() }));
 vi.mock("@renderer/logic/branding", () => ({ brandingLogic: { backgroundPool: () => ["a.jpg", "b.jpg"], has: () => false, planetsBase: () => undefined } }));
+vi.mock("@renderer/logic/singleplayer", () => ({
+    singleplayerLogic: {
+        campaignState: () => ({ available: ["m1", "m2"], completed: [], finished: false, removed: [] }),
+        campaignCompleted: () => false,
+        campaignStarted: () => false,
+        startCampaign: async () => undefined,
+        tutorialsOf: () => [],
+        suspendedOf: () => undefined,
+        onMissionEnded: () => () => undefined,
+    },
+}));
 
 // The router is stood in for: the test goes to a route by handing the client what the router would after a change.
 type Meta = { scene?: "home" | "campaign"; hideBottomBar?: boolean; empty?: boolean };
@@ -37,14 +50,32 @@ vi.mock("vue-router", () => ({
 vi.mock("@renderer/router", () => ({ router: { push: vi.fn() } }));
 
 const { default: App } = await import("@renderer/App.vue");
-const { campaignFlow } = await import("@renderer/logic/campaign-flow");
+const { campaignFlow, campaignFlowLogic, placement } = await import("@renderer/logic/campaign-flow");
 const { LANDING, resetScene, scene, show } = await import("@renderer/logic/scene");
 const { registerSceneDriver, resetSceneDriver } = await import("@renderer/logic/scene-driver");
+const { singleplayerActions } = await import("@renderer/store/singleplayer.store");
+type CampaignStep = import("@renderer/logic/campaign-flow").CampaignStep;
 type SceneDriver = import("@renderer/logic/scene-driver").SceneDriver;
 type SceneReport = import("@renderer/logic/scene-driver").SceneReport;
 
+// A campaign on a planet of its own, and one whose missions are on the home planet.
+const campaignOf = (id: string) =>
+    ({
+        kind: "campaign",
+        source: "official",
+        rootId: "official",
+        id,
+        language: {},
+        config: {},
+        missions: ["m1", "m2"].map((mission) => ({ id: mission, language: {}, manifest: { titleKey: "t", descriptionKey: "d" } })),
+    }) as unknown as SingleplayerCampaign;
+const far = campaignOf("line");
+const near = campaignOf("home");
+const content = { campaigns: [far, near], scenarios: [], tutorials: [], problems: [] } as unknown as SingleplayerContent;
+
 const home = { shot: LANDING, body: "home" };
 const mission = { shot: "overview", body: "line", site: "m1" };
+const CAMPAIGN_ROUTE = { scene: "campaign", hideBottomBar: true } as const;
 
 /** A driver that sets off for wherever it is asked to go: through faster-than-light when that is on another body. */
 function fakeDriver() {
@@ -84,16 +115,30 @@ async function goTo(fullPath: string, meta: Meta): Promise<void> {
     await nextTick();
 }
 
-const topBarHidden = () => app!.findComponent({ name: "NavBar" }).classes().includes("hidden");
-const bottomBarHidden = () => (app!.findComponent({ name: "BottomBar" }).attributes("style") ?? "").includes("display: none");
-const viewHidden = () => app!.find(".view-container").classes().includes("veiled");
+/** Take a step of the campaign's flow and place the scene where it stands, as the campaign's view does. */
+async function step(take: () => void): Promise<void> {
+    take();
+    show(placement.value);
+    await nextTick();
+}
+
+const topHidden = () => app!.findComponent({ name: "NavBar" }).props("hidden") as boolean;
+/** Whether the top is put away but for Settings, alone in its corner. */
+const settingsAlone = () => app!.findComponent({ name: "NavBar" }).props("settingsOnly") as boolean;
+// The bottom bar and the version fade by a class of their own, each over the bars' time; neither is taken off the page.
+const bottomBarHidden = () => app!.findComponent({ name: "BottomBar" }).classes().includes("hidden");
+const versionHidden = () => app!.find(".lobby-version").classes().includes("hidden");
+/** Whether each is hidden: the top, the bottom bar, the version. */
+const hidden = () => [topHidden(), bottomBarHidden(), versionHidden()];
 
 describe("the client's interface over the scene", () => {
     beforeEach(async () => {
         resetSceneDriver();
         resetScene();
         await nextTick();
-        campaignFlow.step = "select";
+        singleplayerActions.clear();
+        singleplayerActions.loaded(content);
+        Object.assign(campaignFlow, { step: "select", campaign: undefined, tutorial: undefined, missionId: undefined, outcome: undefined, missionTimeMs: undefined });
     });
 
     afterEach(() => {
@@ -114,87 +159,150 @@ describe("the client's interface over the scene", () => {
 
         /** In the campaign, with the camera at rest over a mission on another planet. */
         async function inCampaign(): Promise<void> {
-            await goTo("/play/campaign", { scene: "campaign", hideBottomBar: true });
-            campaignFlow.step = "overview";
-            show(mission);
+            await goTo("/play/campaign", CAMPAIGN_ROUTE);
+            await step(() => campaignFlowLogic.open(far));
             await fake.camera("arrived");
         }
 
-        it("has the home screen's bars and view up at rest", () => {
+        it("has the home screen's bars and the version up at rest", () => {
             expect(scene.to).toEqual(home);
-            expect([topBarHidden(), bottomBarHidden(), viewHidden()]).toEqual([false, false, false]);
+            expect(hidden()).toEqual([false, false, false]);
+            expect(settingsAlone()).toBe(false);
         });
 
-        it("leaving the campaign for the home screen from another planet: nothing over faster-than-light, then all of it as that clears", async () => {
-            await inCampaign();
+        describe("on a trip out to a mission on another planet", () => {
+            it("keeps the top back over faster-than-light, and brings Settings in as that clears", async () => {
+                await goTo("/play/campaign", CAMPAIGN_ROUTE);
+                expect(hidden()).toEqual([false, true, true]);
 
-            await goTo("/play/menu", { scene: "home" });
+                await step(() => campaignFlowLogic.open(far));
 
-            expect(scene.to).toEqual(home);
-            expect(scene.travelling).toBe(true);
-            expect([topBarHidden(), bottomBarHidden(), viewHidden()]).toEqual([true, true, true]);
+                expect(scene.to).toEqual(mission);
+                expect(scene.travelling).toBe(true);
+                expect(hidden()).toEqual([true, true, true]);
 
-            // Out of faster-than-light, the camera still coming home behind it.
-            await fake.camera("arriving");
-            expect(scene.phase).toBe("arriving");
-            expect([topBarHidden(), bottomBarHidden(), viewHidden()]).toEqual([false, false, false]);
+                // Out of faster-than-light, the camera still settling in.
+                await fake.camera("arriving");
+                expect(scene.phase).toBe("arriving");
+                expect(hidden()).toEqual([false, true, true]);
+                expect(settingsAlone()).toBe(true);
+            });
 
-            await fake.camera("arrived");
-            expect([topBarHidden(), bottomBarHidden(), viewHidden()]).toEqual([false, false, false]);
+            it("does not show Settings before the trip sets off, when the campaign is come back to part-way", async () => {
+                // The flow is already on a mission when its route is opened, as from Continue on the main menu. The
+                // campaign's view has not placed the scene yet.
+                campaignFlowLogic.open(far);
+                await goTo("/play/campaign", CAMPAIGN_ROUTE);
+
+                expect(scene.to).toEqual(home);
+                expect(topHidden()).toBe(true);
+            });
         });
 
-        it("leaving the campaign for the home screen from the home planet: all of it at once, the camera still moving", async () => {
-            await goTo("/play/campaign", { scene: "campaign", hideBottomBar: true });
-            show({ shot: "overview", body: "home", site: "m1" });
-            await fake.camera("moving");
+        describe("leaving the campaign", () => {
+            it("for the home screen from another planet: all of it at once, over faster-than-light", async () => {
+                await inCampaign();
 
-            await goTo("/play/menu", { scene: "home" });
+                await goTo("/play/menu", { scene: "home" });
 
-            expect(scene.phase).toBe("moving");
-            expect(scene.travelling).toBe(false);
-            expect([topBarHidden(), bottomBarHidden(), viewHidden()]).toEqual([false, false, false]);
+                expect(scene.to).toEqual(home);
+                expect(scene.travelling).toBe(true);
+                expect(hidden()).toEqual([false, false, false]);
+                expect(settingsAlone()).toBe(false);
+
+                // Nothing changes as the effect clears and the camera comes home behind it.
+                await fake.camera("arriving");
+                expect(hidden()).toEqual([false, false, false]);
+                await fake.camera("arrived");
+                expect(hidden()).toEqual([false, false, false]);
+            });
+
+            it("for the home screen from the home planet: all of it at once, the camera still moving", async () => {
+                await goTo("/play/campaign", CAMPAIGN_ROUTE);
+                await step(() => campaignFlowLogic.open(near));
+                await fake.camera("moving");
+
+                await goTo("/play/menu", { scene: "home" });
+
+                expect(scene.phase).toBe("moving");
+                expect(scene.travelling).toBe(false);
+                expect(hidden()).toEqual([false, false, false]);
+            });
+
+            it("for campaign select from another planet: the whole top at once, over faster-than-light", async () => {
+                await inCampaign();
+                expect(topHidden()).toBe(false);
+                expect(settingsAlone()).toBe(true);
+
+                await step(() => campaignFlowLogic.toSelect());
+
+                expect(scene.to).toEqual(home);
+                expect(scene.travelling).toBe(true);
+                expect(topHidden()).toBe(false);
+                expect(settingsAlone()).toBe(false);
+                // The campaign's route has no bottom bar, and so no version standing on it.
+                expect([bottomBarHidden(), versionHidden()]).toEqual([true, true]);
+            });
+
+            it("in the middle of the trip out: the top is back at once", async () => {
+                await goTo("/play/campaign", CAMPAIGN_ROUTE);
+                await step(() => campaignFlowLogic.open(far));
+                expect(topHidden()).toBe(true);
+
+                await step(() => campaignFlowLogic.toSelect());
+
+                expect(scene.travelling).toBe(true);
+                expect(topHidden()).toBe(false);
+                expect(settingsAlone()).toBe(false);
+            });
         });
 
-        it("leaving a mission for campaign select: the top bar comes in as faster-than-light clears, with campaign select", async () => {
-            await inCampaign();
-            expect(topBarHidden()).toBe(true);
+        describe("on the campaign's steps", () => {
+            const PAST_SELECT: CampaignStep[] = ["hub", "overview", "briefing", "start", "debrief", "results"];
 
-            campaignFlow.step = "select";
-            show(home);
-            await nextTick();
-            expect(topBarHidden()).toBe(true);
+            it("has the whole top on campaign select", async () => {
+                await goTo("/play/campaign", CAMPAIGN_ROUTE);
 
-            await fake.camera("arriving");
-            expect(topBarHidden()).toBe(false);
-            // The campaign's route has no bottom bar, and its view keeps its own screens back.
-            expect(bottomBarHidden()).toBe(true);
-            expect(viewHidden()).toBe(false);
+                expect(topHidden()).toBe(false);
+                expect(settingsAlone()).toBe(false);
+            });
+
+            it.each(PAST_SELECT)("leaves Settings, alone, within reach on %s", async (name) => {
+                await inCampaign();
+
+                await step(() => (campaignFlow.step = name));
+                await fake.camera("arrived");
+
+                expect(topHidden()).toBe(false);
+                expect(settingsAlone()).toBe(true);
+            });
         });
 
         it("never keeps back a page that places nothing, whatever the camera is doing", async () => {
-            await inCampaign();
-            await goTo("/play/menu", { scene: "home" });
-            expect(viewHidden()).toBe(true);
+            await goTo("/play/campaign", CAMPAIGN_ROUTE);
+            await step(() => campaignFlowLogic.open(far));
+            expect(topHidden()).toBe(true);
 
             await goTo("/settings", {});
 
-            expect([topBarHidden(), bottomBarHidden(), viewHidden()]).toEqual([false, false, false]);
+            expect(hidden()).toEqual([false, false, false]);
+            expect(settingsAlone()).toBe(false);
         });
     });
 
     describe("over still pictures", () => {
-        it("has the home screen's bars and view up at once on leaving the campaign, as it always has", async () => {
+        it("has the home screen's bars and the version up at once on leaving the campaign, as it always has", async () => {
             await open();
-            await goTo("/play/campaign", { scene: "campaign", hideBottomBar: true });
-            campaignFlow.step = "overview";
-            show(mission);
-            await nextTick();
-            expect(topBarHidden()).toBe(true);
+            await goTo("/play/campaign", CAMPAIGN_ROUTE);
+            await step(() => campaignFlowLogic.open(far));
+            expect(hidden()).toEqual([false, true, true]);
+            expect(settingsAlone()).toBe(true);
 
             await goTo("/play/menu", { scene: "home" });
 
             expect(scene.phase).toBe("arrived");
-            expect([topBarHidden(), bottomBarHidden(), viewHidden()]).toEqual([false, false, false]);
+            expect(hidden()).toEqual([false, false, false]);
+            expect(settingsAlone()).toBe(false);
         });
     });
 });

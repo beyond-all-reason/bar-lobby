@@ -25,20 +25,20 @@ SPDX-License-Identifier: MIT
                         <div class="party-tab-content flex-col gap-md">
                             <div class="flex-row members-header margin-bottom-lg">
                                 <div class="flex-row members-list">
-                                    <div class="flex-row gap-md">
+                                    <div class="flex-row gap-md members-group">
                                         <h3>{{ t("lobby.views.party.members") }}</h3>
                                         <div v-for="member in getActivePartyMembers()" :key="member.userId">
                                             <PartyMember :userId="member.userId" />
                                         </div>
                                     </div>
-                                    <div class="flex-row gap-md" v-if="displayInvites()">
+                                    <div class="flex-row gap-md members-group" v-if="displayInvites()">
                                         <h3>{{ t("lobby.views.party.invites") }}</h3>
                                         <div v-for="invite in getActivePartyInvites()" :key="invite.userId">
                                             <PartyInvitee :userId="invite.userId" />
                                         </div>
                                     </div>
                                 </div>
-                                <Button @click="leaveParty" class="red margin-left-lg margin-right-lg">{{
+                                <Button @click="leaveParty" class="leave-party red margin-left-lg margin-right-lg">{{
                                     t("lobby.views.party.leaveParty")
                                 }}</Button>
                             </div>
@@ -573,9 +573,22 @@ function getTeamSize(queue: string) {
 .members-header {
     justify-content: space-between;
 }
+// A full party with invites out is wider than a small window. The names go on to further lines in the room beside the
+// way out of the party, which keeps its place and its size.
 .members-list {
     justify-content: space-evenly;
-    flex-grow: 4;
+    flex: 4 1 0;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+}
+.members-group {
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.leave-party {
+    flex-shrink: 0;
+    align-self: flex-start;
 }
 .unread-dot {
     // position: absolute;

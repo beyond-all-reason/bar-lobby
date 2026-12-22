@@ -5,25 +5,28 @@ SPDX-License-Identifier: MIT
 -->
 
 <!--
-The mission's place on the planet: a ring with a fainter ring round it and, optionally, a label above. `at` is where it
-sits on the stage, as fractions of the stage's width and height: the caller works that out from the camera, never from
-a fixed pixel position, so the ring is on the site wherever the shot puts it. Structure only; every value is a token.
+The name over the mission's place on the planet. The place's mark itself, a ring on the ground, is not drawn here: it
+is part of the scene, on the planet, and the scene says where it is on screen (see SceneMark in
+@renderer/logic/scene-driver). `at` is that: the mark's middle as shares of the stage's width and height, and how far
+out the mark reaches. The name stands just clear of the mark's top and follows it as the camera moves. With no mark
+to be seen (`at` is null) there is no name either: it comes as the mark is drawn in and goes as it goes.
+Structure only; every value is a token.
 -->
 
 <template>
-    <div class="ui-site-marker" :style="{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }">
-        <span class="halo" aria-hidden="true"></span>
-        <span class="ring" aria-hidden="true"></span>
-        <span v-if="label" class="label">{{ label }}</span>
-    </div>
+    <Transition name="marker">
+        <div v-if="at && label" class="ui-site-marker" :style="{ left: `${at.x * 100}%`, top: `${(at.y - at.radius) * 100}%` }">
+            <span class="label">{{ label }}</span>
+        </div>
+    </Transition>
 </template>
 
 <script lang="ts" setup>
-defineProps<{ at: { x: number; y: number }; label?: string }>();
+defineProps<{ at: { x: number; y: number; radius: number } | null; label?: string }>();
 </script>
 
 <style lang="scss" scoped>
-/* A point: everything is centred on it. */
+/* A point, the top of the mark: the name is centred over it. */
 .ui-site-marker {
     position: absolute;
     width: 0;
@@ -31,25 +34,18 @@ defineProps<{ at: { x: number; y: number }; label?: string }>();
     pointer-events: none;
 }
 
-.halo,
-.ring {
-    position: absolute;
-    box-sizing: border-box;
-    border-radius: var(--radius-round);
-    translate: -50% -50%;
+/* It comes in the time the mark takes to draw in, and goes in the time the mark takes to fade. */
+.marker-enter-active {
+    transition: opacity var(--site-marker-draw-in);
 }
 
-.halo {
-    width: var(--site-marker-halo-size);
-    height: var(--site-marker-halo-size);
-    border: var(--site-marker-halo-width) solid var(--site-marker-halo);
+.marker-leave-active {
+    transition: opacity var(--site-marker-fade-out);
 }
 
-.ring {
-    width: var(--site-marker-size);
-    height: var(--site-marker-size);
-    border: var(--site-marker-edge-width) solid var(--site-marker-edge);
-    background: var(--site-marker-fill);
+.marker-enter-from,
+.marker-leave-to {
+    opacity: 0;
 }
 
 .label {

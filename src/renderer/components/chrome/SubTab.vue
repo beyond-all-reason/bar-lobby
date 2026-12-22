@@ -74,4 +74,10 @@ withDefaults(defineProps<{ selected?: boolean }>(), { selected: false });
 
     cursor: default;
 }
+
+// The page's own text shadow is drawn behind the letters, so it shows through letters that are cut out of a fill
+// and muddies them. The selected label carries its own.
+.sub-tab.selected .label {
+    text-shadow: var(--sub-tab-label-shadow-selected);
+}
 </style>

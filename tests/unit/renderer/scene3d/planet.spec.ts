@@ -9,13 +9,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { siteDirection, siteFrame } from "@renderer/scene3d/rig";
 import { SUN_HEIGHT, placeSun, swingSun, wantedPlanets } from "@renderer/scene3d/stage/planet/choose";
-import { MESH_TURN, patchClouds, patchSurface, showShell, steadyShell } from "@renderer/scene3d/stage/planet/planet";
+import { MESH_TURN, disposeMaps, loadPlanet, patchClouds, patchSurface, showShell, steadyShell } from "@renderer/scene3d/stage/planet/planet";
 import { DEFAULT_CONFIG, createShaders } from "@renderer/scene3d/stage/planet/vendor/config.js";
 import { PLANET_EFFECTS } from "@renderer/scene3d/stage/planet/vendor/effects.js";
 import type { Vec3 } from "@renderer/scene3d/rig";
+import type { PlanetDecoder } from "@renderer/scene3d/stage/planet/decode";
 
 const standard = () => ({ uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader });
 const light = { sun: new THREE.Color(1, 1, 1), ambient: new THREE.Color(1, 1, 1) };
@@ -87,6 +88,44 @@ describe("full planet shaders", () => {
             const turned = renderer(lat, lon).applyMatrix4(turn).toArray();
             siteDirection({ lat, lon }).forEach((v, axis) => expect(turned[axis]).toBeCloseTo(v, 9));
         }
+    });
+});
+
+describe("reading a planet in", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it("asks only for the files it uses, and says nothing of others a region's folder holds", async () => {
+        const folder = "bar://pack/planets/ball/";
+        // A region's folder as a pack made for an earlier client has it: the patch, and beside it files that the
+        // client no longer reads.
+        const served: Record<string, unknown> = {
+            [`${folder}planet.json`]: { regions: ["patch"] },
+            [`${folder}regions/patch/region.json`]: { centre: { latDeg: 10, lonDeg: 20 }, projection: { type: "stereographic", planeHalfExtent: 0.3 } },
+            [`${folder}regions/patch/normal.png`]: "a picture",
+            [`${folder}regions/patch/dust.json`]: { file: "dust.png" },
+            [`${folder}regions/patch/dust.png`]: "a picture",
+        };
+        const asked: string[] = [];
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (url: string) => {
+                asked.push(url);
+                const body = served[url];
+                return { ok: url in served, status: url in served ? 200 : 404, json: async () => body, blob: async () => new Blob([String(body)]) };
+            })
+        );
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const decoder: PlanetDecoder = { decode: async () => ({ width: 8, height: 4, strips: [], heights: null }), dispose: () => undefined };
+
+        const { maps } = await loadPlanet("bar://pack/planets/", "ball", 64, 1, decoder);
+
+        expect(maps.regions?.map((region) => region.name)).toEqual(["patch"]);
+        expect(asked.sort()).toEqual([`${folder}planet.json`, `${folder}regions/patch/normal.png`, `${folder}regions/patch/region.json`]);
+        expect(warn).not.toHaveBeenCalled();
+        disposeMaps(maps);
     });
 });
 

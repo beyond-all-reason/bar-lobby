@@ -29,7 +29,9 @@ import {
     ResolvedCaptioned,
     ResolvedFrame,
     ResolvedMissionPresentation,
+    ResolvedUpcomingCampaign,
     SUPPORTED_PRESENTATION_VERSION,
+    UpcomingCampaign,
 } from "../../shared/mission-presentation";
 
 export interface PresentationLog {
@@ -259,6 +261,19 @@ function resolveMission(pack: Pack, file: MissionPresentationFile, folder: strin
     };
 }
 
+// A campaign that is not ready yet, with its pictures looked up. One that is not in the pack is left out; the words stand.
+function resolveUpcoming(pack: Pack, upcoming: UpcomingCampaign, folder: string, missing: string[]): ResolvedUpcomingCampaign {
+    return {
+        kicker: upcoming.kicker,
+        title: upcoming.title,
+        pitch: upcoming.pitch,
+        status: upcoming.status,
+        button: upcoming.button,
+        mark: upcoming.mark && pack.url(upcoming.mark, folder, missing),
+        picture: upcoming.picture && pack.url(upcoming.picture, folder, missing),
+    };
+}
+
 const hasMaterial = (mission: ResolvedMissionPresentation) => !!(mission.place || mission.briefing || mission.debrief || mission.results);
 
 /**
@@ -270,12 +285,15 @@ export function readMissionPresentations(packPath: string, log: PresentationLog)
     const root = path.join(packPath, MISSIONS_DIR);
     const presentations: MissionPresentations = {};
     let missionCount = 0;
+    let upcomingCount = 0;
 
     for (const campaignId of listNames(root).filter(isItemName).sort()) {
         const campaignFolder = path.join(root, campaignId);
         const names = listNames(campaignFolder);
         const cast: Cast = { actors: [], folder: campaignFolder };
         let place: ResolvedMissionPresentation["place"];
+        let upcoming: ResolvedUpcomingCampaign | undefined;
+        let head: { kicker?: string; mark?: string } = {};
 
         if (names.includes(CAMPAIGN_FILE)) {
             const file = path.join(campaignFolder, CAMPAIGN_FILE);
@@ -286,6 +304,12 @@ export function readMissionPresentations(packPath: string, log: PresentationLog)
             } else {
                 cast.actors = read.file.actors ?? [];
                 place = read.file.place;
+                // A picture that is not in the pack is left out; the words stand.
+                const missing: string[] = [];
+                const mark = read.file.mark && pack.url(read.file.mark, campaignFolder, missing);
+                head = { ...(read.file.kicker && { kicker: read.file.kicker }), ...(mark && { mark }) };
+                if (read.file.upcoming) upcoming = resolveUpcoming(pack, read.file.upcoming, campaignFolder, missing);
+                if (missing.length) log.warn(`${pack.name(file)}: left out, not found in the pack: ${[...new Set(missing)].join(", ")}`);
             }
         }
 
@@ -308,15 +332,17 @@ export function readMissionPresentations(packPath: string, log: PresentationLog)
         }
 
         const found = Object.keys(missions).length;
-        if (found || place) {
-            presentations[campaignId] = { place, language: pack.language(campaignFolder), missions };
+        if (found || place || upcoming || head.kicker || head.mark) {
+            presentations[campaignId] = { place, language: pack.language(campaignFolder), ...head, missions, ...(upcoming && { upcoming }) };
             missionCount += found;
+            if (upcoming) upcomingCount++;
         }
     }
 
     const campaignCount = Object.keys(presentations).length;
     if (!campaignCount) return undefined;
-    log.info(`Mission presentations from ${root}: ${missionCount} ${missionCount === 1 ? "mission" : "missions"} in ${campaignCount} ${campaignCount === 1 ? "campaign" : "campaigns"}`);
+    const announced = upcomingCount ? `, ${upcomingCount} announced as not ready yet` : "";
+    log.info(`Mission presentations from ${root}: ${missionCount} ${missionCount === 1 ? "mission" : "missions"} in ${campaignCount} ${campaignCount === 1 ? "campaign" : "campaigns"}${announced}`);
 
     return presentations;
 }

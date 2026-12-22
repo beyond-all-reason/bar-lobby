@@ -41,6 +41,8 @@
     --shadow-1: rgba(0, 0, 0, 0.1);
     --shadow-2: rgba(0, 0, 0, 0.3);
     --shadow-3: rgba(0, 0, 0, 0.5);
+    // The shadow every piece of text on the page carries unless its component says otherwise.
+    --text-shadow: 1px 1px 0 var(--shadow-3);
     --shadow-4: rgba(0, 0, 0, 0.8);
     --highlight-1: rgba(255, 255, 255, 0.05);
     --highlight-2: rgba(255, 255, 255, 0.15);
@@ -108,6 +110,8 @@
     --radius-round: 50%;
 
     // Bottom bar layout. Defaults follow today's navigation bar: its main entries and its section tabs.
+    // How long the top corners, the bottom bar and what stands on it take to go and to come back, so they do it as one.
+    --bars-fade: 0.3s;
     --top-corners-inset-x: 48px;
     --top-corners-inset-y: 26px;
     --top-corners-gap: 16px;
@@ -118,6 +122,10 @@
     --top-cluster-icon: var(--text-secondary);
     --top-cluster-icon-hover: var(--text-primary);
     --top-cluster-icon-size: 20px;
+    // Settings where it stands alone in the top right corner: its box, and what that takes up from the window's right
+    // edge, which the campaign's key hints keep clear of.
+    --top-settings-size: 40px;
+    --top-settings-reserve: calc(var(--top-corners-inset-x) + var(--top-settings-size) + var(--top-corners-gap));
     --top-portrait-size: 52px;
     --top-portrait-radius: var(--radius-round);
     --top-portrait-fill: var(--surface-1);
@@ -126,10 +134,6 @@
     --top-badge-size: 10px;
     --top-badge-inset: var(--space-sm);
     --top-badge: var(--accent-danger);
-    --home-scrim-top-height: 200px;
-    --home-scrim-top: linear-gradient(var(--scrim-5), transparent);
-    --home-scrim-bottom-height: 360px;
-    --home-scrim-bottom: linear-gradient(transparent, var(--scrim-5));
     --bottom-bar-height: 96px;
     --bottom-bar-reserve: calc(var(--bottom-bar-height) + var(--sub-menu-height));
     --bottom-bar-tabs-left: 195px;
@@ -150,6 +154,7 @@
     --main-menu-label-hover: var(--text-primary);
     --main-menu-label-selected: var(--text-primary);
     --main-menu-label-fill-selected: none;
+    --main-menu-label-shadow-selected: none;
     --main-menu-underline-height: 2px;
     --main-menu-underline: transparent;
     --main-menu-underline-hover: transparent;
@@ -174,6 +179,7 @@
     --sub-tab-label-hover: var(--text-primary);
     --sub-tab-label-selected: var(--text-primary);
     --sub-tab-label-fill-selected: none;
+    --sub-tab-label-shadow-selected: none;
     --sub-tab-underline-height: 2px;
     --sub-tab-underline: transparent;
     --sub-tab-underline-hover: transparent;
@@ -182,13 +188,48 @@
     // Campaign screens. Defaults follow today's panels, text and accents.
     --campaign-edge-x: 96px;
     --campaign-edge-y: 96px;
-    --campaign-select-top: var(--space-5xl);
     --campaign-select-gap: var(--space-md);
+    // Campaign select, laid out as the design's 1920 x 1080 frame: the heading centred at the top, the campaigns'
+    // blocks in the bottom corners, the way back to the main menu in the bottom left corner.
+    --campaign-select-top: 150px;
+    --campaign-select-heading-gap: 6px;
+    --campaign-select-kicker-font: var(--font-body);
+    --campaign-select-kicker-size: var(--font-size-12);
+    --campaign-select-kicker-weight: var(--font-weight-semibold);
+    --campaign-select-kicker-tracking: 0.12em;
+    --campaign-select-heading-kicker: var(--text-secondary);
+    --campaign-select-title-font: var(--font-body);
     --campaign-select-title-size: var(--font-size-36);
-    --campaign-select-block-width: calc(var(--space-5xl) * 9);
+    --campaign-select-block-left: 120px;
+    --campaign-select-block-right: 120px;
+    --campaign-select-block-bottom: 200px;
+    --campaign-select-block-width: 480px;
+    --campaign-select-block-gap: 12px;
+    --campaign-select-mark-size: 40px;
+    --campaign-select-name-font: var(--font-body);
+    --campaign-select-name-size: 56px;
+    --campaign-select-name-line: 68px;
+    --campaign-select-name-lines: 2;
+    --campaign-select-name-width: 640px;
+    --campaign-select-pitch-line: 20px;
+    --campaign-select-pitch-lines: 3;
+    --campaign-select-status-weight: var(--font-weight-medium);
+    --campaign-select-status: var(--text-secondary);
     --campaign-select-art-width: 460px;
     --campaign-select-art-ratio: 16 / 9;
     --campaign-select-scrim: linear-gradient(transparent, var(--scrim-3));
+    --campaign-select-menu-left: 48px;
+    --campaign-select-menu-bottom: 44px;
+    --campaign-select-menu-gap: 12px;
+    --campaign-select-menu-font: var(--font-body);
+    --campaign-select-menu-size: var(--font-size-20);
+    --campaign-select-menu-weight: var(--font-weight-semibold);
+    --campaign-select-menu-tracking: 0.12em;
+    --campaign-select-menu: var(--text-muted);
+    --campaign-select-menu-hover: var(--text-primary);
+    // Where the dividing line between a campaign to play and one that is not ready yet crosses the middle of the
+    // screen, as a share of its width (0.5 is the middle). The line leans by the seam angle below about that point.
+    --campaign-select-split: 0.66;
     --campaign-scrim-top-height: 20%;
     --campaign-scrim-top: linear-gradient(var(--scrim-4), transparent);
     --campaign-scrim-bottom-height: 35%;
@@ -252,6 +293,113 @@
     --tutorial-rail-angle: 7.75deg;
     --tutorial-rail-in: 700ms;
     --tutorial-rail-out: 320ms;
+    // Campaign select with a campaign the pack announces as not ready yet. From the dividing line on (see
+    // --campaign-select-split), the rest of the screen is drained of colour, darkened and blurred, and the campaign
+    // stands on it at the bottom right. No line is drawn: the layer comes in across a band this wide, measured across
+    // the line, so its darkening, greying and blur all fade in together.
+    --campaign-upcoming-seam-angle: 7.39deg;
+    --campaign-upcoming-seam-soft: 120px;
+    --campaign-upcoming-layer-fill: var(--scrim-3);
+    --campaign-upcoming-layer-backdrop: grayscale(0.76) blur(9px);
+    // With the pack's burn texture, smoke over the region instead of a plain fade. How far from the line it takes to
+    // build up to full, how much of the plain fade is left under it, the sizes of the textures that shape the blur,
+    // how the layers are drained of colour, and how far each layer reaches past the region so its motion never shows
+    // an edge. Then each layer: the size of one tile, its blend and strength, how far it sways, turns and grows, how
+    // deep it pulses (a share of its strength), and how long each of those takes one way.
+    --campaign-upcoming-smoke-reach: 260px;
+    --campaign-upcoming-smoke-floor: 0.25;
+    --campaign-upcoming-smoke-blur-a-tile: 560px;
+    --campaign-upcoming-smoke-blur-b-tile: 820px;
+    --campaign-upcoming-smoke-filter: grayscale(1);
+    --campaign-upcoming-smoke-margin: 180px;
+    --campaign-upcoming-smoke-a-tile: 760px;
+    --campaign-upcoming-smoke-a-blend: normal;
+    --campaign-upcoming-smoke-a-opacity: 0.55;
+    --campaign-upcoming-smoke-a-sway: 90px -140px;
+    --campaign-upcoming-smoke-a-turn: 5deg;
+    --campaign-upcoming-smoke-a-grow: 1.12;
+    --campaign-upcoming-smoke-a-pulse: 0.75;
+    --campaign-upcoming-smoke-a-sway-time: 37s;
+    --campaign-upcoming-smoke-a-turn-time: 29s;
+    --campaign-upcoming-smoke-a-grow-time: 43s;
+    --campaign-upcoming-smoke-a-pulse-time: 11s;
+    --campaign-upcoming-smoke-b-tile: 520px;
+    --campaign-upcoming-smoke-b-blend: screen;
+    --campaign-upcoming-smoke-b-opacity: 0.7;
+    --campaign-upcoming-smoke-b-sway: -120px -60px;
+    --campaign-upcoming-smoke-b-turn: -7deg;
+    --campaign-upcoming-smoke-b-grow: 1.18;
+    --campaign-upcoming-smoke-b-pulse: 0.5;
+    --campaign-upcoming-smoke-b-sway-time: 31s;
+    --campaign-upcoming-smoke-b-turn-time: 41s;
+    --campaign-upcoming-smoke-b-grow-time: 23s;
+    --campaign-upcoming-smoke-b-pulse-time: 7s;
+    --campaign-upcoming-smoke-c-tile: 980px;
+    --campaign-upcoming-smoke-c-blend: screen;
+    --campaign-upcoming-smoke-c-opacity: 0.55;
+    --campaign-upcoming-smoke-c-sway: 70px 110px;
+    --campaign-upcoming-smoke-c-turn: 4deg;
+    --campaign-upcoming-smoke-c-grow: 0.9;
+    --campaign-upcoming-smoke-c-pulse: 0.6;
+    --campaign-upcoming-smoke-c-sway-time: 47s;
+    --campaign-upcoming-smoke-c-turn-time: 53s;
+    --campaign-upcoming-smoke-c-grow-time: 35s;
+    --campaign-upcoming-smoke-c-pulse-time: 13s;
+    --campaign-upcoming-smoke-d-tile: 640px;
+    --campaign-upcoming-smoke-d-blend: multiply;
+    --campaign-upcoming-smoke-d-opacity: 0.6;
+    --campaign-upcoming-smoke-d-sway: -60px 150px;
+    --campaign-upcoming-smoke-d-turn: -6deg;
+    --campaign-upcoming-smoke-d-grow: 1.1;
+    --campaign-upcoming-smoke-d-pulse: 0.8;
+    --campaign-upcoming-smoke-d-sway-time: 41s;
+    --campaign-upcoming-smoke-d-turn-time: 37s;
+    --campaign-upcoming-smoke-d-grow-time: 29s;
+    --campaign-upcoming-smoke-d-pulse-time: 17s;
+    --campaign-upcoming-hush: rgb(0 0 0 / 0.45);
+    --campaign-upcoming-hush-size: 520px 340px;
+    --campaign-upcoming-hush-lift: 110px;
+    --campaign-upcoming-picture-fit: cover;
+    --campaign-upcoming-picture-position: center;
+    --campaign-upcoming-right: 120px;
+    --campaign-upcoming-bottom: 200px;
+    // Narrower than the campaign's block on the left, as its part of the screen is.
+    --campaign-upcoming-width: 400px;
+    // Room kept between the dividing line and the block when the window is too narrow for its whole width.
+    --campaign-upcoming-clearance: 48px;
+    --campaign-upcoming-gap: 12px;
+    --campaign-upcoming-mark-size: var(--campaign-select-mark-size);
+    --campaign-upcoming-kicker-size: var(--campaign-select-kicker-size);
+    --campaign-upcoming-kicker-weight: var(--campaign-select-kicker-weight);
+    --campaign-upcoming-kicker: var(--campaign-kicker);
+    --campaign-upcoming-title-font: var(--campaign-select-name-font);
+    --campaign-upcoming-title-size: 48px;
+    --campaign-upcoming-title-line: 58px;
+    --campaign-upcoming-title-lines: 2;
+    --campaign-upcoming-title: var(--text-muted);
+    --campaign-upcoming-pitch-line: 20px;
+    --campaign-upcoming-pitch-lines: 3;
+    --campaign-upcoming-pitch: var(--text-muted);
+    --campaign-upcoming-pitch-opacity: 0.7;
+    --campaign-upcoming-status-gap: 6px;
+    --campaign-upcoming-status-lock-size: var(--font-size-14);
+    --campaign-upcoming-status-weight: var(--font-weight-medium);
+    --campaign-upcoming-status: var(--campaign-warning);
+    --campaign-upcoming-button-pad-x: 28px;
+    --campaign-upcoming-button-gap: 8px;
+    --campaign-upcoming-button-lock-size: var(--font-size-16);
+    --campaign-upcoming-button-size: var(--font-size-18);
+    --campaign-upcoming-button-tracking: 0.02em;
+    --campaign-upcoming-button-fill: linear-gradient(157deg, var(--surface-4), var(--surface-2));
+    --campaign-upcoming-button-edge: var(--line-strong);
+    --campaign-upcoming-button-label: var(--text-primary);
+    --campaign-upcoming-button-opacity: 0.35;
+    --campaign-upcoming-badge-size: 40px;
+    --campaign-upcoming-badge-top: 280px;
+    --campaign-upcoming-badge-height: 800px;
+    --campaign-upcoming-badge: var(--text-muted);
+    --campaign-upcoming-enter: var(--campaign-slide-in);
+    --campaign-upcoming-leave: 0.6s;
     --tutorial-modal-width: 600px;
     --tutorial-modal-pad-x: var(--space-5xl);
     --tutorial-modal-pad-y: var(--space-4xl);
@@ -275,7 +423,6 @@
     --necklace-pad-x: var(--space-xl);
     --necklace-pearl-inner-gap: var(--space-xs);
     --necklace-track: var(--line-strong);
-    --necklace-track-width: 1px;
     --necklace-label: var(--text-secondary);
     --necklace-next-label: var(--accent-primary);
     --necklace-back-size: var(--font-size-24);
@@ -291,6 +438,10 @@
     --necklace-rank-size: 8px;
     --necklace-rank-edge: var(--accent-primary);
     --necklace-rank-fill: var(--accent-primary);
+
+    // The least height a battle's map preview keeps where a short window makes it give way: the offline battle in the
+    // drawer, and the lobby.
+    --map-preview-min-height: 160px;
 
     --headlines-gap: 8px;
     --headlines-right: 48px;

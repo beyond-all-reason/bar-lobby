@@ -7,16 +7,22 @@ SPDX-License-Identifier: MIT
 <!--
 The top of the screen: the logo in the top left corner and the cluster of utility buttons in the top right, floating
 over the view with no bar behind them. The main menu and the section tabs are in the bottom bar.
+
+Where a screen takes the top for itself (`settingsOnly`: the campaign past campaign select), all of that is put away
+and Settings alone stands in the top right corner, so the player can reach it from every screen. The party indicator
+stands beside it for as long as it has something to show: an invite can arrive on any screen, and nothing else leads
+to the party.
 -->
 
 <template>
-    <div class="nav" :class="{ hidden }">
+    <div class="nav" :class="{ hidden: hidden || settingsOnly }">
         <button class="logo" type="button" @click="onLogoClick">
             <img :src="brandingLogic.logoFull()" :class="{ dim: tachyonStore.springConnectionDetails }" />
             <ActiveBattleVideo class="battle-video" v-if="tachyonStore.springConnectionDetails" />
         </button>
         <div class="drag-window-area"></div>
         <div class="cluster">
+            <PartyIndicator />
             <ServerStatus v-if="settingsStore.devMode" />
             <Button
                 v-if="connectionStore.isAuthenticated && settingsStore.devMode"
@@ -79,6 +85,13 @@ over the view with no bar behind them. The main menu and the section tabs are in
 
         <Exit v-model="exitOpen" />
     </div>
+    <!-- A button of its own, not the cluster's: the cluster goes as one, and this comes in where nothing moves. -->
+    <div class="cluster alone" :class="{ hidden: hidden || !settingsOnly }">
+        <PartyIndicator />
+        <Button v-tooltip.bottom="t('lobby.navbar.tooltips.settings')" class="icon" @click="settingsOpen = true">
+            <Icon :icon="cog" />
+        </Button>
+    </div>
 </template>
 
 <script lang="ts" setup>
@@ -101,6 +114,7 @@ import DownloadsButton from "@renderer/components/navbar/DownloadsButton.vue";
 import Exit from "@renderer/components/navbar/Exit.vue";
 import Friends from "@renderer/components/navbar/Friends.vue";
 import Messages from "@renderer/components/navbar/Messages.vue";
+import PartyIndicator from "@renderer/components/navbar/PartyIndicator.vue";
 import { useRouter } from "vue-router";
 import { mainWindowApi } from "@renderer/api/main-window";
 import { settingsLogic } from "@renderer/logic/settings";
@@ -116,6 +130,7 @@ import { brandingLogic } from "@renderer/logic/branding";
 
 defineProps<{
     hidden?: boolean;
+    settingsOnly?: boolean;
 }>();
 
 const router = useRouter();
@@ -181,8 +196,8 @@ function onLogoClick() {
     padding: var(--top-corners-inset-y) var(--top-corners-inset-x) 0;
     pointer-events: none;
     transition:
-        transform 0.3s,
-        opacity 0.3s;
+        transform var(--bars-fade),
+        opacity var(--bars-fade);
     &.hidden {
         opacity: 0;
         transform: translateY(-100%);
@@ -224,6 +239,29 @@ function onLogoClick() {
             color: var(--top-cluster-icon-hover);
             background: var(--top-corners-button-hover);
         }
+    }
+}
+// In the corner the cluster stands in, in a box of a known size: what is drawn near that corner keeps clear of it.
+.alone {
+    position: absolute;
+    top: var(--top-corners-inset-y);
+    right: var(--top-corners-inset-x);
+    z-index: 2;
+    transition: opacity var(--bars-fade);
+    .button {
+        width: var(--top-settings-size);
+        height: var(--top-settings-size);
+        :deep(.p-button) {
+            padding: 0;
+        }
+    }
+    // Out of reach once it has gone.
+    &.hidden {
+        opacity: 0;
+        visibility: hidden;
+        transition:
+            opacity var(--bars-fade),
+            visibility 0s var(--bars-fade);
     }
 }
 .portrait {

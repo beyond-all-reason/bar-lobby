@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
         :style="`--downloadPercent: ${Math.round(totalDownloadPercent * 100)}%; --failedPercent: ${Math.round(failedDownloadPercent * 100)}%`"
         :class="{ pulse: isDownloading }"
     >
-        <Icon :icon="download" :height="40" />
+        <Icon :icon="download" />
     </Button>
 </template>
 

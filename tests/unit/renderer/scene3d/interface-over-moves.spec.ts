@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: MIT
 
 // The interface over the planet camera. It does not wait for the camera to arrive: what belongs at a placement is
-// drawn as soon as the scene is headed there, and only a trip's faster-than-light keeps it back. With the interface
-// up while the camera is still moving the player can ask for another place before it arrives, so a move re-aimed in
-// flight must carry on from what is on screen. The frames are given by hand; nothing here leans on time passing.
+// drawn as soon as the scene is headed there, and only the faster-than-light of a trip out keeps it back: the way
+// back to the landing shot never is. With the interface up while the camera is still moving the player can ask for
+// another place before it arrives, so a move re-aimed in flight must carry on from what is on screen. The frames are
+// given by hand; nothing here leans on time passing.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
@@ -111,17 +112,21 @@ describe("the interface over the planet camera", () => {
             expect(seen.at(-1)).toMatchObject({ phase: "arrived", shown: true, travelling: false });
         });
 
-        it("is kept back the same on the way home", async () => {
+        it("is not kept back on the way home: the landing's is up for the whole trip, over its faster-than-light", async () => {
             show(far, { cut: true });
             show(landing);
-            expect(interfaceShown(landing)).toBe(false);
+            expect(scene.travelling).toBe(true);
+            expect(interfaceShown(landing)).toBe(true);
+            // The screen left still goes at once.
+            expect(interfaceShown(far)).toBe(false);
 
             const seen = watchTrip(landing);
 
-            const first = seen.findIndex((frame) => frame.shown);
-            expect(seen[first].phase).toBe("arriving");
-            expect(Math.max(...seen.slice(first).map((frame) => frame.ftl))).toBeLessThan(TRACE);
-            expect(seen.length - first).toBeGreaterThan(30);
+            expect(seen.every((frame) => frame.shown)).toBe(true);
+            // The trip is the same one behind it: the effect comes fully on and the camera settles in after it.
+            expect(Math.max(...seen.map((frame) => frame.ftl))).toBeGreaterThan(0.99);
+            expect(seen.some((frame) => frame.phase === "arriving")).toBe(true);
+            expect(seen.at(-1)).toMatchObject({ phase: "arrived", shown: true, travelling: false });
         });
     });
 
@@ -277,7 +282,7 @@ describe("the interface over the planet camera", () => {
             // Home from the far planet in this style, the trip is out of faster-than-light before half its time.
             show(far, { cut: true });
             show(landing);
-            framesUntil(() => interfaceShown(landing));
+            framesUntil(() => !scene.travelling);
             expect(planetDirector.progress.value).toBeLessThan(0.5);
             const before = drawn();
 
@@ -308,7 +313,7 @@ describe("the interface over the planet camera", () => {
             expect(scene.approach).toBe(1);
         });
 
-        it("turns a trip back in the middle of faster-than-light, and draws the place gone back to once that has cleared", () => {
+        it("turns a trip back to the landing in the middle of faster-than-light, and draws the landing's at once", () => {
             show(far);
             framesUntil(() => drawn().camera.ftl > 0.99);
 
@@ -317,7 +322,21 @@ describe("the interface over the planet camera", () => {
             expect(scene.to).toEqual(landing);
             expect(interfaceShown(far)).toBe(false);
             const seen = watchTrip(landing);
-            // Whatever faster-than-light the way back has, the interface is never over it.
+            // Whatever faster-than-light the way back has, the landing's interface is up over it.
+            expect(seen.every((frame) => frame.shown)).toBe(true);
+            expect(seen.at(-1)).toMatchObject({ phase: "arrived", shown: true });
+        });
+
+        it("turns a trip in the middle of faster-than-light to a mission elsewhere, and draws that once it has cleared", () => {
+            show(far);
+            framesUntil(() => drawn().camera.ftl > 0.99);
+
+            show(near);
+
+            expect(scene.to).toEqual(near);
+            expect(interfaceShown(far)).toBe(false);
+            const seen = watchTrip(near);
+            // A mission is not the landing: whatever faster-than-light the way there has, its interface is never over it.
             expect(seen.filter((frame) => frame.shown).every((frame) => frame.ftl < TRACE)).toBe(true);
             expect(seen.at(-1)).toMatchObject({ phase: "arrived", shown: true });
         });

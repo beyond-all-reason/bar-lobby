@@ -23,6 +23,7 @@ and reads the planets in again. If it isn't back soon, the scene goes to the sti
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { brandingLogic } from "@renderer/logic/branding";
 import { planetDirector } from "@renderer/scene3d/director";
+import { readMarkLook } from "@renderer/scene3d/markLook";
 import { Stage } from "@renderer/scene3d/stage/stage";
 
 const props = defineProps<{
@@ -47,9 +48,12 @@ let lastTime = 0;
 let stopWatch: (() => void) | undefined;
 let lost = false;
 let lostHandle = 0;
+/** The site whose mark was last asked for, to know when another is. */
+let marked: string | null = null;
 
 function wantsFullRate(): boolean {
-    return planetDirector.busy.value || !!stage?.loading;
+    // A mark drawing in or fading is moving too, though the camera may be at rest.
+    return planetDirector.busy.value || !!stage?.loading || !!stage?.marks.busy;
 }
 
 function draw(now: number): void {
@@ -62,8 +66,14 @@ function draw(now: number): void {
         // Without its context there is nothing to draw on, but the camera goes on, so the interface isn't kept back.
         if (frame && !lost) {
             stage.setTurns(frame.turns);
+            if (frame.site !== marked) {
+                marked = frame.site;
+                // Each mark is drawn as the theme has it when it comes: the theme can change while the scene is up.
+                if (marked && canvas.value) stage.marks.wear(readMarkLook(canvas.value));
+            }
             stage.setSiteOnShow(frame.site);
             stage.render(frame.camera, frame.style, frame.sun, frame.bound);
+            planetDirector.sawMark(stage.marks.seen);
             if (!toldReady && stage.settled) {
                 toldReady = true;
                 emit("ready");
@@ -167,6 +177,7 @@ onBeforeUnmount(() => {
     document.removeEventListener("visibilitychange", onVisibility);
     stage?.dispose();
     stage = null;
+    planetDirector.sawMark(null);
 });
 </script>
 

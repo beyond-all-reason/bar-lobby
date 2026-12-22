@@ -35,7 +35,7 @@ function makeParty(id: string, members: string[], invited: string[] = []): Party
     };
 }
 
-// The view awaits in its setup, so it needs a Suspense around it to render.
+// Inside a Suspense, as the client shows its views. Nothing in the view awaits in setup (see party-view-opens.spec.ts).
 async function mountView() {
     const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(PartyView) }) }), {
         global: {

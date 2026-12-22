@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 // The campaign's view over the scene: which step's screen is drawn while the camera is on its way. A screen does not
-// wait for the camera to arrive; only a trip's faster-than-light keeps it back. The driver here is made up and
-// reports what it is told to, and the screens are stand-ins that say when they are mounted.
+// wait for the camera to arrive; only the faster-than-light of a trip out keeps it back, and leaving for campaign
+// select is never kept back. The driver here is made up and reports what it is told to, and the screens are stand-ins
+// that say when they are mounted.
 
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -232,6 +233,20 @@ describe("the campaign's view over the scene", () => {
             expect(screens.mounts).toEqual(["overview"]);
         });
 
+        it("leaving the campaign from another planet: campaign select is drawn at once, over faster-than-light, and stays as the camera comes home", async () => {
+            await atOverview();
+            fake.next.travelling = true;
+
+            await step(() => campaignFlowLogic.toSelect());
+
+            expect(scene.travelling).toBe(true);
+            expect(drawn()).toEqual(["select"]);
+            await fake.camera("arriving");
+            await fake.camera("arrived");
+            expect(drawn()).toEqual(["select"]);
+            expect(screens.mounts).toEqual(["select"]);
+        });
+
         it("on a move that has no faster-than-light: the new screen is drawn from the moment the camera sets off", async () => {
             await atOverview();
 
@@ -324,7 +339,7 @@ describe("the campaign's view over the scene", () => {
                 expect(screens.mounts).toEqual(["start", "overview"]);
             });
 
-            it("leaves the campaign in the middle of a move: nothing over the trip's faster-than-light, then campaign select as it clears", async () => {
+            it("leaves the campaign in the middle of a move: campaign select at once, over the trip's faster-than-light", async () => {
                 await atOverview();
                 await step(() => campaignFlowLogic.briefing());
                 expect(drawn()).toEqual(["briefing"]);
@@ -333,14 +348,17 @@ describe("the campaign's view over the scene", () => {
                 await step(() => campaignFlowLogic.toSelect());
 
                 expect(fake.asked.at(-1)).toEqual(select);
-                expect(drawn()).toEqual([]);
+                expect(scene.travelling).toBe(true);
+                expect(drawn()).toEqual(["select"]);
+                // It stays as the effect clears and the camera comes home, mounted the once.
                 await fake.camera("arriving");
                 expect(drawn()).toEqual(["select"]);
                 await fake.camera("arrived");
+                expect(drawn()).toEqual(["select"]);
                 expect(screens.mounts).toEqual(["briefing", "select"]);
             });
 
-            it("turns back in the middle of faster-than-light: the screen of where it turned back to, once that has cleared", async () => {
+            it("turns back in the middle of faster-than-light: campaign select at once", async () => {
                 fake.next.travelling = true;
                 await step(() => campaignFlowLogic.open(campaign));
                 expect(drawn()).toEqual([]);
@@ -348,7 +366,8 @@ describe("the campaign's view over the scene", () => {
                 await step(() => campaignFlowLogic.toSelect());
 
                 expect(scene.to).toEqual(select);
-                expect(drawn()).toEqual([]);
+                expect(scene.travelling).toBe(true);
+                expect(drawn()).toEqual(["select"]);
                 await fake.camera("arriving");
                 expect(drawn()).toEqual(["select"]);
                 expect(screens.mounts).toEqual(["select"]);

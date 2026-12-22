@@ -22,6 +22,8 @@ import {
     regionFade,
     regionGeometry,
     regionGeometryFromHeights,
+    regionGroundTop,
+    regionMeshTop,
     regionPoint,
     regionProgramKey,
     shoreLevels,
@@ -121,7 +123,10 @@ describe("region patch", () => {
         expect(shader.uniforms.uRegionScale.value).toEqual(new THREE.Vector2(0.5, -0.5));
         // Where a pixel is on the patch is worked out across and down separately, so a patch need not be square.
         expect(shader.fragmentShader).toContain("uniform vec2 uRegionHalf;");
-        expect(shader.fragmentShader).toContain("uniform vec2 uRegionFeather;");
+        expect(shader.fragmentShader).toContain("uniform vec4 uRegionSides;");
+        // Without a neighbour, all four sides are its outer border and fade over the feather.
+        expect(shader.uniforms.uRegionSides.value).toEqual(new THREE.Vector4(0.16, 0.16, 0.16, 0.16));
+        expect(shader.uniforms.uRegionShared.value).toEqual(new THREE.Vector4(0, 0, 0, 0));
         expect(shader.uniforms.uRegionHalf.value).toBe(region.half);
         expect(shader.vertexShader).toContain("vRegionDirection = position;");
         // The patch's normal replaces the planet's after the planet's normal map and before the lighting.
@@ -174,8 +179,8 @@ describe("region patch", () => {
         if (!geometry) return;
         const position = geometry.getAttribute("position");
         const normal = geometry.getAttribute("normal");
-        // The file is used as it arrives, with nothing gone over or copied: every array is a view of its bytes, and
-        // a vertex's direction serves as both its position and its normal.
+        // The file is used as it arrives, with nothing copied: every array is a view of its bytes, and a vertex's
+        // direction serves as both its position and its normal.
         expect(normal).toBe(position);
         for (const name of ["position", "uv", "regionHeight", "regionRise"]) expect((geometry.getAttribute(name).array as Float32Array).buffer).toBe(buffer);
         expect((geometry.getIndex()?.array as Uint32Array).buffer).toBe(buffer);
@@ -192,6 +197,30 @@ describe("region patch", () => {
         expect(b.clone().sub(a).cross(c.clone().sub(a)).dot(a)).toBeGreaterThan(0);
         // Every height on the ball itself must say "not the region's mesh".
         expect(NOT_REGION_MESH).toBeLessThan(-0.5);
+        // How high its ground can stand is found as it is taken: its highest vertex, and the most any gains.
+        const top = regionMeshTop(geometry)!;
+        expect(top.height).toBeCloseTo(0.7, 6);
+        expect(top.rise).toBeCloseTo(0.6, 6);
+    });
+
+    it("says how high a mesh's ground stands at any height scale, and never less than is drawn", () => {
+        const { buffer, file } = meshFile();
+        const geometry = regionGeometry(buffer, file)!;
+        const top = regionMeshTop(geometry)!;
+        const height = geometry.getAttribute("regionHeight");
+        const rise = geometry.getAttribute("regionRise");
+        for (const scale of [0, 0.5, 1, 1.5, 3, 8]) {
+            // The shader's own sum for each vertex.
+            const drawn = Math.max(...[0, 1, 2, 3].map((v) => height.getX(v) + (scale - 1) * rise.getX(v)));
+            expect(regionGroundTop(top, scale)).toBeGreaterThanOrEqual(drawn - 1e-6);
+        }
+        // Exact where the highest vertex is also the one that gains most, as here.
+        expect(regionGroundTop(top, 1)).toBeCloseTo(0.7, 6);
+        expect(regionGroundTop(top, 3)).toBeCloseTo(0.7 + 2 * 0.6, 6);
+        // Made less tall, the ground at the border keeps its height: the top does not come down.
+        expect(regionGroundTop(top, 0.25)).toBeCloseTo(0.7, 6);
+        expect(regionMeshTop(null)).toBeNull();
+        expect(regionMeshTop(new THREE.BufferGeometry())).toBeNull();
     });
 
     it("refuses a mesh file that is not what its description says", () => {
@@ -285,6 +314,11 @@ describe("region patch", () => {
         expect(pair(1 * 5 + 0)).toEqual([0, 0]);
         // On the border nothing rises either: the patch must still meet the planet there.
         for (const v of [3, 4, 9, 13, 14]) expect(pair(v)).toEqual([0, 0]);
+        // The top of a mesh worked out here is found on the way: the heights climb to 0.6 at the east border, where
+        // nothing rises, and the most any vertex gains is that of the one next in from it, 0.2 above the datum.
+        const top = regionMeshTop(geometry)!;
+        expect(top.height).toBeCloseTo(0.6, 6);
+        expect(top.rise).toBeCloseTo(0.2, 6);
         // With no fade width of its own, the file takes the patch's.
         const withPatchFade = await regionGeometryFromHeights(buffer, { ...file, featherPixels: undefined }, { ...grid, featherPixels: 1000 }, noPause);
         expect(withPatchFade!.getAttribute("regionRise").getY(1 * 5 + 2)).toBeLessThan(0.01);
@@ -356,7 +390,8 @@ describe("region patch", () => {
         // The ball is left out once it is known where on the patch the pixel is, and only the ball.
         const fragment = shader.fragmentShader;
         const leftOut = fragment.indexOf("vRegionMesh < 0.5");
-        expect(leftOut).toBeGreaterThan(fragment.indexOf("vec2 regionEdge"));
+        expect(leftOut).toBeGreaterThan(fragment.indexOf("float regionCover"));
+        expect(fragment.indexOf("float regionCover")).toBeGreaterThan(0);
         expect(fragment.slice(leftOut, fragment.indexOf("\n", leftOut))).toContain("discard;");
         expect(fragment.split("varying float vRegionMesh;").length).toBe(2);
         // Taller ground is steeper: the patch's normal is steepened by the same number, where the ground is taller.
@@ -389,8 +424,11 @@ describe("region patch", () => {
         expect(dry.fragmentShader).not.toContain("regionWater");
         expect(dry.uniforms.uRegionWaterRough).toBeUndefined();
         // Every patch's land is made matt where the patch shows, after the surface has read its own roughness and
-        // before the lighting uses it: steep sun-facing slopes must not flash white.
-        const matt = dry.fragmentShader.indexOf("roughnessFactor = max(roughnessFactor, uRegionMatt * regionWeight);");
+        // before the lighting uses it: steep sun-facing slopes must not flash white. And so is the ball's own land
+        // outside the patch, by its roughness, or a low sun behind the planet lights it as a pale sheet beside the
+        // patch's matt relief; the ball's water, the smoothest of its roughness map, keeps its gloss.
+        const matt = dry.fragmentShader.indexOf("roughnessFactor = max(roughnessFactor, uRegionMatt * max(regionWeight, smoothstep(uRegionBallLand.x, uRegionBallLand.y, roughnessFactor)));");
+        expect(dry.uniforms.uRegionBallLand.value).toEqual(new THREE.Vector2(...LAND.ballLand));
         expect(matt).toBeGreaterThan(dry.fragmentShader.indexOf("float roughnessFactor = roughness;"));
         expect(matt).toBeLessThan(dry.fragmentShader.indexOf("#include <lights_physical_fragment>"));
         expect(dry.uniforms.uRegionMatt.value).toBe(LAND.matt);
@@ -421,13 +459,14 @@ describe("region patch", () => {
         // Water is paler near its shores: how open it is comes from the same picture read much more coarsely, the
         // shallows colour goes into the surface's own colour (so the night side stays dark), only on water, and the
         // deep middle keeps a little less of the sky's sheen.
-        expect(fragment).toContain("textureLod(uRegionNormal, regionUv, uRegionWaterDepth.x).a");
+        expect(fragment).toContain("textureLod(uRegionNormal, regionUv, uRegionShore.x).a");
         expect(fragment).toContain("float regionShallow = regionWater * (1.0 - smoothstep(");
-        const shallows = fragment.indexOf("diffuseColor.rgb = mix(diffuseColor.rgb, uRegionWaterShallow, regionShallow * uRegionWaterDepth.z);");
+        const shallows = fragment.indexOf("diffuseColor.rgb = mix(diffuseColor.rgb, uRegionWaterShallow, regionShallow * uRegionWaterDepth.x);");
         expect(shallows).toBeGreaterThan(fragment.indexOf("diffuseColor *= sampledDiffuseColor;"));
         expect(shallows).toBeLessThan(fragment.indexOf("#include <lights_physical_fragment>"));
         expect(dry.fragmentShader).not.toContain("uRegionWaterShallow");
-        expect(wet.uniforms.uRegionWaterDepth.value.z).toBe(WATER.shallowStrength);
+        expect(wet.uniforms.uRegionWaterDepth.value.x).toBe(WATER.shallowStrength);
+        expect(wet.uniforms.uRegionWaterDepth.value.y).toBe(WATER.deepSheen);
         expect(WATER.deepSheen).toBeGreaterThan(0.3);
         expect(WATER.deepSheen).toBeLessThan(1);
         // Read as if 256 pixels wide and 64, whatever the picture's size: the shallows are as wide on the ground.
@@ -511,31 +550,26 @@ describe("region patch", () => {
         expect(CLOUD_DETAIL.slab.dark).toBeGreaterThan(0.25);
         expect(handles.sun.value.length()).toBeCloseTo(1, 9);
         expect(fragment).not.toContain("UCLOUD_");
-        // The layer stands up from where the renderer's cloud sheet was (which is nearly on the ground), and the
-        // ball drawn is its top: in its own space the top is at 1 and the base a little under.
+        // The layer stands up from its base, and the ball drawn is its top: in its own space the top is at 1 and
+        // the base a little under.
         expect(handles.slab.value.x).toBeCloseTo(CLOUD_DETAIL.slab.deep / CLOUD_LAYER_TOP, 9);
         expect(CLOUD_LAYER_TOP).toBeGreaterThan(1);
-        // Given the ground under it, a look ends where it meets a hillside and cloud stands on the ground.
-        expect(fragment).toContain("if (cloudSlabOut < cloudSlabGround) break;");
+        // Its base is kept clear of the planet's highest ground (see look.ts), so a look through it is never tested
+        // against the ground, and cloud fills the layer from its base up.
+        expect(fragment).not.toContain("cloudSlabGround");
+        expect(shader.uniforms.uCloudGround).toBeUndefined();
+        expect(fragment).toContain("smoothstep(0.0, 0.18, cloudSlabUp);");
         // The far side of the ball is not drawn as well where the layer has depth: a skimming look has been walked
         // through it already, and a second sheet at the layer's top stood over the horizon like deeper air.
         expect(fragment).toContain("} else if (cloudSlabOn > 0.002) {");
         expect(fragment).toContain("cloudDetailCover *= 1.0 - cloudSlabOn;");
         expect(CLOUD_DETAIL.slab.deep).toBeLessThanOrEqual(0.004);
-        expect(handles.ground.value.w).toBe(0);
-        const grounded = make();
-        patchClouds(grounded, { sun: new THREE.Color(1, 1, 1), ambient: new THREE.Color(1, 1, 1) });
-        const heights = new THREE.Texture();
-        const withGround = patchCloudDetail(grounded, detail, null, { heights, bottom: 0.98, relief: 0.01 });
-        expect(grounded.uniforms.uCloudGround.value).toBe(heights);
-        expect(withGround.ground.value.toArray()).toEqual([0.98, 0.01, 0, 1]);
-        // Its height can be changed while it is on show: the ball's radius, the layer's depth and the ground under
-        // it, in the layer's own units, all follow.
-        const top = setCloudHeight(withGround, 0.01, 5.42, 5.414, 0.075);
-        expect(top).toBeCloseTo(5.42 * 1.01, 9);
-        expect(withGround.slab.value.x).toBeCloseTo(0.01 / 1.01, 9);
-        expect(withGround.ground.value.x).toBeCloseTo(5.414 / top, 9);
-        expect(withGround.ground.value.y).toBeCloseTo(0.075 / top, 9);
+        // Its height can be changed while it is on show: the layer's depth, in the layer's own units, follows.
+        const taller = make();
+        patchClouds(taller, { sun: new THREE.Color(1, 1, 1), ambient: new THREE.Color(1, 1, 1) });
+        const tallerHandles = patchCloudDetail(taller, detail);
+        setCloudHeight(tallerHandles, 0.01);
+        expect(tallerHandles.slab.value.x).toBeCloseTo(0.01 / 1.01, 9);
         expect(handles.slab.value.w).toBe(0);
         expect(cloudDepthAt(1.3)).toBe(1);
         expect(cloudDepthAt(5)).toBe(0);
@@ -567,11 +601,14 @@ describe("region patch", () => {
         expect(before).toContain("vec4 cloudTex = texture2D(tClouds, shadowUv);");
         expect(before).toContain("float boostedCloud = min(cloudTex.r * cloudTex.a * uShadowBoost, 1.0);");
         const detail = { image: { width: 1024 } } as unknown as THREE.Texture;
-        const handles = patchCloudShadow(shader, detail);
+        const handles = patchCloudShadow(shader, detail, 5.5);
         const fragment = shader.fragmentShader;
         expect(fragment).not.toContain("vec4 cloudTex = texture2D(tClouds, shadowUv);");
-        // Read up the sun's ray, in the cloud layer's own turned space, worn by the same noise as the cloud.
-        expect(fragment).toContain("vec3 cloudShadowUp = normalize(cloudShadowHere + uCloudShadowSun.xyz * (uCloudShadowSun.w / max(dot(cloudShadowHere, uCloudShadowSun.xyz), 0.2)));");
+        // Read up the sun's ray, in the cloud layer's own turned space, worn by the same noise as the cloud. How far
+        // up is measured from this bit of ground's own height to the middle of the layer, which stands at one
+        // height over the whole planet: further above a plain than above a peak.
+        expect(fragment).toContain("float cloudShadowHigh = max(uCloudShadowSun.w / max(vCloudShadowRadius, 0.0001) - 1.0, 0.0);");
+        expect(fragment).toContain("vec3 cloudShadowUp = normalize(cloudShadowHere + uCloudShadowSun.xyz * (cloudShadowHigh / max(dot(cloudShadowHere, uCloudShadowSun.xyz), 0.2)));");
         expect(fragment).toContain("float cloudShadowC = cos(uCloudShadowTurn), cloudShadowS = sin(uCloudShadowTurn);");
         expect(fragment).toContain("float boostedCloud = min(cloudShadowCover * uShadowBoost, 1.0);");
         expect(fragment).not.toContain("UCLOUD_");
@@ -579,8 +616,24 @@ describe("region patch", () => {
         expect(fragment).toContain("float shadowVal = boostedCloud * uShadowOpacity;");
         expect(shader.vertexShader).toContain("vCloudShadowAt = normalize(position);");
         expect(shader.uniforms.uCloudShadowDetail.value).toBe(detail);
-        expect(handles.sun.value.w).toBeCloseTo(CLOUD_DETAIL.slab.deep / 2, 9);
+        expect(handles.sun.value.w).toBe(5.5);
         expect(handles.look.value.z).toBe(CLOUD_DETAIL.strength);
+
+        // On a planet with a region mesh, that mesh's ground is measured after its own raising too.
+        const meshed = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+        patchSurface(meshed, config, createShaders(config), { clouds: null, displacement: null }, { shadows: true }, { sun: new THREE.Color(1, 1, 1), ambient: new THREE.Color(1, 1, 1) }, 1);
+        patchRegion(meshed, {
+            name: "test",
+            texture: new THREE.Texture(),
+            colour: null,
+            ...regionAxes(10, 20),
+            half: new THREE.Vector2(0.3, 0.3),
+            feather: new THREE.Vector2(0.1, 0.1),
+            greenNorth: true,
+            mesh: new THREE.BufferGeometry(),
+        });
+        patchCloudShadow(meshed, detail, 5.5);
+        expect(meshed.vertexShader.indexOf("vCloudShadowRadius = length(transformed);")).toBeGreaterThan(meshed.vertexShader.indexOf("transformed = position * (uRegionRadius + regionLift);"));
     });
 
     it("puts a patch's colour in place of the planet's before the cloud shadows and fog", () => {

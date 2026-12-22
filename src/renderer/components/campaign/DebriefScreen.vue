@@ -9,7 +9,7 @@ The debrief's dialogue, told after a victory and before the results: the briefin
 title plate, a speaker and the line being spoken, and a battle report picture tied to the mission's site. No
 necklace, no difficulty, no main action. A click anywhere or NEXT LINE (Space) steps through the lines; after the last,
 or on SKIP TO RESULTS (B), the results. LOG (L) lists the lines shown so far (see ConversationControls, which draws the
-hints and takes the keys).
+hints and takes the keys); the results keep it, with every line, once the conversation is over.
 
 The conversation and the battle report are the pack's presentation material for the mission (see
 @shared/mission-presentation), each drawn only when the pack has it; a line's own picture takes the battle report's
@@ -29,12 +29,11 @@ results, which stand on the same view. Structure only; every value is a token.
 
             <UiTitlePlate :small="t('lobby.campaignFlow.debriefKicker')" :large="mission?.title ?? ''" />
 
-            <svg v-if="report" class="leader" aria-hidden="true">
-                <line v-bind="leader" />
-            </svg>
-            <div ref="site" class="site">
-                <UiSiteMarker :at="{ x: 0, y: 0 }" />
-            </div>
+            <Transition name="leader">
+                <svg v-if="report && leader" class="leader" aria-hidden="true">
+                    <line v-bind="leader" />
+                </svg>
+            </Transition>
 
             <ConversationControls
                 :lines="heard"
@@ -69,13 +68,13 @@ import { useLeader } from "@renderer/components/campaign/leader";
 import { missionContentOf } from "@renderer/components/campaign/mission-content";
 import { useSpokenLines, type SpokenLine } from "@renderer/components/campaign/spoken-lines";
 import UiPictureBlock from "@renderer/components/ui/UiPictureBlock.vue";
-import UiSiteMarker from "@renderer/components/ui/UiSiteMarker.vue";
 import UiSpeaker from "@renderer/components/ui/UiSpeaker.vue";
 import UiTitlePlate from "@renderer/components/ui/UiTitlePlate.vue";
 import { useMissionPresentation } from "@renderer/composables/useMissionPresentation";
 import { useSoundBite } from "@renderer/composables/useSoundBite";
 import { useTypedI18n } from "@renderer/i18n";
 import { campaignFlowLogic, onShow } from "@renderer/logic/campaign-flow";
+import { scene } from "@renderer/logic/scene";
 
 // A conversation to say in place of the one the pack has for the mission.
 const props = defineProps<{ lines?: SpokenLine[] }>();
@@ -114,9 +113,8 @@ onMounted(() => {
     if (!said.value && !report.value) campaignFlowLogic.results();
 });
 
-const site = ref<HTMLElement>();
 const reportBlock = ref<ComponentPublicInstance>();
-const leader = useLeader(site, reportBlock);
+const leader = useLeader(() => scene.mark, reportBlock);
 </script>
 
 <style lang="scss" scoped>
@@ -160,17 +158,25 @@ const leader = useLeader(site, reportBlock);
     inset: 0;
     width: 100%;
     height: 100%;
+    // A window wider or taller than the stage has the planet, and so the site's mark, beyond the stage's edges.
+    overflow: visible;
     stroke: var(--briefing-leader);
     stroke-width: var(--briefing-leader-width);
+    pointer-events: none;
 }
 
-// The client's scene has no camera to say where the site lands on screen, so the site is placed by token.
-.site {
-    position: absolute;
-    left: var(--briefing-site-left);
-    top: var(--briefing-site-top);
-    width: 0;
-    height: 0;
+// The line comes in the time the site's mark takes to draw in, and goes in the time the mark takes to fade.
+.leader-enter-active {
+    transition: opacity var(--site-marker-draw-in);
+}
+
+.leader-leave-active {
+    transition: opacity var(--site-marker-fade-out);
+}
+
+.leader-enter-from,
+.leader-leave-to {
+    opacity: 0;
 }
 
 // The speaker's portrait fills its frame.

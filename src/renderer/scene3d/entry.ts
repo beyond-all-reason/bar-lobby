@@ -11,6 +11,7 @@ import { computed, defineAsyncComponent, watch } from "vue";
 import { brandingLogic } from "@renderer/logic/branding";
 import type { SceneRegistry } from "@renderer/logic/scene-driver";
 import { planetDirector } from "@renderer/scene3d/director";
+import { SKY_DEFAULTS, skyTuning } from "@renderer/scene3d/sky";
 
 // Loaded only when used, so a client without planets never loads the 3D code.
 const SceneCanvas = defineAsyncComponent({
@@ -24,6 +25,7 @@ const SceneCanvas = defineAsyncComponent({
 
 // Development only, and loaded apart from the scene itself: the panel is not needed to draw anything.
 const SceneCameraSettings = defineAsyncComponent(() => import("@renderer/scene3d/dev/SceneCameraSettings.vue"));
+const SkySettings = defineAsyncComponent(() => import("@renderer/scene3d/dev/SkySettings.vue"));
 
 export default function install(registry: SceneRegistry): void {
     // The planet data follows the pack: loaded when branded mode has planets, dropped when not.
@@ -33,11 +35,15 @@ export default function install(registry: SceneRegistry): void {
         { immediate: true }
     );
 
+    // The sky's look follows the pack too: what its sky.json gave, or the code's own.
+    watch(planetDirector.pack, (pack) => (skyTuning.fromPack = pack?.sky ?? SKY_DEFAULTS), { immediate: true });
+
     registry.registerDriver({
         // Planets are drawn when the pack has them and their data has not failed to load.
         usable: computed(() => brandingLogic.has("planets") && planetDirector.usable.value),
         ready: planetDirector.ready,
         report: planetDirector.report,
+        mark: planetDirector.mark,
         show: planetDirector.show,
         skip: planetDirector.skip,
         sameBody: planetDirector.sameWorldBody,
@@ -46,4 +52,5 @@ export default function install(registry: SceneRegistry): void {
     });
 
     registry.registerDevTool({ id: "camera", label: "Scene Camera", panel: SceneCameraSettings });
+    registry.registerDevTool({ id: "sky", label: "Sky", panel: SkySettings });
 }

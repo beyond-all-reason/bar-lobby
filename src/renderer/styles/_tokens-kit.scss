@@ -300,12 +300,20 @@
     --title-plate-large-weight: var(--font-weight-semibold);
     --title-plate-large: var(--text-primary);
 
-    // UiSiteMarker
-    --site-marker-halo-size: 100px;
-    --site-marker-halo-width: 1px;
-    --site-marker-size: 58px;
+    // The site's mark, and UiSiteMarker, the name over it. The mark is a ring on the planet with a fainter one
+    // round it, drawn by the scene, which reads these. The rings' sizes are on the ground, as shares of the planet's
+    // radius, so the mark grows as the camera comes in; the ring is never less than the least or more than the most
+    // across on the stage. The lines are as thick as said on the stage, whatever the distance. The name stands its
+    // rise clear of the mark's top.
+    --site-marker-size: 0.14;
+    --site-marker-halo-size: 0.245;
+    --site-marker-size-min: 28px;
+    --site-marker-size-max: 260px;
     --site-marker-edge-width: 3px;
-    --site-marker-label-rise: 62px;
+    --site-marker-halo-width: 1px;
+    --site-marker-draw-in: 600ms;
+    --site-marker-fade-out: 200ms;
+    --site-marker-label-rise: 10px;
     --site-marker-label-size: 22px;
     --site-marker-halo: var(--line-strong);
     --site-marker-edge: var(--accent-primary);
@@ -337,33 +345,56 @@
     --site-callout-number: var(--accent-primary);
     --site-callout-status: var(--text-muted);
 
-    // UiNecklace, on the 1920 x 1080 stage. --necklace-track, --necklace-track-width and
-    // --necklace-number-size are in _tokens.scss.
+    // UiNecklace, on the 1920 x 1080 stage. --necklace-track and --necklace-number-size are in _tokens.scss.
     --necklace-left: 540px;
     --necklace-top: 940px;
     --necklace-width: 745px;
     --necklace-height: 84px;
-    --necklace-track-top: 45px;
-    --necklace-pearl-size: 28px;
+    --necklace-track-top: 46px;
     --necklace-pitch: 112px;
-    --necklace-pearl-size-next: 40px;
-    --necklace-number-top: 6px;
-    --necklace-ring-width: 2px;
-    --necklace-code-size: 9px;
-    --necklace-rank-top: 68px;
-    --necklace-step-size: 24px;
-    --necklace-step-font-size: 20px;
-    --necklace-step-offset: -58px;
-    --necklace-font: var(--font-body);
-    --necklace-number: var(--text-muted);
+    // The thread: its colour, how thick it is at its fullest, how far past the first and the last pearl it runs at
+    // the least, and the stretches at each end over which it thins to a point and over which it fades out.
+    --necklace-thread: var(--necklace-track);
+    --necklace-thread-width: 2px;
+    --necklace-thread-overrun: 110px;
+    --necklace-thread-taper: 240px;
+    --necklace-thread-fade: 120px;
+    // How far the string reaches past each end of the track, and, towards an end that pearls are out of view past,
+    // where it is gone and where it is whole again, each counted from that end of the track.
+    --necklace-string-margin: 96px;
+    --necklace-edge-fade-from: -20px;
+    --necklace-edge-fade-to: 140px;
+    // A pearl's disc: as wide as this, wider when its mission is on show, and wider still when it is the only one.
+    // Under its planet it is filled with the backing, so the thread does not show through it. A locked pearl's disc
+    // keeps this much of its light.
+    --necklace-pearl-size: 30px;
+    --necklace-pearl-size-shown: 34px;
+    --necklace-pearl-size-single: 38px;
+    --necklace-pearl-backing: var(--bg);
     --necklace-locked-opacity: var(--main-menu-disabled-opacity);
-    --necklace-ring-shown: var(--text-primary);
+    --necklace-locked-brightness: var(--necklace-locked-opacity);
+    // The ring round the pearl of the mission on show, round the next mission's pearl, and round an only pearl.
+    --necklace-ring-size: 48px;
+    --necklace-ring-size-next: 38px;
+    --necklace-ring-size-single: 40px;
+    --necklace-ring-width: 2px;
+    --necklace-ring-width-single: 1px;
     --necklace-ring: var(--accent-primary);
-    --necklace-number-next: var(--accent-primary);
+    --necklace-ring-next: var(--text-primary);
+    --necklace-number-top: 7px;
+    --necklace-number-size-shown: var(--font-size-14);
+    --necklace-number: var(--text-muted);
+    --necklace-number-shown: var(--necklace-ring);
     --necklace-number-weight: var(--font-weight-semibold);
+    --necklace-code-size: 9px;
     --necklace-code-weight: var(--font-weight-semibold);
     --necklace-code: var(--text-inverse);
+    --necklace-rank-top: 67px;
+    --necklace-step-size: 32px;
+    --necklace-step-font-size: 20px;
+    --necklace-step-offset: -62px;
     --necklace-step: var(--text-secondary);
+    --necklace-font: var(--font-body);
     --planet-other: var(--surface-5);
 
     // UiSpeaker, on the 1920 x 1080 stage
