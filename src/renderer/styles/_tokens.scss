@@ -400,6 +400,10 @@
     --campaign-upcoming-badge: var(--text-muted);
     --campaign-upcoming-enter: var(--campaign-slide-in);
     --campaign-upcoming-leave: 0.6s;
+    // How long the layer takes to come up where it stands, and how over-bright its threads are as they first show.
+    --campaign-upcoming-arrive: 2.6s;
+    --campaign-upcoming-arrive-easing: cubic-bezier(0.3, 0.1, 0.35, 1);
+    --campaign-upcoming-smoke-heat: 1.1;
     --tutorial-modal-width: 600px;
     --tutorial-modal-pad-x: var(--space-5xl);
     --tutorial-modal-pad-y: var(--space-4xl);

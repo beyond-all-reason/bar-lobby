@@ -14,7 +14,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
 import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/singleplayer";
 
-vi.mock("@renderer/logic/branding", () => ({ brandingLogic: { backgroundPool: () => ["a.jpg", "b.jpg"], has: () => false, planetsBase: () => undefined } }));
+vi.mock("@renderer/logic/branding", () => ({ brandingLogic: { backgroundPool: () => ["a.jpg", "b.jpg"], has: () => false, planetsBase: () => undefined, missions: () => undefined } }));
 const loadWhatFailed = vi.hoisted(() => vi.fn());
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
@@ -55,6 +55,7 @@ vi.mock("@renderer/components/campaign/BriefingScreen.vue", () => screens.stand(
 vi.mock("@renderer/components/campaign/StartMissionScreen.vue", () => screens.stand("start"));
 vi.mock("@renderer/components/campaign/DebriefScreen.vue", () => screens.stand("debrief"));
 vi.mock("@renderer/components/campaign/ResultsScreen.vue", () => screens.stand("results"));
+vi.mock("@renderer/components/campaign/CampaignNecklace.vue", () => ({ default: { render: () => h("div", { class: "stand-in-necklace" }) } }));
 
 const { campaignFlow, campaignFlowLogic } = await import("@renderer/logic/campaign-flow");
 const { CAMPAIGN_PATH } = await import("@renderer/composables/useCampaignRoute");
@@ -231,6 +232,15 @@ describe("the campaign's view over the scene", () => {
             expect(drawn()).toEqual(["overview"]);
             // Mounted when it came in and not again on arrival: its entrance plays once.
             expect(screens.mounts).toEqual(["overview"]);
+        });
+
+        it("keeps the necklace up through faster-than-light on the way to another mission", async () => {
+            await atOverview();
+            fake.next.travelling = true;
+
+            await step(() => campaignFlowLogic.showMission("m2"));
+            expect(drawn()).toEqual([]);
+            expect(view!.find(".stand-in-necklace").exists()).toBe(true);
         });
 
         it("leaving the campaign from another planet: campaign select is drawn at once, over faster-than-light, and stays as the camera comes home", async () => {

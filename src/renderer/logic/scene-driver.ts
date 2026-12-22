@@ -28,6 +28,11 @@ export interface SceneReport {
      * for every move that has no faster-than-light, and at rest.
      */
     travelling: boolean;
+    /**
+     * On a trip that goes through faster-than-light, how fast it is going, as a share of the fastest it does: it comes
+     * up to 1 in the thick of it and goes down again. 0 on any other move. Left out at rest, and by a driver that does not tell.
+     */
+    rush?: number;
 }
 
 /**

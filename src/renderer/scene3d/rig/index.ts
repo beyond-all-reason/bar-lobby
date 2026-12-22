@@ -7,6 +7,7 @@
 export * from "./types";
 export { planMove } from "./move";
 export { easingCurve, planCurve } from "./curves";
+export { rushOver } from "./rush";
 export { summariseMove, traceMove, type ProgressChannel, type Summary, type Trace, type TraceChannel } from "./trace";
 export {
     FTL_SHOWS,

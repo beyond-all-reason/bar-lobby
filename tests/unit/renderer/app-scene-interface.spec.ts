@@ -23,7 +23,7 @@ vi.mock("@renderer/store/connection.store", () => ({ connectionStore: { isAuthen
 vi.mock("@renderer/store/tachyon.store", () => ({ tachyonStore: {} }));
 vi.mock("@renderer/utils/play-random-music", () => ({ playRandomMusic: vi.fn() }));
 vi.mock("@renderer/composables/useGlobalKeybindings", () => ({ useGlobalKeybindings: vi.fn() }));
-vi.mock("@renderer/logic/branding", () => ({ brandingLogic: { backgroundPool: () => ["a.jpg", "b.jpg"], has: () => false, planetsBase: () => undefined } }));
+vi.mock("@renderer/logic/branding", () => ({ brandingLogic: { backgroundPool: () => ["a.jpg", "b.jpg"], has: () => false, planetsBase: () => undefined, missions: () => undefined } }));
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
         campaignState: () => ({ available: ["m1", "m2"], completed: [], finished: false, removed: [] }),

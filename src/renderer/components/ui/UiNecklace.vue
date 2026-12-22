@@ -8,17 +8,24 @@ SPDX-License-Identifier: MIT
 The necklace: the mission timeline along the bottom of the stage. One pearl for each mission it is given, in order.
 Each pearl stands for its mission's planet, with the mission's number above it and the rank earned below.
 
+- Under a pearl, its rank: a bar for each difficulty step won, in that rank's colour, and nothing before it is won.
 - The pearl of the mission on show is marked: its own size, an accented ring round it and an accented number, and no
   rank under it. It says where the player is, whichever mission that is. A necklace of one pearl marks it more
   quietly, with a larger disc in a fine ring and a plain number.
-- The next mission to play has a quieter ring close round it. When it is also the one on show, it looks on show.
+- Where it is given a mark, a picture to frame the marked pearl with, that stands in place of the ring. There is one,
+  over the thread and under the pearls. It is on the next pearl as soon as that is marked (see
+  UiNecklaceMark). While the view goes through faster-than-light its glow is out and there is a portal in its ring (see
+  UiNecklacePortal). Where the picture cannot be loaded, the ring is drawn.
+- A pearl that is pointed at shows a ghost of the mark, and gives under a press. As it is marked, the mark comes back
+  from that press in its own colours.
 - At most seven show. Seven or fewer are centred on the track; more, and seven show from the track's right-hand end
   back, with the next mission in the middle as far as the ends allow, and "‹" and "›" step to older and later ones
   one at a time.
 - A pearl is a button: `select` asks for that mission to be put on show. A locked pearl does not answer.
-- The pearls sit on a thread, drawn behind them like the string of a necklace. It runs the length of the track, or a
-  little past the first and the last pearl where that is further, and towards each end it thins to a point and fades
-  out. Where the last pearl of a long necklace sits at the end of the track, the thread ends under it.
+- The pearls are joined by a thread, a stretch of it between each two neighbours. It stops short of each pearl, and of
+  the ring or mark round it, so no pearl touches it. Nothing runs past the first pearl or the last: a necklace of one
+  pearl has no thread. Only towards an end that more pearls are out of view past does it run on,
+  to say there are more that way.
 - Where pearls are out of view past an end of the track, the whole string fades out towards that end, thread and
   pearls together; the step buttons do not.
 
@@ -33,21 +40,60 @@ the token `--planet-<planet>`, falling back to `--planet-other`. Structure only;
         <button v-if="first < last" class="step newer" type="button" :title="newerLabel" @click="back -= 1">›</button>
         <span class="string" :class="{ 'has-older': first > 0, 'has-newer': first < last }" :style="{ '--_gaps': WINDOW - 1 }">
             <span
-                v-if="visible.length"
+                v-for="stretch in thread"
+                :key="stretch.key"
                 class="thread"
+                :class="stretch.end"
                 aria-hidden="true"
-                :style="{ '--_first': place(0), '--_last': place(visible.length - 1) }"
+                :style="stretch.style"
             ></span>
+            <Transition name="ghost">
+                <UiNecklaceMark
+                    v-if="ghostIndex >= 0"
+                    :key="over"
+                    ghost
+                    lit
+                    :down="down"
+                    :place="place(ghostIndex)"
+                    :picture="mark!"
+                    :glow="glow"
+                />
+            </Transition>
+            <Transition
+                name="mark"
+                appear
+                appear-active-class="ghost-enter-active"
+                appear-from-class="ghost-enter-from"
+                :duration="{ enter: PRESSED, leave: LEFT }"
+            >
+                <UiNecklaceMark
+                    v-if="framed && shownIndex >= 0"
+                    :key="shown"
+                    :place="place(shownIndex - first)"
+                    :lit="rush === 0"
+                    :picture="mark!"
+                    :glow="glow"
+                    :dim="pearls[shownIndex].locked"
+                    :away="shownIndex < first || shownIndex >= first + visible.length"
+                    @failed="markFailed = mark"
+                />
+            </Transition>
             <button
                 v-for="(pearl, index) in visible"
                 :key="pearl.n"
                 class="pearl"
-                :class="lookOf(pearl)"
+                :class="[lookOf(pearl), { 'is-ghosted': ghosted(pearl) }]"
                 :style="{ '--_place': place(index), '--_planet': `var(--planet-${pearl.planet}, var(--planet-other))` }"
                 type="button"
                 :disabled="pearl.locked"
                 :title="pearl.label"
                 :aria-current="pearl.n === shown ? 'true' : undefined"
+                @pointerenter="over = pearl.n"
+                @pointerleave="leave(pearl)"
+                @pointerdown="down = true"
+                @pointerup="down = false"
+                @focus="focused($event, pearl)"
+                @blur="leave(pearl)"
                 @click="emit('select', pearl.n)"
             >
                 <span class="number">{{ pearl.n }}</span>
@@ -62,8 +108,17 @@ the token `--planet-<planet>`, falling back to `--planet-other`. Structure only;
                     />
                     <span v-else class="code">{{ pearl.code }}</span>
                 </span>
-                <span v-if="lookOf(pearl)" class="ring" aria-hidden="true"></span>
-                <UiRankDiamonds v-if="pearl.n !== shown" class="rank" :rank="pearl.rank" />
+                <UiNecklacePortal v-if="markOf(pearl) && rush > 0" :rush="rush" :mark="mark!" :light="glow" />
+                <span v-if="lookOf(pearl) && !markOf(pearl)" class="ring" aria-hidden="true"></span>
+                <span
+                    v-if="pearl.n !== shown && pearl.rank"
+                    class="rank"
+                    :class="`is-rank-${pearl.rank}`"
+                    role="img"
+                    :aria-label="`${pearl.rank} / 3`"
+                >
+                    <span v-for="bar in pearl.rank" :key="bar" class="bar"></span>
+                </span>
             </button>
         </span>
     </nav>
@@ -71,7 +126,8 @@ the token `--planet-<planet>`, falling back to `--planet-other`. Structure only;
 
 <script lang="ts" setup>
 import { computed, reactive, ref, watch } from "vue";
-import UiRankDiamonds from "@renderer/components/ui/UiRankDiamonds.vue";
+import UiNecklaceMark from "@renderer/components/ui/UiNecklaceMark.vue";
+import UiNecklacePortal from "@renderer/components/ui/UiNecklacePortal.vue";
 
 export interface Pearl {
     /** The mission's number in its campaign. */
@@ -93,7 +149,7 @@ export interface Pearl {
 const props = withDefaults(
     defineProps<{
         pearls: Pearl[];
-        /** The number of the next mission to play. */
+        /** The number of the next mission to play, which the row rests on when it has more than fit. */
         next: number;
         /** The number of the mission on show. */
         shown: number;
@@ -102,22 +158,29 @@ const props = withDefaults(
         /** The tooltips of the step buttons. */
         olderLabel?: string;
         newerLabel?: string;
+        /** The URL of a picture to frame the marked pearl with in place of its ring, its ring's centre at its own. */
+        mark?: string;
+        /** The URL of a greyscale texture for the glow behind that picture: light where the texture is. */
+        glow?: string;
+        /** How hard the view rushes through faster-than-light, 0 to 1, for the portal its mark opens over the planet. */
+        rush?: number;
     }>(),
-    { label: "Missions", olderLabel: "Older missions", newerLabel: "Newer missions" }
+    { rush: 0, label: "Missions", olderLabel: "Older missions", newerLabel: "Newer missions" }
 );
 
 const emit = defineEmits<{ select: [n: number] }>();
 
-// A pearl has one look. The mission on show comes first, so the next mission to play looks on show when it is both:
-// two marked pearls would leave the player unsure which one the screen is about.
-function lookOf(pearl: Pearl) {
-    if (pearl.n === props.shown) return "is-shown";
-    return pearl.n === props.next ? "is-next" : undefined;
-}
+const lookOf = (pearl: Pearl) => (pearl.n === props.shown ? "is-shown" : undefined);
 
 // The pictures that could not be loaded: a pearl with one of them is drawn as a pearl without a picture.
 const failed = reactive(new Set<string>());
 const pictureOf = (pearl: Pearl) => (pearl.picture && !failed.has(pearl.picture) ? pearl.picture : undefined);
+
+// The marked pearl is framed by the mark, unless it could not be loaded.
+const markFailed = ref<string>();
+const framed = computed(() => !!props.mark && props.mark !== markFailed.value);
+const markOf = (pearl: Pearl) => framed.value && pearl.n === props.shown;
+const shownIndex = computed(() => props.pearls.findIndex((pearl) => pearl.n === props.shown));
 
 const WINDOW = 7;
 /** How many missions the window has been stepped back from where it rests; negative is forward. */
@@ -139,6 +202,49 @@ const first = computed(() => Math.min(last.value, Math.max(0, rest.value - back.
 const visible = computed(() => props.pearls.slice(first.value, first.value + WINDOW));
 /** A pearl's place, in pitches from the origin: the middle of the track when all fit, its right-hand end when not. */
 const place = (index: number) => (windowed.value ? index - (visible.value.length - 1) : index - (visible.value.length - 1) / 2);
+
+/** How wide a pearl is with whatever is drawn round it: what the thread has to stop short of. */
+function widthOf(pearl: Pearl) {
+    if (markOf(pearl) || ghosted(pearl)) return "var(--necklace-mark-ring-size)";
+    return lookOf(pearl) ? "var(--necklace-ring-size)" : "var(--necklace-pearl-size)";
+}
+
+/** The number of the pearl that is pointed at, or that the keyboard is on, and whether it is held down. */
+const over = ref<number>();
+const down = ref(false);
+/** Where in view the ghost of the mark is: on the pearl that is pointed at, where it can be marked and is not. */
+const ghostIndex = computed(() =>
+    framed.value && over.value !== props.shown ? visible.value.findIndex((pearl) => pearl.n === over.value && !pearl.locked) : -1
+);
+const ghosted = (pearl: Pearl) => ghostIndex.value >= 0 && pearl.n === over.value;
+function leave(pearl: Pearl) {
+    if (over.value === pearl.n) over.value = undefined;
+    down.value = false;
+}
+function focused(event: FocusEvent, pearl: Pearl) {
+    if ((event.target as HTMLElement).matches(":focus-visible")) over.value = pearl.n;
+}
+
+/** How long the mark takes to spring back from the press that put it there, and to go from where it was, in ms. */
+const PRESSED = 420;
+const LEFT = 260;
+
+/** The stretches of thread: one between each two pearls in view, and one past each end that more are out of view past. */
+const thread = computed(() => {
+    const pearls = visible.value;
+    const from = (index: number) => ({
+        "--_from": place(index),
+        "--_from-width": widthOf(pearls[index]),
+    });
+    const to = (index: number) => ({ "--_to": place(index), "--_to-width": widthOf(pearls[index]) });
+    const stretches: { key: string; end?: "older" | "newer"; style: Record<string, string | number> }[] = [];
+    if (first.value > 0) stretches.push({ key: "older", end: "older", style: to(0) });
+    for (let index = 1; index < pearls.length; index += 1) {
+        stretches.push({ key: `to-${pearls[index].n}`, style: { ...from(index - 1), ...to(index) } });
+    }
+    if (first.value < last.value) stretches.push({ key: "newer", end: "newer", style: from(pearls.length - 1) });
+    return stretches;
+});
 </script>
 
 <style lang="scss" scoped>
@@ -159,6 +265,7 @@ const place = (index: number) => (windowed.value ? index - (visible.value.length
 .string {
     --_room: calc(var(--necklace-width) - var(--_gaps) * var(--necklace-pitch));
     --_origin: 50%;
+    --_mark-width: var(--necklace-mark-width);
     --_gone-older: 0px;
     --_whole-older: 0px;
     --_gone-newer: 0px;
@@ -176,6 +283,9 @@ const place = (index: number) => (windowed.value ? index - (visible.value.length
         #000 calc(100% - var(--_whole-newer)),
         transparent calc(100% - var(--_gone-newer))
     );
+    mask-repeat: repeat-y;
+    // The fade is from side to side only: a glow reaches above and below the string.
+    mask-clip: no-clip;
     pointer-events: none;
 }
 
@@ -193,58 +303,79 @@ const place = (index: number) => (windowed.value ? index - (visible.value.length
     --_whole-newer: calc(var(--necklace-string-margin) + var(--necklace-edge-fade-to) - var(--_room));
 }
 
-/* The thread runs through the pearls' centres, from one end of the track to the other, or from a little before the
-   first pearl to a little after the last where that is further. Towards each end it thins to a point over one stretch
-   and fades out over another, neither more than half its length. The outline is for a box as tall as the thread is
-   thick. */
+.is-single .string {
+    --_mark-width: var(--necklace-mark-width-single);
+}
+
+/* A stretch of thread runs along the pearls' centres, from clear of one pearl to clear of the next, and gives way as a
+   pearl is marked. Towards an end that pearls are out of view past, it runs on to where the string is gone. Each
+   stretch is a sliver: as thick as the thread in the middle, and thinning to a point and to nothing at both ends. */
 .thread {
-    --_start: min(
-        var(--necklace-string-margin),
-        calc(var(--_origin) + var(--_first) * var(--necklace-pitch) - var(--necklace-thread-overrun))
-    );
-    --_end: min(
-        var(--necklace-string-margin),
-        calc(100% - var(--_origin) - var(--_last) * var(--necklace-pitch) - var(--necklace-thread-overrun))
-    );
-    --_taper-start: min(var(--necklace-thread-taper), 50%);
-    --_taper-end: min(var(--necklace-thread-taper), 50%);
-    --_fade-start: min(var(--necklace-thread-fade), 50%);
-    --_fade-end: min(var(--necklace-thread-fade), 50%);
+    --_start: calc(var(--_origin) + var(--_from) * var(--necklace-pitch) + var(--_from-width) / 2 + var(--necklace-thread-gap));
+    --_end: calc(100% - var(--_origin) - var(--_to) * var(--necklace-pitch) + var(--_to-width) / 2 + var(--necklace-thread-gap));
 
     position: absolute;
     left: var(--_start);
     right: var(--_end);
     top: var(--necklace-track-top);
     height: var(--necklace-thread-width);
-    background: var(--necklace-thread);
-    clip-path: polygon(
-        0 50%,
-        var(--_taper-start) 0,
-        calc(100% - var(--_taper-end)) 0,
-        100% 50%,
-        calc(100% - var(--_taper-end)) 100%,
-        var(--_taper-start) 100%
-    );
-    mask-image: linear-gradient(to right, transparent, #000 var(--_fade-start), #000 calc(100% - var(--_fade-end)), transparent);
+    background: linear-gradient(to right, transparent, var(--necklace-thread) 42%, var(--necklace-thread) 58%, transparent);
+    clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%);
     translate: 0 -50%;
+    transition:
+        left var(--necklace-thread-give-duration) var(--necklace-thread-give-easing),
+        right var(--necklace-thread-give-duration) var(--necklace-thread-give-easing);
 }
 
-/* Towards an end the string fades at, the thread starts where the string is gone, and the string's fade is its own. */
-.has-older .thread {
+.thread.older {
     --_start: var(--_gone-older);
-    --_fade-start: 0px;
 }
 
-.has-newer .thread {
+.thread.newer {
     --_end: var(--_gone-newer);
-    --_fade-end: 0px;
 }
 
-/* The last pearl of a long necklace sits at the end of the track: the thread ends under it, whole. */
-.is-windowed .string:not(.has-newer) .thread {
-    --_end: var(--necklace-string-margin);
-    --_taper-end: 0px;
-    --_fade-end: 0px;
+/* The mark is not seen to move from pearl to pearl: it goes from one, and is pressed into the other. */
+.mark-leave-active {
+    transition: opacity var(--necklace-mark-in-duration) ease-out;
+}
+
+.mark-leave-to {
+    opacity: 0;
+}
+
+.mark-enter-active :deep(.mark) {
+    animation: pressed var(--necklace-press-duration) ease-out;
+}
+
+@keyframes pressed {
+    from {
+        opacity: var(--necklace-ghost-opacity);
+        scale: var(--necklace-press-scale);
+    }
+
+    25% {
+        opacity: 1;
+        scale: var(--necklace-press-scale);
+    }
+
+    60% {
+        scale: var(--necklace-press-overshoot);
+    }
+
+    to {
+        scale: 1;
+    }
+}
+
+.ghost-enter-active,
+.ghost-leave-active {
+    transition: opacity var(--necklace-ghost-duration) ease-out;
+}
+
+.ghost-enter-from,
+.ghost-leave-to {
+    opacity: 0;
 }
 
 /* A pearl is a column centred on its place along the thread: number, disc on the thread, rank. */
@@ -296,9 +427,13 @@ const place = (index: number) => (windowed.value ? index - (visible.value.length
     --_number-size: var(--necklace-number-size-shown);
 }
 
-.pearl.is-next {
-    --_ring: var(--necklace-ring-next);
-    --_ring-size: var(--necklace-ring-size-next);
+/* The pearl the mark's ghost is on is as large as it would be with the mark, and gives under a press with it. */
+.pearl.is-ghosted {
+    --_size: var(--necklace-pearl-size-shown);
+}
+
+.pearl:active:not(.is-shown) .disc {
+    scale: var(--necklace-press-scale);
 }
 
 .is-single .pearl.is-shown {
@@ -339,6 +474,10 @@ const place = (index: number) => (windowed.value ? index - (visible.value.length
     width: var(--_size);
     height: var(--_size);
     overflow: hidden;
+    transition:
+        width var(--necklace-ghost-duration) ease-out,
+        height var(--necklace-ghost-duration) ease-out,
+        scale var(--necklace-press-down-duration) ease-out;
     // The planet's colour over a backing nothing shows through: the thread runs behind the disc.
     background: linear-gradient(var(--_planet), var(--_planet)) var(--necklace-pearl-backing);
 }
@@ -369,6 +508,35 @@ const place = (index: number) => (windowed.value ? index - (visible.value.length
 
 .ui-necklace .rank {
     top: var(--necklace-rank-top);
+    display: flex;
+    gap: var(--necklace-rank-bar-gap);
+    color: var(--necklace-rank-1);
+}
+
+.rank.is-rank-2 {
+    color: var(--necklace-rank-2);
+}
+
+.rank.is-rank-3 {
+    color: var(--necklace-rank-3);
+}
+
+.bar {
+    width: var(--necklace-rank-bar-width);
+    height: var(--necklace-rank-bar-height);
+    background: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-necklace {
+        --necklace-press-scale: 1;
+        --necklace-press-overshoot: 1;
+    }
+
+    .thread,
+    .disc {
+        transition: none;
+    }
 }
 
 .step {
@@ -384,6 +552,7 @@ const place = (index: number) => (windowed.value ? index - (visible.value.length
     line-height: var(--necklace-step-size);
     color: var(--necklace-step);
     translate: 0 -50%;
+    pointer-events: auto;
     cursor: pointer;
 }
 
