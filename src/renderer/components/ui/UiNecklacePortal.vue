@@ -113,6 +113,7 @@ function colourOf(element: HTMLElement, token: string): number[] {
 
 let frame = 0;
 let gone = false;
+let observer: ResizeObserver | undefined;
 
 onMounted(async () => {
     const element = canvas.value!;
@@ -120,53 +121,24 @@ onMounted(async () => {
     if (!pen) return;
     const texture = props.light ? await readTexture(props.light).catch(() => undefined) : undefined;
     if (gone) return;
+    const still = !texture || matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const size = Math.max(2, Math.round(element.clientWidth * FINE));
-    element.width = element.height = size;
-    const image = pen.createImageData(size, size);
-    const hot = colourOf(element, "--necklace-portal-light");
-    const deep = colourOf(element, "--necklace-portal-deep");
-    // What stays the same at each point: which it is, its way round and down the tube, how far out it is, its cover.
-    const points: { at: number; round: number; down: number; out: number; cover: number }[] = [];
-    for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-            const [dx, dy] = [((x + 0.5) / size) * 2 - 1, ((y + 0.5) / size) * 2 - 1];
-            const out = Math.hypot(dx, dy);
-            if (out < 1)
-                points.push({
-                    at: (y * size + x) * 4,
-                    round: Math.atan2(dy, dx) / (2 * Math.PI),
-                    down: Math.log(Math.max(out, 0.02)),
-                    out: Math.min(1, out / MOUTH),
-                    cover: 1 - smooth(THINS, 1, out),
-                });
-        }
-    }
-
-    const draw = (time: number) => {
-        for (const { at: start, round, down, out, cover } of points) {
-            let light = 0;
-            if (texture && out > 0.15) {
-                const at = (lining: (typeof LININGS)[number]) =>
-                    sample(texture, round * lining.round + time * lining.twist, down * lining.down + time * lining.pull);
-                const surge = SURGE.least + SURGE.most * sample(texture, round * SURGE.round, time * SURGE.pace);
-                const crossings = (at(LININGS[0]) * at(LININGS[1]) + at(LININGS[2]) * at(LININGS[3])) ** 1.15 * GAIN * surge;
-                light = crossings * smooth(0.2, 1, out) ** 1.5 + RIM * (0.5 + crossings) * smooth(0.82, 0.95, out);
-            }
-            // From the deep colour, through the light's own, to white where it is fiercest.
-            const heat = smooth(0.15, 0.9, light) * smooth(0.35, 0.85, out);
-            const white = smooth(0.8, 2, light);
-            const level = Math.min(1, light);
-            for (let k = 0; k < 3; k++) {
-                const colour = deep[k] + (hot[k] - deep[k]) * heat;
-                image.data[start + k] = (colour + (255 - colour) * white) * level;
-            }
-            image.data[start + 3] = 255 * cover * (COVERS.dark + (COVERS.light - COVERS.dark) * level);
-        }
-        pen.putImageData(image, 0, 0);
+    // Nothing is drawn until the canvas is laid out. Mounted out of the page, as in a view kept for later while another
+    // is shown, it has no size and no theme to read its colours from; it is set up once it is in, and again if its size
+    // changes.
+    let draw: ((time: number) => void) | undefined;
+    const setUp = () => {
+        if (!element.clientWidth) return;
+        const size = Math.max(2, Math.round(element.clientWidth * FINE));
+        if (draw && element.width === size) return;
+        element.width = element.height = size;
+        draw = drawing(size);
+        if (still) draw(0);
     };
-
-    if (!texture || matchMedia("(prefers-reduced-motion: reduce)").matches) return draw(0);
+    observer = new ResizeObserver(setUp);
+    observer.observe(element);
+    setUp();
+    if (still) return;
     let time = Math.random() * 100;
     let last: number | undefined;
     const step = (now: number) => {
@@ -174,13 +146,60 @@ onMounted(async () => {
         if (last !== undefined && now - last < EVERY) return;
         time += (Math.min(50, now - (last ?? now)) / 1000) * (0.35 + 0.65 * props.rush);
         last = now;
-        if (strength.value > 0) draw(time);
+        if (draw && strength.value > 0) draw(time);
     };
     frame = requestAnimationFrame(step);
+
+    /** What draws it at a moment, on a canvas `size` points across. */
+    function drawing(size: number): (time: number) => void {
+        const image = pen!.createImageData(size, size);
+        const hot = colourOf(element, "--necklace-portal-light");
+        const deep = colourOf(element, "--necklace-portal-deep");
+        // What stays the same at each point: which it is, its way round and down the tube, how far out it is, its cover.
+        const points: { at: number; round: number; down: number; out: number; cover: number }[] = [];
+        for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+                const [dx, dy] = [((x + 0.5) / size) * 2 - 1, ((y + 0.5) / size) * 2 - 1];
+                const out = Math.hypot(dx, dy);
+                if (out < 1)
+                    points.push({
+                        at: (y * size + x) * 4,
+                        round: Math.atan2(dy, dx) / (2 * Math.PI),
+                        down: Math.log(Math.max(out, 0.02)),
+                        out: Math.min(1, out / MOUTH),
+                        cover: 1 - smooth(THINS, 1, out),
+                    });
+            }
+        }
+
+        return (time: number) => {
+            for (const { at: start, round, down, out, cover } of points) {
+                let light = 0;
+                if (texture && out > 0.15) {
+                    const at = (lining: (typeof LININGS)[number]) =>
+                        sample(texture, round * lining.round + time * lining.twist, down * lining.down + time * lining.pull);
+                    const surge = SURGE.least + SURGE.most * sample(texture, round * SURGE.round, time * SURGE.pace);
+                    const crossings = (at(LININGS[0]) * at(LININGS[1]) + at(LININGS[2]) * at(LININGS[3])) ** 1.15 * GAIN * surge;
+                    light = crossings * smooth(0.2, 1, out) ** 1.5 + RIM * (0.5 + crossings) * smooth(0.82, 0.95, out);
+                }
+                // From the deep colour, through the light's own, to white where it is fiercest.
+                const heat = smooth(0.15, 0.9, light) * smooth(0.35, 0.85, out);
+                const white = smooth(0.8, 2, light);
+                const level = Math.min(1, light);
+                for (let k = 0; k < 3; k++) {
+                    const colour = deep[k] + (hot[k] - deep[k]) * heat;
+                    image.data[start + k] = (colour + (255 - colour) * white) * level;
+                }
+                image.data[start + 3] = 255 * cover * (COVERS.dark + (COVERS.light - COVERS.dark) * level);
+            }
+            pen!.putImageData(image, 0, 0);
+        };
+    }
 });
 onBeforeUnmount(() => {
     gone = true;
     cancelAnimationFrame(frame);
+    observer?.disconnect();
 });
 </script>
 
