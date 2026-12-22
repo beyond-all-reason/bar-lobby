@@ -85,13 +85,16 @@ export function parseCampaignPresentationFile(text: string): Parsed<CampaignPres
     return parse(text, validateCampaign, CampaignPresentationFile);
 }
 
-function listNames(dir: string): string[] {
+// A folder's names; nothing when it is not a folder.
+function folderNames(dir: string): string[] | undefined {
     try {
         return fs.readdirSync(dir);
     } catch {
-        return [];
+        return undefined;
     }
 }
+
+const listNames = (dir: string): string[] => folderNames(dir) ?? [];
 
 // A file's text; nothing when it is not there; why, when it is there and cannot be read.
 function readText(file: string): string | undefined | { unreadable: string } {
@@ -277,8 +280,8 @@ function resolveUpcoming(pack: Pack, upcoming: UpcomingCampaign, folder: string,
 const hasMaterial = (mission: ResolvedMissionPresentation) => !!(mission.place || mission.briefing || mission.debrief || mission.results);
 
 /**
- * Everything usable in the missions folder of the pack at `packPath`, or nothing when it has none. What is wrong
- * with the rest is said to `log`, a line a file.
+ * Everything usable in the missions folder of the pack at `packPath`, with an entry for each campaign folder, or
+ * nothing when it has no campaign folders. What is wrong with the rest is said to `log`, a line a file.
  */
 export function readMissionPresentations(packPath: string, log: PresentationLog): MissionPresentations | undefined {
     const pack = new Pack(packPath, log);
@@ -289,7 +292,8 @@ export function readMissionPresentations(packPath: string, log: PresentationLog)
 
     for (const campaignId of listNames(root).filter(isItemName).sort()) {
         const campaignFolder = path.join(root, campaignId);
-        const names = listNames(campaignFolder);
+        const names = folderNames(campaignFolder);
+        if (!names) continue;
         const cast: Cast = { actors: [], folder: campaignFolder };
         let place: ResolvedMissionPresentation["place"];
         let upcoming: ResolvedUpcomingCampaign | undefined;
@@ -303,7 +307,8 @@ export function readMissionPresentations(packPath: string, log: PresentationLog)
             if ("unusable" in read) {
                 pack.warn(file, read.unusable);
                 // Looked for in the text, as it may not be JSON: a slip in an announcement must not open the campaign.
-                closed = typeof text === "string" && text.includes('"upcoming"');
+                // Nor may a file that cannot be read, as it cannot be looked in.
+                closed = typeof text === "string" ? text.includes('"upcoming"') : text !== undefined;
             } else {
                 cast.actors = read.file.actors ?? [];
                 place = read.file.place;
@@ -334,12 +339,10 @@ export function readMissionPresentations(packPath: string, log: PresentationLog)
             if (hasMaterial(mission)) missions[missionId] = mission;
         }
 
-        const found = Object.keys(missions).length;
-        if (found || place || upcoming || closed || head.kicker || head.mark) {
-            presentations[campaignId] = { place, language: pack.language(campaignFolder), ...head, missions, ...(upcoming && { upcoming }), ...(closed && { closed }) };
-            missionCount += found;
-            if (upcoming) upcomingCount++;
-        }
+        // Every folder has its entry, with something to show or not: the pack knows the campaigns it has folders for.
+        presentations[campaignId] = { place, language: pack.language(campaignFolder), ...head, missions, ...(upcoming && { upcoming }), ...(closed && { closed }) };
+        missionCount += Object.keys(missions).length;
+        if (upcoming) upcomingCount++;
     }
 
     const campaignCount = Object.keys(presentations).length;

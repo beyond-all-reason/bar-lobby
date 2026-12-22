@@ -256,7 +256,8 @@ export interface ResolvedCampaignPresentation {
     // By mission id.
     missions: Record<string, ResolvedMissionPresentation>;
     upcoming?: ResolvedUpcomingCampaign;
-    // Its file announces it as not ready yet but cannot be used: there is nothing to show, and it is still not open.
+    // Its file announces it as not ready yet but cannot be used, or cannot be read at all: there is nothing to show,
+    // and it is still not open.
     closed?: true;
 }
 

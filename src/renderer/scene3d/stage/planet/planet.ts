@@ -84,15 +84,26 @@ function sway(gone: number, reach: number): number {
 
 /**
  * How far a planet's cloud layer has turned at a moment, `clock` seconds of universal time, with `far` of the far
- * views' faster drift (see farDriftShare). It goes by the clock alone, so everyone has the same clouds in the same
- * place at the same time, wherever they are and whenever they started. The clock is the computer's own: nothing is
- * asked of a server, and one that is wrong only shows its owner another moment's clouds.
+ * views' faster drift (see farDriftShare), and the `lead` that drift has put a layer that goes round ahead (see
+ * cloudLead). Apart from that lead it goes by the clock alone, so everyone has the same clouds in the same place at
+ * the same time, wherever they are and whenever they started. The clock is the computer's own: nothing is asked of a
+ * server, and one that is wrong only shows its owner another moment's clouds.
  */
-export function cloudTurn(clock: number, speed: number, sways: boolean, far = 0): number {
+export function cloudTurn(clock: number, speed: number, sways: boolean, far = 0, lead = 0): number {
     const gone = speed * clock * 60 * CLOUD_DRIFT;
+    // A sway is bounded already, so the far views make it faster and wider.
+    if (sways) return sway(gone, HERO_CLOUD_SWAY) * (1 + (CLOUD_DRIFT_FAR - 1) * far);
     // Within one turn: the shaders take this as a single-precision number, which half a century of turning is not.
-    const turned = sways ? sway(gone, HERO_CLOUD_SWAY) : gone % (Math.PI * 2);
-    return turned + sway(gone * (CLOUD_DRIFT_FAR - 1), CLOUD_LEAD) * far;
+    return (gone % (Math.PI * 2)) + lead;
+}
+/**
+ * The lead of a layer that goes round, `lead` a moment ago, after `seconds` more with `far` of the far drift. It
+ * builds at the extra pace up to CLOUD_LEAD, then holds, and the clouds go at their own pace again; it is no more
+ * than CLOUD_LEAD of `far`, so it is let go of as the eye comes in.
+ */
+export function cloudLead(lead: number, seconds: number, speed: number, far: number): number {
+    const most = CLOUD_LEAD * far;
+    return THREE.MathUtils.clamp(lead + speed * seconds * 60 * CLOUD_DRIFT * (CLOUD_DRIFT_FAR - 1) * far, -most, most);
 }
 /** The share of the far drift the clouds have, with the eye `distance` radii from the planet's centre. */
 export function farDriftShare(distance: number): number {
@@ -478,6 +489,9 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
     let clouds: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial> | null = null;
     // The cloud detail's uniforms exist once the cloud shader is built, on its first draw.
     let cloudDetail: CloudDetailHandles | null = null;
+    // The far views' lead on clouds that go round, and the stage time it was last moved on at.
+    let cloudLeadNow = 0;
+    let cloudLeadAt: number | null = null;
     // A cloud map fine enough to be drawn as it is says so, and is neither broken up by noise nor given depth.
     const plainClouds = !!config.CloudsPlain;
     if (maps.clouds) {
@@ -597,7 +611,9 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
             if (clouds) {
                 clouds.visible = cloudy;
                 const far = farDriftShare(camera.position.distanceTo(object.getWorldPosition(centre)) / body.radius);
-                clouds.rotation.y = cloudTurn(Date.now() / 1000, Number(config.CloudsSpeed), !!maps.heroClouds, far);
+                if (cloudLeadAt !== null) cloudLeadNow = cloudLead(cloudLeadNow, time - cloudLeadAt, Number(config.CloudsSpeed), far);
+                cloudLeadAt = time;
+                clouds.rotation.y = cloudTurn(Date.now() / 1000, Number(config.CloudsSpeed), !!maps.heroClouds, far, cloudLeadNow);
                 // Over the highest ground as it is now drawn, so the layer follows the ground made taller or lower.
                 clouds.scale.setScalar(cloudsRadius());
                 if (cloudDetail) {

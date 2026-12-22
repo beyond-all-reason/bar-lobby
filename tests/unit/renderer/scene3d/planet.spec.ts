@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { siteDirection, siteFrame } from "@renderer/scene3d/rig";
 import { SUN_HEIGHT, placeSun, swingSun, wantedPlanets } from "@renderer/scene3d/stage/planet/choose";
-import { MESH_TURN, disposeMaps, loadPlanet, patchClouds, patchSurface, showShell, steadyShell } from "@renderer/scene3d/stage/planet/planet";
+import { CLOUD_DRIFT, CLOUD_LEAD, MESH_TURN, cloudLead, cloudTurn, disposeMaps, loadPlanet, patchClouds, patchSurface, showShell, steadyShell } from "@renderer/scene3d/stage/planet/planet";
 import { DEFAULT_CONFIG, createShaders } from "@renderer/scene3d/stage/planet/vendor/config.js";
 import { PLANET_EFFECTS } from "@renderer/scene3d/stage/planet/vendor/effects.js";
 import type { Vec3 } from "@renderer/scene3d/rig";
@@ -167,5 +167,32 @@ describe("the stage's per-frame choices", () => {
         expect(wantedPlanets({ pos: [5, 0, 0], heading: [1, 0, 0], speed: 2000 }, bodies)).toEqual(["here", "there"]);
         expect(wantedPlanets({ pos: [15000, 20, 0], heading: [1, 0, 0], speed: 40000 }, bodies)).toEqual(["there"]);
         expect(wantedPlanets({ pos: [15000, 0, 0], ...still }, bodies)).toEqual([]);
+    });
+});
+
+describe("the far views' cloud drift", () => {
+    const speed = 0.0005;
+    const pace = speed * 60 * CLOUD_DRIFT;
+
+    it("keeps a layer that goes round at the extra pace until the lead is full, then at its own", () => {
+        let lead = 0;
+        let last = cloudTurn(0, speed, false, 1, lead);
+        const steps: number[] = [];
+        for (let t = 1; t <= 3600; t++) {
+            lead = cloudLead(lead, 1, speed, 1);
+            const now = cloudTurn(t, speed, false, 1, lead);
+            steps.push(now - last);
+            last = now;
+        }
+        expect(steps[0]).toBeCloseTo(2 * pace, 12);
+        expect(lead).toBeCloseTo(CLOUD_LEAD, 12);
+        // Never stopped or going back once the lead is full.
+        expect(steps.at(-1)).toBeCloseTo(pace, 12);
+        expect(Math.min(...steps)).toBeGreaterThan(pace * 0.99);
+    });
+
+    it("lets the lead go as the eye comes in", () => {
+        expect(cloudLead(CLOUD_LEAD, 0, speed, 0.5)).toBeCloseTo(CLOUD_LEAD / 2, 12);
+        expect(cloudLead(CLOUD_LEAD, 0, speed, 0)).toBe(0);
     });
 });
