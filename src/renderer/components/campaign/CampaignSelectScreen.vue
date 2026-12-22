@@ -13,8 +13,9 @@ says the campaign is coming to Steam. Main menu, or Escape, leaves.
 A branding pack can announce a campaign that is not ready yet. Beside the one campaign there is to play, it takes the
 right-hand part of the screen (about a third, by the split token): from the dividing line on, the scene (or the pack's
 picture for that part) is drained of colour, darkened and blurred, fading in across the line rather than cut along
-it, and on it stand the pack's words for the campaign and a button that cannot be pressed. Opening the campaign on the
-left sweeps that layer off first, so the whole scene is back in view before the camera sets off. Without such an
+it, and on it stand the pack's words for the campaign and a button that cannot be pressed. The layer comes up in place,
+out of its own smoke. Opening the campaign on the left dissolves it again first, so the whole scene is back in view
+before the camera sets off. Without such an
 announcement there is no layer and no second block. When the pack has a burn texture, the part is filled with smoke
 instead: layers of the texture in greys, moving slowly and interweaving, thinning out towards the line; without one it
 is a plain fade.
@@ -45,7 +46,7 @@ Structure only; every value is a token.
         <SteamOfferModal v-if="!official" @leave="router.push('/play/menu')" />
 
         <!-- Under everything else on the screen: what is blurred is the scene behind, never the screen's own text. -->
-        <Transition name="sweep" appear @after-leave="afterSweep">
+        <Transition name="arrive" appear @after-leave="afterDissolve">
             <div
                 v-if="upcomingShown && !opening"
                 class="upcoming-layer"
@@ -199,15 +200,12 @@ function tutorialAgain() {
     else campaignFlow.tutorialSkipped = false;
 }
 
-// A campaign the pack announces as not ready yet. It stands where a second campaign would, so it is shown only
-// beside a single campaign to play, and never once the install has that campaign itself.
+// A campaign the pack announces as not ready yet. It stands where a second campaign would, so it is not shown beside
+// two to play. The install may already have content for it: the flow leaves that out.
 const upcoming = computed(() => {
-    if (!official.value || campaigns.value.length !== 1) return undefined;
+    if (!official.value || !singleplayerStore.content || campaigns.value.length > 1) return undefined;
 
-    return missionPresentationLogic.upcoming(
-        campaigns.value.map((campaign) => campaign.id),
-        locale.value
-    );
+    return missionPresentationLogic.upcoming(locale.value);
 });
 const upcomingShown = computed(() => !!upcoming.value && campaignsShown.value);
 // The pack's textures as CSS images, for the smoke over the part beyond the line: the burn, and the smoke (which
@@ -216,7 +214,7 @@ const asImage = (url?: string) => (url ? `url("${url}")` : undefined);
 const burn = computed(() => asImage(brandingLogic.texture("tenebrium-burn")));
 const smoke = computed(() => asImage(brandingLogic.texture("tenebrium-smoke") ?? brandingLogic.texture("tenebrium-burn")));
 
-// The campaign being opened while the layer over the right-hand half is swept off: it opens once the layer has gone.
+// The campaign being opened while the layer over the right-hand part dissolves: it opens once the layer has gone.
 const opening = ref<SingleplayerCampaign>();
 function open(campaign: SingleplayerCampaign) {
     if (opening.value) return;
@@ -225,7 +223,7 @@ function open(campaign: SingleplayerCampaign) {
 }
 // The layer takes a moment to go, and the rest of the screen stays in use meanwhile: the player may leave for the
 // main menu or open the tutorial. A campaign opens only for a player who is still here choosing one.
-function afterSweep() {
+function afterDissolve() {
     const campaign = opening.value;
     opening.value = undefined;
     if (campaign && campaignFlow.step === "select" && campaignsShown.value) campaignFlowLogic.open(campaign);
@@ -271,6 +269,13 @@ const warning = (campaign: SingleplayerCampaign) => {
 </script>
 
 <style lang="scss" scoped>
+// Declared as a number, so it can be moved from one value to another rather than only switched.
+@property --_arrived {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 1;
+}
+
 .campaign-select {
     // Where the dividing line crosses the middle of the screen, and how far it leans either side of that point at the
     // top and bottom edges.
@@ -525,6 +530,11 @@ const warning = (campaign: SingleplayerCampaign) => {
 // the blur of the scene all fade in together. The box starts far enough left of where the line meets the bottom of the
 // screen to hold the whole band. Behind the screen's own parts, and nothing in it takes the pointer.
 .upcoming-layer {
+    // How far the layer has come up, 0 to 1, and out of that how far its bright threads have and how far the rest
+    // of it has: the threads are there first, and the body gathers round them.
+    --_arrived: 1;
+    --_threads: clamp(0, var(--_arrived) / 0.5, 1);
+    --_body: clamp(0, (var(--_arrived) - 0.3) / 0.7, 1);
     --_soft: var(--campaign-upcoming-seam-soft);
     // Across the line, from the box's top left corner (where the mask's run starts) to the line.
     --_at: calc(sin(var(--campaign-upcoming-seam-angle)) * 100vh + cos(var(--campaign-upcoming-seam-angle)) * var(--_soft));
@@ -551,10 +561,12 @@ const warning = (campaign: SingleplayerCampaign) => {
         height: 100%;
         object-fit: var(--campaign-upcoming-picture-fit);
         object-position: var(--campaign-upcoming-picture-position);
+        opacity: var(--_body);
     }
     .fill {
         background: var(--campaign-upcoming-layer-fill);
         backdrop-filter: var(--campaign-upcoming-layer-backdrop);
+        opacity: var(--_body);
     }
     // A padlock over the upper part, centred between the line and the right edge, above the campaign's block. It keeps
     // its height above the bottom of the screen, as the block does, down to a least distance from the top. It goes
@@ -566,6 +578,7 @@ const warning = (campaign: SingleplayerCampaign) => {
         width: var(--campaign-upcoming-badge-size);
         height: var(--campaign-upcoming-badge-size);
         color: var(--campaign-upcoming-badge);
+        opacity: var(--_body);
     }
 }
 
@@ -615,9 +628,29 @@ const warning = (campaign: SingleplayerCampaign) => {
     }
     // The box stays put: its fade and its greying hold still while the layers move inside it, and it clips them to
     // the region.
+    // It comes up out of its own shapes: the textures' lightness lets its threads through first, over-bright, and
+    // then the rest of it, as they cool to what they are. Nothing of it moves for this.
     .smoke {
         overflow: clip;
-        filter: var(--campaign-upcoming-smoke-filter);
+        filter: var(--campaign-upcoming-smoke-filter) contrast(calc(1 + var(--campaign-upcoming-smoke-heat) * (1 - var(--_arrived))))
+            brightness(calc(1 + var(--campaign-upcoming-smoke-heat) * (1 - var(--_arrived))));
+        mask-image:
+            linear-gradient(
+                calc(90deg + var(--campaign-upcoming-seam-angle)),
+                transparent calc(var(--_at) - var(--_soft) / 2),
+                #000 calc(var(--_at) + var(--_reach))
+            ),
+            linear-gradient(rgb(0 0 0 / var(--_body)) 0 0), linear-gradient(rgb(0 0 0 / var(--_threads)) 0 0), var(--_smoke-image),
+            var(--_burn-image);
+        mask-mode: alpha, alpha, alpha, luminance, luminance;
+        mask-size:
+            100% 100%,
+            100% 100%,
+            100% 100%,
+            var(--campaign-upcoming-smoke-b-tile) var(--campaign-upcoming-smoke-b-tile),
+            var(--campaign-upcoming-smoke-c-tile) var(--campaign-upcoming-smoke-c-tile);
+        mask-repeat: no-repeat, no-repeat, no-repeat, repeat, repeat;
+        mask-composite: intersect, add, intersect, add, add;
         > span {
             position: absolute;
             inset: calc(-1 * var(--campaign-upcoming-smoke-margin));
@@ -656,6 +689,7 @@ const warning = (campaign: SingleplayerCampaign) => {
             var(--campaign-upcoming-hush),
             transparent
         );
+        opacity: var(--_body);
     }
 }
 
@@ -702,18 +736,17 @@ const warning = (campaign: SingleplayerCampaign) => {
     }
 }
 
-// In from the right with the campaigns, and off to the right when the campaign on the left is opened.
-.sweep-enter-active {
-    transition: transform var(--campaign-upcoming-enter) ease-out;
+// The layer comes up where it stands, and dissolves there when the campaign on the left is opened.
+.arrive-enter-active {
+    transition: --_arrived var(--campaign-upcoming-arrive) var(--campaign-upcoming-arrive-easing);
 }
-.sweep-leave-active {
-    transition: transform var(--campaign-upcoming-leave) ease-in;
+.arrive-leave-active {
+    transition: --_arrived var(--campaign-upcoming-leave) ease-in;
 }
-.sweep-enter-from,
-.sweep-leave-to {
-    transform: translateX(100%);
+.arrive-enter-from,
+.arrive-leave-to {
+    --_arrived: 0;
 }
-
 // The campaign that is not ready yet: a column at the bottom right, on the layer, its parts against the right edge.
 .upcoming {
     position: absolute;
@@ -834,8 +867,8 @@ const warning = (campaign: SingleplayerCampaign) => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .sweep-enter-active,
-    .sweep-leave-active {
+    .arrive-enter-active,
+    .arrive-leave-active {
         transition-duration: 0s;
     }
     .upcoming.leaving {

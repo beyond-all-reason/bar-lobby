@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 <!--
 Rank diamonds, small size: three diamonds, filled up to the rank (the highest difficulty completed; 0 when none).
-Used in the dropdown's rank slot and under the necklace's pearls. Structure only; every value is a token.
+Used in the dropdown's rank slot. Structure only; every value is a token.
 -->
 
 <template>

@@ -346,19 +346,21 @@
     --site-callout-status: var(--text-muted);
 
     // UiNecklace, on the 1920 x 1080 stage. --necklace-track and --necklace-number-size are in _tokens.scss.
-    --necklace-left: 540px;
-    --necklace-top: 940px;
-    --necklace-width: 745px;
-    --necklace-height: 84px;
-    --necklace-track-top: 46px;
-    --necklace-pitch: 112px;
-    // The thread: its colour, how thick it is at its fullest, how far past the first and the last pearl it runs at
-    // the least, and the stretches at each end over which it thins to a point and over which it fades out.
+    // The track is centred on --necklace-centre, under the planet rather than the middle of the stage.
+    --necklace-centre: 676px;
+    --necklace-left: calc(var(--necklace-centre) - var(--necklace-width) / 2);
+    --necklace-top: 903px;
+    --necklace-width: 865px;
+    --necklace-height: 106px;
+    --necklace-track-top: 52px;
+    --necklace-pitch: 132px;
+    // The thread: its colour, how thick it is in the middle of a stretch, and how far it stops short of a pearl and what is round it.
     --necklace-thread: var(--necklace-track);
     --necklace-thread-width: 2px;
-    --necklace-thread-overrun: 110px;
-    --necklace-thread-taper: 240px;
-    --necklace-thread-fade: 120px;
+    --necklace-thread-gap: 10px;
+    // How the thread gives way round a pearl as it is marked or pointed at, and closes in again.
+    --necklace-thread-give-duration: 220ms;
+    --necklace-thread-give-easing: ease-in-out;
     // How far the string reaches past each end of the track, and, towards an end that pearls are out of view past,
     // where it is gone and where it is whole again, each counted from that end of the track.
     --necklace-string-margin: 96px;
@@ -367,20 +369,64 @@
     // A pearl's disc: as wide as this, wider when its mission is on show, and wider still when it is the only one.
     // Under its planet it is filled with the backing, so the thread does not show through it. A locked pearl's disc
     // keeps this much of its light.
-    --necklace-pearl-size: 30px;
-    --necklace-pearl-size-shown: 34px;
-    --necklace-pearl-size-single: 38px;
+    --necklace-pearl-size: 34px;
+    --necklace-pearl-size-shown: 42px;
+    --necklace-pearl-size-single: 46px;
     --necklace-pearl-backing: var(--bg);
     --necklace-locked-opacity: var(--main-menu-disabled-opacity);
     --necklace-locked-brightness: var(--necklace-locked-opacity);
-    // The ring round the pearl of the mission on show, round the next mission's pearl, and round an only pearl.
-    --necklace-ring-size: 48px;
-    --necklace-ring-size-next: 38px;
-    --necklace-ring-size-single: 40px;
+    // The ring round the pearl of the mission on show, and round an only pearl.
+    --necklace-ring-size: 54px;
+    --necklace-ring-size-single: 52px;
     --necklace-ring-width: 2px;
     --necklace-ring-width-single: 1px;
     --necklace-ring: var(--accent-primary);
-    --necklace-ring-next: var(--text-primary);
+    // Where the pack has a mark to frame the pearl on show with: how wide it is drawn, and wider round an only pearl,
+    // how far it is moved off the pearl's centre and how far it is turned. The picture's ring is centred in it, and
+    // is this wide across at the first width.
+    --necklace-mark-width: 156px;
+    --necklace-mark-width-single: 170px;
+    --necklace-mark-ring-size: 62px;
+    --necklace-mark-offset-x: 0px;
+    --necklace-mark-offset-y: 0px;
+    --necklace-mark-rotate: 0deg;
+    // The mark is drawn without its own colour. A theme can wash it with a tint and cast two shadows from it, a near
+    // and a far one.
+    --necklace-mark-filter: grayscale(1);
+    --necklace-mark-tint: transparent;
+    --necklace-mark-tint-blend: color;
+    --necklace-mark-shadow: 0 0 0 transparent;
+    --necklace-mark-shadow-far: 0 0 0 transparent;
+    // The glow behind a locked mark: its colour, how wide it is and how it fades towards its edge, the size its texture
+    // repeats at in each of its two veils, how long it takes to come up and to go out, and how long each veil takes
+    // to turn once round, the inner one counted against the outer.
+    --necklace-mark-glow: transparent;
+    --necklace-mark-glow-size: 190px;
+    --necklace-mark-glow-fade: radial-gradient(closest-side, #000 32%, rgba(0, 0, 0, 0.5) 46%, rgba(0, 0, 0, 0.1) 66%, transparent 85%);
+    --necklace-mark-glow-tile: 230px 230px;
+    --necklace-mark-glow-tile-inner: 160px 160px;
+    --necklace-mark-glow-duration: 900ms;
+    --necklace-mark-glow-out-duration: 160ms;
+    --necklace-mark-glow-turn: 90s;
+    --necklace-mark-glow-turn-inner: 40s;
+    // How long the mark takes to fade in. How it moves is in UiNecklaceMark.
+    --necklace-mark-in-duration: 260ms;
+    // The ghost of the mark on a pearl that is pointed at: how faint it is, its one colour, how much of the glow it has
+    // and how fast it comes and goes. Then the press: how small the mark and the planet get, how far they spring past
+    // their size as the mark is set, and how long going down and coming back take.
+    --necklace-ghost-opacity: 0.24;
+    --necklace-ghost-tint: var(--necklace-mark-glow);
+    --necklace-ghost-glow-opacity: 0.35;
+    --necklace-ghost-duration: 140ms;
+    --necklace-press-scale: 0.88;
+    --necklace-press-overshoot: 1.07;
+    --necklace-press-down-duration: 90ms;
+    --necklace-press-duration: 420ms;
+    // The portal in the mark's ring on a trip through faster-than-light: how wide it is, as a share of the mark's
+    // width, and the colour of its light at the rim and deep down. White where a theme gives none.
+    --necklace-portal-share: 0.42;
+    --necklace-portal-light: var(--tenebrium-button-edge-hover);
+    --necklace-portal-deep: var(--necklace-mark-glow);
     --necklace-number-top: 7px;
     --necklace-number-size-shown: var(--font-size-14);
     --necklace-number: var(--text-muted);
@@ -389,7 +435,14 @@
     --necklace-code-size: 9px;
     --necklace-code-weight: var(--font-weight-semibold);
     --necklace-code: var(--text-inverse);
-    --necklace-rank-top: 67px;
+    // The rank under a pearl: a bar for each difficulty step, in that rank's colour.
+    --necklace-rank-top: 87px;
+    --necklace-rank-bar-width: 3px;
+    --necklace-rank-bar-height: 13px;
+    --necklace-rank-bar-gap: 4px;
+    --necklace-rank-1: #a8707e;
+    --necklace-rank-2: #9a94c0;
+    --necklace-rank-3: #e0dcc0;
     --necklace-step-size: 32px;
     --necklace-step-font-size: 20px;
     --necklace-step-offset: -62px;

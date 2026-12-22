@@ -329,7 +329,8 @@ describe("reading a pack's missions folder", () => {
             write("missions/sample-campaign/mission02/mission.json/readme.txt", "A folder where the file should be.");
             const log = recordingLog();
 
-            expect(readMissionPresentations(pack, log)).toBeUndefined();
+            // The campaign's folder is still known, with nothing in it to show.
+            expect(readMissionPresentations(pack, log)).toEqual({ "sample-campaign": { language: {}, missions: {} } });
             expect(log.lines.warn).toEqual([
                 'Ignoring missions/sample-campaign/mission01/mission.json: briefing.actors names "commander" more than once',
                 expect.stringMatching(/^Ignoring missions\/sample-campaign\/mission02\/mission\.json: cannot be read \(/),

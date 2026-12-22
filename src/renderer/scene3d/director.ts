@@ -9,7 +9,7 @@
 
 import { computed, reactive, ref, shallowRef } from "vue";
 import type { SceneMark } from "@renderer/logic/scene-driver";
-import { findStyle, ftlGone, ftlWindow, placeFrame, prepare, resolveShot, stillState, validate } from "@renderer/scene3d/rig";
+import { findStyle, ftlGone, ftlWindow, placeFrame, prepare, resolveShot, rushOver, stillState, validate } from "@renderer/scene3d/rig";
 import type { CameraState, MoveContext, PoseRef, SceneData, Style, StylesFile, Vec3 } from "@renderer/scene3d/rig";
 import { placeSun, swingSun } from "@renderer/scene3d/stage/planet/choose";
 import { placementResolver } from "@renderer/scene3d/placements";
@@ -54,10 +54,14 @@ const move = shallowRef<MoveContext | null>(null);
 const renewals = ref(0);
 let resolve: ((to: ClientPlacement) => PoseRef) | null = null;
 /** The world placement a caller asked to be held at, until asked again without the hold. */
-let holding: PoseRef | null = null;
+const holding = shallowRef<PoseRef | null>(null);
 /** A request that came before the data: applied as a cut once it loads. */
 let pending: ClientPlacement | null = null;
-/** Seconds the effects clock has run on during a hold, kept until the move ends so nothing jumps on release. */
+/**
+ * Seconds the drawn clock is ahead of the move's own: what it ran on during a hold, and what it had come to when a
+ * move was re-aimed in flight. Kept until the move ends, so nothing the effects draw by the clock jumps on release or
+ * as the camera changes course.
+ */
 let clockAhead = 0;
 let loadingBase: string | undefined;
 /** The last move started, kept so it can be played again while its style is tuned. */
@@ -83,6 +87,15 @@ const gone = new WeakMap<MoveContext, number | null>();
 function goneOf(ctx: MoveContext): number | null {
     if (!gone.has(ctx)) gone.set(ctx, ftlGone(ctx));
     return gone.get(ctx) ?? null;
+}
+
+const rushes = new WeakMap<MoveContext, ReturnType<typeof rushOver>>();
+
+/** How fast a move is going at a number of seconds into it, as a share of the fastest it does. */
+function rushAt(ctx: MoveContext, seconds: number): number {
+    let over = rushes.get(ctx);
+    if (!over) rushes.set(ctx, (over = rushOver(ctx)));
+    return over(seconds);
 }
 
 const data = (): SceneData | null => pack.value?.data ?? null;
@@ -167,8 +180,10 @@ function play(to: PoseRef): void {
         if (samePose(flying.to, to)) return;
         const now = flying.path.at(state.u * flying.duration);
         const sun = sunNow();
+        const clock = now.t + clockAhead;
         start(prepare(d, leavingOf(flying, now.pos, state.u), to, undefined, now, state.turns));
         sunLeft = sun;
+        clockAhead = clock;
         return;
     }
     if (samePose(state.rest, to)) return;
@@ -191,11 +206,11 @@ function start(ctx: MoveContext): void {
 
 /** The hold: wait once faster-than-light is fully on, or before setting off on a trip that has none. */
 function checkHold(): void {
-    const to = holding;
+    const to = holding.value;
     const ctx = move.value;
     if (!to) return;
     if (state.mode === "rest") {
-        if (state.rest && samePose(state.rest, to)) holding = null;
+        if (state.rest && samePose(state.rest, to)) holding.value = null;
         return;
     }
     if (state.stasis || !ctx || !samePose(ctx.to, to)) return;
@@ -206,23 +221,23 @@ function checkHold(): void {
 function apply(to: ClientPlacement, how: ShowHow): void {
     if (!resolve) return;
     const target = resolve(to);
-    holding = null;
+    holding.value = null;
     if (how.cut || !state.rest) {
         goto(target);
         return;
     }
     // Asking without a hold lets go of one.
     state.stasis = false;
-    if (how.hold) holding = target;
+    if (how.hold) holding.value = target;
     play(target);
-    if (state.mode === "rest") holding = null;
+    if (state.mode === "rest") holding.value = null;
     checkHold();
 }
 
 /** Go to a client placement. The last request wins; asking for where the scene is or is heading does nothing. */
 function show(to: ClientPlacement, how: ShowHow = {}): void {
     // (Asking again without a hold is how a hold is let go of, so that still goes through.)
-    if (sameClient(state.asked, to) && !how.hold && !state.stasis && !holding) return;
+    if (sameClient(state.asked, to) && !how.hold && !state.stasis && !holding.value) return;
     state.asked = { ...to };
     // What stood by the mark of the place left is for that place: it goes now, not at the next frame.
     if (siteAsked() !== marked) mark.value = null;
@@ -287,7 +302,7 @@ function frame(seconds: number): { camera: CameraState; style: Style; turns: Rec
 function skip(): void {
     const ctx = move.value;
     if (state.mode !== "move" || !ctx || state.stasis) return;
-    const window = holding && samePose(ctx.to, holding) ? windowOf(ctx) : null;
+    const window = holding.value && samePose(ctx.to, holding.value) ? windowOf(ctx) : null;
     if (window && state.u < window.full) {
         state.u = window.full;
         checkHold();
@@ -307,8 +322,10 @@ function skip(): void {
  * that is the window's `off`, where the phase turns to "arriving" and the camera is only settling in. A move on
  * which it never shows (within one body, between its sites, or between bodies too close to line up) is never
  * travelling.
+ *
+ * `rush` is how fast it is going, as a share of the fastest it does, on a trip that goes through faster-than-light.
  */
-const report = computed<{ to: ClientPlacement | null; phase: DirectorPhase; approach: number; travelling: boolean }>(() => {
+const report = computed<{ to: ClientPlacement | null; phase: DirectorPhase; approach: number; travelling: boolean; rush?: number }>(() => {
     const to = state.asked;
     if (state.status !== "ready" || !state.rest) return { to, phase: "moving", approach: 0, travelling: false };
     const ctx = move.value;
@@ -316,9 +333,10 @@ const report = computed<{ to: ClientPlacement | null; phase: DirectorPhase; appr
     const approach = approachOf(ctx, state.u);
     const clears = goneOf(ctx);
     const travelling = clears !== null && state.u < clears;
-    if (state.stasis) return { to, phase: "held", approach, travelling };
+    const rush = clears === null ? 0 : rushAt(ctx, state.u * ctx.duration);
+    if (state.stasis) return { to, phase: "held", approach, travelling, rush };
     const window = windowOf(ctx);
-    return { to, phase: window && state.u >= window.off ? "arriving" : "moving", approach, travelling };
+    return { to, phase: window && state.u >= window.off ? "arriving" : "moving", approach, travelling, rush };
 });
 
 /**
@@ -362,7 +380,7 @@ function reset(): void {
     pack.value = null;
     move.value = null;
     resolve = null;
-    holding = null;
+    holding.value = null;
     pending = null;
     lastMove = null;
     shown.value = null;
@@ -444,8 +462,11 @@ export const planetDirector = {
         if (!d || !flying || state.u >= 1) return;
         const again = lastMove;
         const sun = sunNow();
-        start(prepare(d, flying.from, flying.to, undefined, flying.path.at(state.u * flying.duration), state.turns));
+        const now = flying.path.at(state.u * flying.duration);
+        const clock = now.t + clockAhead;
+        start(prepare(d, flying.from, flying.to, undefined, now, state.turns));
         sunLeft = sun;
+        clockAhead = clock;
         // Still the same move, to play again from where it first set off.
         lastMove = again;
     },
