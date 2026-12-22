@@ -31,7 +31,7 @@ vi.mock("@renderer/api/singleplayer", () => ({ singleplayerApi: api }));
 vi.mock("@renderer/logic/scene", () => ({
     LANDING: "landing",
     setContentPictures: () => undefined,
-    scene: { to: undefined, phase: "arrived", travelling: false },
+    scene: { to: undefined, phase: "arrived", travelling: false, mark: null },
     same: () => true,
     onSameBody: () => true,
     interfaceShown: () => true,

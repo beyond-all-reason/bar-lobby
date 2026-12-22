@@ -8,6 +8,7 @@
 // skip(): where no frames can come (a hidden window gets none), it ends the move without playing it.
 
 import { computed, reactive, ref, shallowRef } from "vue";
+import type { SceneMark } from "@renderer/logic/scene-driver";
 import { findStyle, ftlGone, ftlWindow, placeFrame, prepare, resolveShot, stillState, validate } from "@renderer/scene3d/rig";
 import type { CameraState, MoveContext, PoseRef, SceneData, Style, StylesFile, Vec3 } from "@renderer/scene3d/rig";
 import { placeSun, swingSun } from "@renderer/scene3d/stage/planet/choose";
@@ -22,6 +23,12 @@ export interface ShowHow {
     cut?: boolean;
     hold?: boolean;
 }
+
+/**
+ * A move to another place has that place's mark drawn from this many seconds before it ends: the camera is coming in
+ * by then, and the mark finishes drawing in about as it comes to rest.
+ */
+export const MARK_LEAD = 0.5;
 
 const samePose = (a: PoseRef, b: PoseRef) => a.shot === b.shot && a.body === b.body && (a.site ?? "") === (b.site ?? "");
 const sameClient = (a: ClientPlacement | null, b: ClientPlacement | null) => !!a && !!b && a.shot === b.shot && a.body === b.body && (a.site ?? "") === (b.site ?? "");
@@ -57,6 +64,10 @@ let loadingBase: string | undefined;
 let lastMove: { from: PoseRef; to: PoseRef } | null = null;
 /** Where the sun stood when the move on show was planned from a camera in flight: it swings on from there. */
 let sunLeft: Vec3 | null = null;
+/** The site whose mark was drawn in the last frame, as "body/site"; null when none was. */
+let marked: string | null = null;
+/** Where that mark was on screen, as the canvas last saw it: what belongs to it in the interface stands there. */
+const mark = shallowRef<SceneMark | null>(null);
 /** Development: the move last planned, kept after it arrives so it can still be looked at. */
 const shown = shallowRef<MoveContext | null>(null);
 const windows = new WeakMap<MoveContext, { full: number; off: number } | null>();
@@ -90,14 +101,18 @@ function cameraState(): CameraState | null {
 }
 
 /**
- * Where the sun stands this frame. At rest it is the sun of the place the camera is at. On a move it swings from the
+ * Where the sun stands this frame. At rest it is the sun of the place the camera is at, for the shot it is seen in. On a move it swings from the
  * place left to the place being gone to, eased so it starts and ends still. A move planned from a camera in flight
  * swings on from where the sun stood then, so the light does not jump when a move is re-aimed.
  */
 function sunNow(): Vec3 | null {
     const d = data();
     if (!d || !state.rest) return null;
-    const of = (place: PoseRef) => placeSun(placeFrame(d.world, place, state.turns[place.body] ?? 0));
+    // A shot may say where its own sun stands; the rest take the scene's usual.
+    const of = (place: PoseRef) => {
+        const own = d.shots.shots[place.shot]?.sun;
+        return placeSun(placeFrame(d.world, place, state.turns[place.body] ?? 0), own?.height, own?.bearing);
+    };
     const ctx = move.value;
     if (state.mode !== "move" || !ctx) return of(state.rest);
     return swingSun(sunLeft ?? of(ctx.from), of(ctx.to), state.u * state.u * (3 - 2 * state.u));
@@ -209,6 +224,8 @@ function show(to: ClientPlacement, how: ShowHow = {}): void {
     // (Asking again without a hold is how a hold is let go of, so that still goes through.)
     if (sameClient(state.asked, to) && !how.hold && !state.stasis && !holding) return;
     state.asked = { ...to };
+    // What stood by the mark of the place left is for that place: it goes now, not at the next frame.
+    if (siteAsked() !== marked) mark.value = null;
     if (state.status !== "ready") {
         pending = { ...to };
         return;
@@ -217,15 +234,29 @@ function show(to: ClientPlacement, how: ShowHow = {}): void {
 }
 
 /**
- * The site to mark on the ground, as "body/site" in the world's terms: where the client asked to be shown, when it
- * asked for a site. A placement that names none (the home screens, a whole planet) marks nothing, though the camera
- * still looks at the planet through one of its sites.
+ * The site the client asked to be shown, as "body/site" in the world's terms. A placement that names none (the home
+ * screens, a whole planet) has none, though the camera still looks at the planet through one of its sites.
  */
-function siteOnShow(): string | null {
+function siteAsked(): string | null {
     const asked = state.asked;
     if (!asked?.site || !resolve) return null;
     const place = resolve(asked);
     return place.site ? `${place.body}/${place.site}` : null;
+}
+
+/**
+ * The site to mark on the ground in this frame, as "body/site": the one asked for, once the camera is there. Each
+ * place has a mark of its own, and none is drawn while the camera is on its way from one place to another: the mark
+ * of the place left goes as the move starts, and the mark of the place gone to comes as the camera arrives, in the
+ * last MARK_LEAD seconds of the move. A move within one planet and a trip to another are the same in this. A mark
+ * already drawn stays through a move that ends at its own place, another shot of it.
+ */
+function siteOnShow(): string | null {
+    const wanted = siteAsked();
+    if (!wanted) return null;
+    const ctx = move.value;
+    if (state.mode !== "move" || !ctx || wanted === marked) return wanted;
+    return !state.stasis && (1 - state.u) * ctx.duration <= MARK_LEAD ? wanted : null;
 }
 
 /** Advance the camera by the seconds since the last frame, and give what to draw. */
@@ -244,7 +275,8 @@ function frame(seconds: number): { camera: CameraState; style: Style; turns: Rec
     const sun = sunNow();
     // The body a playing move is going to, so the stage can read its planet in from the start of the move.
     const bound = state.mode === "move" && move.value ? move.value.to.body : null;
-    return camera && style && sun ? { camera, style, turns: state.turns, sun, site: siteOnShow(), bound } : null;
+    marked = camera && style && sun ? siteOnShow() : null;
+    return camera && style && sun ? { camera, style, turns: state.turns, sun, site: marked, bound } : null;
 }
 
 /**
@@ -336,6 +368,8 @@ function reset(): void {
     shown.value = null;
     sunLeft = null;
     clockAhead = 0;
+    marked = null;
+    mark.value = null;
     Object.assign(state, { status: "off", rest: null, mode: "rest", u: 0, stasis: false, turns: {}, asked: null });
 }
 
@@ -360,6 +394,17 @@ export const planetDirector = {
     frame,
     skip,
     sameWorldBody,
+    /**
+     * Where the mark of the site on show is on screen, for what the interface draws beside it. Null while no mark is
+     * drawn: none asked for, the camera on its way to another place, or the site out of sight.
+     */
+    mark: computed<SceneMark | null>(() => mark.value),
+    /** The canvas saying where it drew the mark in the frame just drawn, or that it drew none to be seen. */
+    sawMark(seen: SceneMark | null): void {
+        const was = mark.value;
+        const same = seen && was ? Math.abs(seen.x - was.x) < 1e-5 && Math.abs(seen.y - was.y) < 1e-5 && Math.abs(seen.radius - was.radius) < 1e-5 : seen === was;
+        if (!same) mark.value = seen;
+    },
     /** Have the canvas made anew, as what it had on the graphics card is gone. The camera stays as it is. */
     renew(): void {
         renewals.value++;
@@ -373,6 +418,8 @@ export const planetDirector = {
     shownMove: computed<MoveContext | null>(() => shown.value),
     /** Development: how far through that move the camera is, 0 to 1. It changes every frame of a move. */
     progress: computed(() => (state.mode === "move" ? state.u : 1)),
+    /** Development: the world body on show: the one the camera rests at, or the one a playing move is going to. */
+    body: computed<string | null>(() => (state.mode === "move" && move.value ? move.value.to.body : (state.rest?.body ?? null))),
     /** Development: the camera styles the pack gave. */
     styles: computed<StylesFile | null>(() => pack.value?.data.styles ?? null),
     /**

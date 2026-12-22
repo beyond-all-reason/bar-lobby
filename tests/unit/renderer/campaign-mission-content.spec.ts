@@ -167,22 +167,29 @@ describe("a conversation stepped through", () => {
         expect(heard(conversation)).toEqual(["First sample line."]);
     });
 
-    it("keeps the lines shown so far, in order, for the log: also once it is over", () => {
+    it("keeps the lines shown so far, in order, for the log, and every line once it is over", () => {
+        const every = ["First sample line.", "Second sample line.", "Third sample line."];
         const conversation = useSpokenLines(lines);
         expect(heard(conversation)).toEqual(["First sample line."]);
 
         conversation.next();
         expect(heard(conversation)).toEqual(["First sample line.", "Second sample line."]);
 
-        // Skipped here, the third line was never shown.
+        // Skipped here, the third line was never shown. Over, the log has it too: it is the one place left to read it.
         conversation.end();
-        expect(heard(conversation)).toEqual(["First sample line.", "Second sample line."]);
+        expect(heard(conversation)).toEqual(every);
 
+        // Started again, the log is back to what has been shown.
         conversation.restart();
+        expect(heard(conversation)).toEqual(["First sample line."]);
         conversation.next();
         conversation.next();
+        expect(heard(conversation)).toEqual(every);
+
+        // Said to its end, it still has them all.
         conversation.next();
-        expect(heard(conversation)).toEqual(["First sample line.", "Second sample line.", "Third sample line."]);
+        expect(conversation.over.value).toBe(true);
+        expect(heard(conversation)).toEqual(every);
         expect(conversation.heard.value.map((spoken) => spoken.name)).toEqual(["Sample commander", "Sample scout", "Sample commander"]);
     });
 

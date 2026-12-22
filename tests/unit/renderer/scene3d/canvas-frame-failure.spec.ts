@@ -20,6 +20,7 @@ vi.mock("@renderer/scene3d/stage/stage", () => ({
         setWorld() {}
         setTurns() {}
         setSiteOnShow() {}
+        marks = { busy: false, seen: null, wear() {} };
         render() {
             stage.render();
         }

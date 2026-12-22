@@ -17,7 +17,13 @@ import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/
 import type { MissionPresentations } from "@shared/mission-presentation";
 import { MEDIA_URL, sampleCampaign } from "./sample-campaign";
 
-vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined }));
+// The scene draws the mark of the mission's place on the planet, and says where it is on screen: here wherever a test
+// puts it, or nowhere.
+const marked = await vi.hoisted(async () => {
+    const { reactive } = await import("vue");
+    return { scene: reactive({ mark: null as { x: number; y: number; radius: number } | null }) };
+});
+vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined, scene: marked.scene }));
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
         campaignState: (campaign: SingleplayerCampaign) => ({ available: campaign.missions.map((m) => m.id), completed: [], finished: false, removed: [] }),
@@ -114,6 +120,7 @@ beforeEach(() => {
     withPack();
     sound.play.mockClear();
     sound.stop.mockClear();
+    marked.scene.mark = { x: 0.25, y: 0.5, radius: 0.125 };
 });
 
 afterEach(() => {
@@ -202,7 +209,8 @@ describe("the briefing of a mission the pack has everything for", () => {
         expect(sound.stop).toHaveBeenCalledTimes(1);
         expect(sound.play).toHaveBeenCalledTimes(1);
         expect(screen.find(".ui-speaker").exists()).toBe(false);
-        expect(screen.find(".hints").exists()).toBe(false);
+        // Only the log is left of the hints.
+        expect(screen.findAll(".hints .hint").map((hint) => hint.text().replace(/\s+/g, " "))).toEqual(["Log L"]);
         expect(texts(screen, ".objectives .row .text")).toHaveLength(2);
         expect(screen.find(".intel .label").text()).toBe("Sample ridge, north face");
         expect(screen.find(".arsenal").exists()).toBe(true);
@@ -310,6 +318,15 @@ describe("the debrief", () => {
         expect(screen.find(".report .label").text()).toBe("After the assault");
         expect(screen.find(".leader").exists()).toBe(true);
         expect(sound.play.mock.calls).toEqual([[DEBRIEF_LINE_1]]);
+
+        // The battle report is tied to the site's mark only while the scene has one to be seen.
+        marked.scene.mark = null;
+        await flushPromises();
+        expect(screen.find(".leader").exists()).toBe(false);
+        expect(screen.find(".report").exists()).toBe(true);
+        marked.scene.mark = { x: 0.5, y: 0.5, radius: 0.125 };
+        await flushPromises();
+        expect(screen.find(".leader").exists()).toBe(true);
 
         await screen.find(".next").trigger("click");
         expect(screen.find(".ui-speaker .line").text()).toBe("No one followed us.");

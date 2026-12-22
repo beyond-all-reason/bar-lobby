@@ -74,4 +74,10 @@ withDefaults(defineProps<{ selected?: boolean; disabled?: boolean }>(), { select
 
     cursor: default;
 }
+
+// The page's own text shadow is drawn behind the letters, so it shows through letters that are cut out of a fill
+// and muddies them. The selected label carries its own.
+.main-menu-button.selected .label {
+    text-shadow: var(--main-menu-label-shadow-selected);
+}
 </style>

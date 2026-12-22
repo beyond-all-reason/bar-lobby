@@ -11,11 +11,12 @@
 //   - The stage has one light and no tone mapping, so each planet scales that light to its own sun and ambient
 //     settings and tone-maps itself inside its shaders.
 //   - Clouds and pulses run on a clock that never stops, so a planet stays alive at rest.
-//   - Terrain and clouds are raised less (TERRAIN_HEIGHT), as the campaign's shots come much closer than the
-//     renderer's camera ever does; the shells come down with the ground.
+//   - Terrain and clouds are raised less (TERRAIN_HEIGHT, or the planet's own figure: see look.ts), as the
+//     campaign's shots come much closer than the renderer's camera ever does; the shells come down with the ground.
+//   - The cloud layer is never under the highest ground: see look.ts.
 //   - The light comes from wherever the stage says each frame, not from the planet's own sun settings.
 //   - The air is the stage's own (atmosphere.ts), in place of the renderer's tinted shell and back glow. It takes
-//     its colour, amount and sun from the planet's settings.
+//     its colour, amount and sun from the planet's settings, and what else the planet's file says of it.
 //   - Not drawn: gas plumes, rings and moons.
 
 import * as THREE from "three";
@@ -27,18 +28,17 @@ import { mainThreadDecoder } from "./decode";
 import type { PlanetDecoder } from "./decode";
 import { STRIP_PIXELS, closeStrips, stripTexture, stripsOf } from "./strips";
 import type { Air } from "./atmosphere";
-import { CLOUD_DETAIL, CLOUD_LAYER_TOP, cloudDepthAt, patchCloudDetail, patchCloudShadow, setCloudHeight, type CloudDetailHandles, type CloudShadowHandles } from "./cloudDetail";
-import { shadeClouds, softenCloudLight } from "./cloudLight";
-import { NOT_REGION_MESH, disposeRegion, loadRegion, patchRegion, regionFade, regionProgramKey } from "./region";
-import type { RegionPatch } from "./region";
-import { disposeDust, dustProgramKey, loadDust, patchDust } from "./dust";
-import type { DustMap } from "./dust";
-import { regionTuning } from "../../regionTuning";
+import { CLOUD_DETAIL, cloudDepthAt, patchCloudDetail, patchCloudShadow, setCloudHeight, type CloudDetailHandles, type CloudShadowHandles } from "./cloudDetail";
+import { darkenCloudNight, shadeClouds, softenCloudLight } from "./cloudLight";
+import { highestOnMap, highestOnMesh } from "./ground";
+import { MAX_REGIONS, NOT_REGION_MESH, disposeRegion, loadRegions, meshDirection, patchRegion, regionFade, regionMeshesLayered, regionProgramKey } from "./region";
+import type { RegionPatch, RegionTop } from "./region";
+import { cloudLayer, copyLook, loweredRadius, planetHeights, planetLook, sameLook } from "./look";
+import type { PlanetLook, PlanetLookFile, PlanetShape } from "./look";
+import { planetTuning } from "../../planetTuning";
 
 /** The turn about the axis that puts the renderer's longitude 0 on the rig's (world +z). */
 export const MESH_TURN = -Math.PI / 2;
-/** Share of the renderer's own terrain and cloud height that is drawn; the normal map carries the fine relief. */
-export const TERRAIN_HEIGHT = 0.25;
 /**
  * Share of the specular shine kept. Any more and smooth dry ground bleaches to a pale patch where it faces between
  * the sun and the eye, which reads as fog lying on it.
@@ -47,9 +47,14 @@ export const SHINE = 0.35;
 /**
  * Share of the renderer's cloud speed that is kept. A planet's clouds are weather thousands of kilometres across: at
  * the renderer's speeds the home planet's go right round it in under six minutes, which from the close shots is a
- * race across the view. At this share they take about an hour and a half, a drift that shows only if watched.
+ * race across the view. At this share they take about a day, a drift that shows only if watched.
+ *
+ * It was 0.06 (an hour and a half round) while the closest shot stood a third of a radius up. The landing shot now
+ * stands a twentieth of a radius up, where the same drift carried the nearest cloud across two degrees of the view
+ * every second. How fast cloud crosses the view goes by how close the eye is to it, so the share came down with the
+ * camera: fifteen times.
  */
-export const CLOUD_DRIFT = 0.06;
+export const CLOUD_DRIFT = 0.004;
 /**
  * No texture is loaded wider than this. A narrower source loads at its own size; a wider one is shrunk as it loads.
  * The close shots put the camera about a third of a radius above the ground, where a 4096-wide map is stretched over
@@ -67,30 +72,36 @@ const COLOUR_SLOTS: Slot[] = ["diffuse", "emissive", "clouds"];
  * height map is read once a vertex, and roughness and glow are soft. A full-width map costs about 180 MB on the
  * graphics card, a half-width one about 45 MB.
  */
-/** Milliseconds of sending to the graphics card allowed in one frame before the rest waits for the next. */
-const UPLOAD_BUDGET = 4;
+/**
+ * Milliseconds of sending to the graphics card allowed in one frame before the rest waits for the next, where the
+ * caller does not say: see uploadMaps().
+ */
+export const UPLOAD_BUDGET = 4;
 const SHARP_SLOTS: Slot[] = ["diffuse", "normal", "clouds", "cloudsNormal"];
 
-/** A planet's planet.json: the renderer's own format, with texture file names beside it. */
-export interface PlanetData {
+/**
+ * A planet's planet.json: the renderer's own format, with texture file names beside it, and what of the planet's
+ * look is its own to set (how tall its ground is drawn, and its air: see look.ts).
+ */
+export interface PlanetData extends PlanetLookFile {
     name?: string;
     config?: Record<string, number | boolean>;
     textures?: Partial<Record<Slot, string>>;
-    /** Folders under `regions/` holding finer patches of the surface; see region.ts. Only the first is used so far. */
+    /**
+     * Folders under `regions/` holding finer patches of the surface; see region.ts. All are drawn, up to MAX_REGIONS
+     * of them: tiles of one run side by side, and patches of different runs one over another, an earlier one in
+     * the list over a later one where they overlap.
+     */
     regions?: string[];
     /** Strength of a region's normal map; 1 is as its maker measured the ground. */
     regionNormalScale?: number;
-    /** How many times as tall a region mesh's ground stands; in place of what the region itself asks for. */
-    regionHeightScale?: number;
 }
 
 export type PlanetMaps = Record<Slot, THREE.Texture | null> & {
     /** A small copy of the height map for finding ground height; row 0 is the north pole. */
     heights: { data: Uint8ClampedArray; width: number; height: number } | null;
-    /** A finer patch of the surface for the close shots, if the planet has one. */
-    region?: RegionPatch | null;
-    /** Wind-blown dust over the region's dry ground, if the region has a dust map; see dust.ts. */
-    dust?: DustMap | null;
+    /** Finer patches of the surface for the close shots, if the planet has any, in the order it lists them. */
+    regions?: RegionPatch[];
 };
 
 /** The stage's light as the planet's shaders see it, colours already multiplied by strength. */
@@ -106,6 +117,12 @@ export interface FullPlanet {
     object: THREE.Group;
     /** Distance from the body's centre to the ground at a place, in world units. */
     groundRadius(lat: number, lon: number): number;
+    /**
+     * Distance from the body's centre to the highest ground drawn within `reach` radians of a place, in world units:
+     * the ball's, and that of the planet's region mesh where it lies there, as tall as each is drawn now. What is
+     * laid over the ground at the place stands clear of all of it at this height.
+     */
+    groundTop(lat: number, lon: number, reach: number): number;
     /** Once a frame, before drawing: a clock in seconds that never stops, the camera, the unit direction to the sun. */
     update(time: number, camera: THREE.Camera, sun: THREE.Vector3): void;
 }
@@ -120,14 +137,8 @@ export function disposeMaps(maps: PlanetMaps): void {
         texture.dispose();
         maps[slot] = null;
     }
-    if (maps.region) {
-        disposeRegion(maps.region);
-        maps.region = null;
-    }
-    if (maps.dust) {
-        disposeDust(maps.dust);
-        maps.dust = null;
-    }
+    for (const region of maps.regions ?? []) disposeRegion(region);
+    maps.regions = [];
 }
 
 interface Shader {
@@ -173,7 +184,7 @@ const UNDER_AIR = `{
         // The air is measured up from this very spot, so it lies over high ground as it does over low.
         vec3 airKept;
         vec3 airAdded = airLight(airEye, length(vViewPosition), length(airSpot), airKept);
-        gl_FragColor.rgb = gl_FragColor.rgb * mix(vec3(1.0), airKept, airShown) + airAdded * airShown;
+        gl_FragColor.rgb = gl_FragColor.rgb * mix(vec3(1.0), airKept, airShown) + airHeld(airAdded) * airShown;
     }
 }
 `;
@@ -261,6 +272,24 @@ function seedFrom(text: string): number {
     return ((h >>> 0) % 100000) / 1000;
 }
 
+/**
+ * A unit ball of each fineness asked for so far. Working a ball out is most of the time building a planet takes on
+ * the page (about 18 ms for its two at 256 segments, in the middle of a trip); a copy of one made before takes about
+ * a millisecond. The kept balls are never drawn, so they hold nothing on the graphics card.
+ */
+const unitBalls = new Map<number, THREE.SphereGeometry>();
+
+/** A ball of this radius and fineness, its own to change and dispose of. */
+function ball(radius: number, segments: number): THREE.SphereGeometry {
+    let unit = unitBalls.get(segments);
+    if (!unit) {
+        unit = new THREE.SphereGeometry(1, segments, segments);
+        unitBalls.set(segments, unit);
+    }
+    const copy = unit.clone();
+    return radius === 1 ? copy : copy.scale(radius, radius, radius);
+}
+
 /** Channel-by-channel ratio: how much to scale the stage's light to get the planet's. */
 function ratio(wanted: THREE.Color, have: THREE.Color): THREE.Color {
     return new THREE.Color(wanted.r / Math.max(have.r, 1e-4), wanted.g / Math.max(have.g, 1e-4), wanted.b / Math.max(have.b, 1e-4));
@@ -281,27 +310,28 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
 
     // Ground runs from `bias` to `bias + relief` above the renderer's radius.
     const bias = maps.displacement ? Number(config.DisplacementBias) : 0;
-    const fullRelief = maps.displacement ? Math.max(0, Number(config.DisplacementScale)) : 0;
-    const relief = fullRelief * TERRAIN_HEIGHT;
-    // A shell's radius with the terrain lowered: one inside the terrain's range keeps its share of the way up, one
-    // above it keeps its height above the top.
-    const bottom = PLANET_RADIUS + bias;
-    const lowered = (radius: number): number => {
-        if (fullRelief <= 0 || radius <= bottom) return radius;
-        return radius >= bottom + fullRelief ? radius - (fullRelief - relief) : bottom + (radius - bottom) * TERRAIN_HEIGHT;
-    };
-    const top = Math.max(1, PLANET_RADIUS + bias + Math.max(0, relief));
-    const unit = body.radius / top;
+    const shape: PlanetShape = { radius: PLANET_RADIUS, bias, fullRelief: maps.displacement ? Math.max(0, Number(config.DisplacementScale)) : 0, cloudsSize: Number(config.CloudsSize) };
+    const regions = (maps.regions ?? []).slice(0, MAX_REGIONS);
+    const meshRegions = regions.filter((region) => region.mesh);
+    // How high the ground of the regions' meshes can stand, which the cloud layer is kept clear of.
+    const regionTop = meshRegions.reduce<RegionTop | null>(
+        (top, region) => (region.meshTop ? { height: Math.max(top?.height ?? 0, region.meshTop.height), rise: Math.max(top?.rise ?? 0, region.meshTop.rise) } : top),
+        null
+    );
+    // The planet's look as its file has it. The scene camera panel can put another in its place: see update().
+    const packLook = planetLook(data, { airAmount: config.AtmosphereOpacity / Number(DEFAULT_CONFIG.AtmosphereOpacity), airColour: config.AtmosphereDeep }, meshRegions[0]?.heightScale);
+    planetTuning.planets[body.id] = { name: data.name ?? body.id, fromPack: packLook, regionMesh: meshRegions.length > 0, air: packLook.air.amount > 0 };
+    let look = copyLook(planetTuning.set[body.id] ?? packLook);
+    let heights = planetHeights(shape, look, regionTop);
     const object = new THREE.Group();
-    object.scale.setScalar(unit);
+    object.scale.setScalar(body.radius / heights.top);
 
     // Ground at the middle of the terrain's range is taken as what stands along the planet's edge.
     const air =
-        config.AtmosphereOpacity > 0
+        packLook.air.amount > 0
             ? makeAir({
-                  skyline: bottom + relief / 2,
-                  colour: config.AtmosphereDeep,
-                  amount: config.AtmosphereOpacity / Number(DEFAULT_CONFIG.AtmosphereOpacity),
+                  skyline: heights.skyline,
+                  look: look.air,
                   light: new THREE.Color(config.SunColor).multiplyScalar(config.SunStrength),
                   steps: quality.airSteps,
               })
@@ -313,7 +343,7 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
     if (maps.diffuse) material.map = maps.diffuse;
     if (maps.displacement) {
         material.displacementMap = maps.displacement;
-        material.displacementScale = relief;
+        material.displacementScale = heights.relief;
         material.displacementBias = bias;
     }
     if (maps.normal) {
@@ -333,47 +363,50 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
     let cloudShadow: CloudShadowHandles | null = null;
     const sunInPlanet = new THREE.Vector3();
     const planetTurn = new THREE.Quaternion();
-    const region = maps.region ?? null;
     let regionShown: THREE.IUniform<number> | null = null;
     let regionMeshShown: THREE.IUniform<number> | null = null;
     let regionHeightScale: THREE.IUniform<number> | null = null;
     material.onBeforeCompile = (shader) => {
         surface = patchSurface(shader, config, shaders, maps, quality, scale, seed, over);
         surface.sunPosition.value.copy(sunPosition);
-        if (region) ({ fade: regionShown, meshShown: regionMeshShown, heightScale: regionHeightScale } = patchRegion(shader, region, data.regionNormalScale ?? 1));
-        if (region && maps.dust) patchDust(shader, region, maps.dust);
+        if (regions.length > 0) ({ fade: regionShown, meshShown: regionMeshShown, heightScale: regionHeightScale } = patchRegion(shader, regions, data.regionNormalScale ?? 1));
         // Clouds drawn with detail cast the shadows of what is drawn: see cloudDetail.ts.
-        if (maps.clouds && maps.cloudsDetail) cloudShadow = patchCloudShadow(shader, maps.cloudsDetail);
+        if (maps.clouds && maps.cloudsDetail) cloudShadow = patchCloudShadow(shader, maps.cloudsDetail, cloudLayer(heights, cloudDeep()).middle);
     };
-    // A surface with a region, or with detailed clouds' shadows, is a different program from one without; three
+    // A surface with regions, or with detailed clouds' shadows, is a different program from one without; three
     // must not hand one the other's.
     const shadowKey = maps.clouds && maps.cloudsDetail ? "-cloud-shadow" : "";
-    if (region) material.customProgramCacheKey = () => regionProgramKey(region) + dustProgramKey(maps.dust) + shadowKey;
+    if (regions.length > 0) material.customProgramCacheKey = () => regionProgramKey(regions) + shadowKey;
     else if (shadowKey) material.customProgramCacheKey = () => `planet${shadowKey}`;
     const centre = new THREE.Vector3();
-    const planet = new THREE.Mesh(new THREE.SphereGeometry(PLANET_RADIUS, quality.segments, quality.segments), material);
+    const planet = new THREE.Mesh(ball(PLANET_RADIUS, quality.segments), material);
     planet.rotation.y = MESH_TURN;
     planet.renderOrder = 0;
     object.add(planet);
 
-    // A region that came with its own fine mesh: drawn with the planet's own material, so it is lit, shadowed and
-    // fogged as the ball is, and raised by its own heights where the ball is raised by the planet's height map.
-    // The shader leaves the ball out underneath it and tells the two apart by this attribute.
-    let regionMesh: THREE.Mesh | null = null;
-    // How tall its ground stands: the planet's own say, else the region's. The scene camera panel can override it.
-    const packHeightScale = Number.isFinite(data.regionHeightScale) ? Math.max(0, Number(data.regionHeightScale)) : (region?.heightScale ?? 1);
-    if (region?.mesh) {
-        regionTuning.fromPack = packHeightScale;
+    // Regions that came with their own fine meshes: each drawn with the planet's own material, so it is lit,
+    // shadowed and fogged as the ball is, and raised by its own heights where the ball is raised by the planet's
+    // height map. The shader leaves the ball out underneath them and tells the two apart by this attribute. Where
+    // meshes of more than one set are drawn, each also says its set, so a later set's is left out under an earlier's.
+    const regionMeshes: THREE.Mesh[] = [];
+    if (meshRegions.length > 0) {
         const ballVertices = planet.geometry.attributes.position.count;
         planet.geometry.setAttribute("regionHeight", new THREE.BufferAttribute(new Float32Array(ballVertices).fill(NOT_REGION_MESH), 1));
         planet.geometry.setAttribute("regionRise", new THREE.BufferAttribute(new Float32Array(ballVertices * 2), 2));
-        regionMesh = new THREE.Mesh(region.mesh, material);
-        regionMesh.frustumCulled = false;
-        planet.add(regionMesh);
+        const layered = regionMeshesLayered(regions);
+        if (layered) planet.geometry.setAttribute("regionLayer", new THREE.BufferAttribute(new Uint8Array(ballVertices), 1));
+        for (const region of meshRegions) {
+            const geometry = region.mesh!;
+            if (layered) geometry.setAttribute("regionLayer", new THREE.BufferAttribute(new Uint8Array(geometry.attributes.position.count).fill(region.set ?? regions.indexOf(region)), 1));
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.frustumCulled = false;
+            regionMeshes.push(mesh);
+            planet.add(mesh);
+        }
     }
 
     // A black ball under the lowest ground hides seams in the displaced surface.
-    const blackout = new THREE.Mesh(new THREE.SphereGeometry(BLACKOUT_MAX_RADIUS, 64, 64), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    const blackout = new THREE.Mesh(ball(BLACKOUT_MAX_RADIUS, 64), new THREE.MeshBasicMaterial({ color: 0x000000 }));
     blackout.scale.setScalar(blackoutRadius(config) / BLACKOUT_MAX_RADIUS);
     planet.add(blackout);
 
@@ -382,10 +415,14 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
         emissiveShell = PLANET_EFFECTS.createEmissiveShell(config, shaders, maps.emissive);
         steadyShell(emissiveShell.material);
         showShell(emissiveShell.material);
-        emissiveShell.scale.setScalar(lowered(PLANET_RADIUS * (config.EmissiveScale || 1)) / PLANET_RADIUS);
+        emissiveShell.scale.setScalar(loweredRadius(PLANET_RADIUS * (config.EmissiveScale || 1), shape, look.terrainHeight) / PLANET_RADIUS);
         planet.add(emissiveShell);
     }
 
+    // How tall a cloud layer with depth is, which the scene camera panel can set while it is on show; a plain sheet has none.
+    const cloudDeep = () => (maps.cloudsDetail ? (planetTuning.cloudHeight ?? CLOUD_DETAIL.slab.deep) : 0);
+    // The cloud layer stands clear of the highest ground, and what is drawn of one with depth is its top: see look.ts.
+    const cloudsRadius = () => cloudLayer(heights, cloudDeep()).drawn;
     let clouds: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial> | null = null;
     // The cloud detail's uniforms exist once the cloud shader is built, on its first draw.
     let cloudDetail: CloudDetailHandles | null = null;
@@ -400,7 +437,7 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
             // A layer with detail is given real depth in its shader (see cloudDetail.ts) and must itself be a plain
             // ball. Without, the sheet is lumped by its own map, which is all the height it has.
             displacementMap: maps.cloudsDetail ? null : maps.clouds,
-            displacementScale: config.CloudsDisplacement * TERRAIN_HEIGHT,
+            displacementScale: config.CloudsDisplacement * look.terrainHeight,
             // With a relief map of the cloud tops, that lights them. Without one, the renderer's bump from the cloud
             // map itself, which does nothing for a map that keeps its cloud in its transparency.
             bumpMap: maps.cloudsNormal ? null : maps.clouds,
@@ -413,44 +450,81 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
         if (maps.cloudsNormal) cloudMaterial.normalScale.setScalar(Number(config.CloudsNormalScale ?? 1));
         const cloudRelief = !!maps.cloudsNormal;
         const cloudsDetail = maps.cloudsDetail;
-        // A layer with detail has depth, and what is drawn is its top: see cloudDetail.ts.
-        const cloudsRadius = lowered(config.CloudsSize) * (cloudsDetail ? CLOUD_LAYER_TOP : 1);
         cloudMaterial.onBeforeCompile = (shader) => {
             patchClouds(shader, scale, over);
+            // Dark on the night side, relief or not: see cloudLight.ts.
+            darkenCloudNight(shader);
             if (cloudRelief) {
                 shadeClouds(shader);
                 softenCloudLight(shader);
             }
-            if (cloudsDetail) {
-                // The ground the layer stands on, in the layer's own space.
-                const under = maps.displacement ? { heights: maps.displacement, bottom: (PLANET_RADIUS + bias) / cloudsRadius, relief: relief / cloudsRadius } : null;
-                cloudDetail = patchCloudDetail(shader, cloudsDetail, maps.clouds, under);
-            }
+            if (cloudsDetail) cloudDetail = patchCloudDetail(shader, cloudsDetail, maps.clouds);
         };
         // A cloud layer with detail is a different program from one without.
         cloudMaterial.customProgramCacheKey = () => `planet-clouds${cloudRelief ? "-relief" : ""}${cloudsDetail ? "-detail" : ""}`;
-        clouds = new THREE.Mesh(new THREE.SphereGeometry(1, quality.segments, quality.segments), cloudMaterial);
+        clouds = new THREE.Mesh(ball(1, quality.segments), cloudMaterial);
         clouds.frustumCulled = false;
-        clouds.scale.setScalar(cloudsRadius);
+        clouds.scale.setScalar(cloudsRadius());
         clouds.renderOrder = 1;
         planet.add(clouds);
     }
 
     if (air) planet.add(air.sky);
 
-    const heights = maps.heights;
+    // The highest ground round the places asked about, kept for as long as the ground is drawn as tall as it was.
+    const groundTops = new Map<string, number>();
+    // How far from its projection's centre each region's mesh reaches, as an angle: a place further off has none of it.
+    const meshReach = meshRegions.map((region) => 2 * Math.atan(Math.hypot(Math.abs(region.mid?.x ?? 0) + region.half.x, Math.abs(region.mid?.y ?? 0) + region.half.y) / 2));
+
+    // Take up another look while the planet is on show: everything that was sized from the look when it was built.
+    const wear = (next: PlanetLook): void => {
+        look = copyLook(next);
+        heights = planetHeights(shape, look, regionTop);
+        groundTops.clear();
+        object.scale.setScalar(body.radius / heights.top);
+        material.displacementScale = heights.relief;
+        emissiveShell?.scale.setScalar(loweredRadius(PLANET_RADIUS * (config.EmissiveScale || 1), shape, look.terrainHeight) / PLANET_RADIUS);
+        if (clouds) clouds.material.displacementScale = config.CloudsDisplacement * look.terrainHeight;
+        air?.set(heights.skyline, look.air);
+    };
+
+    const ground = maps.heights;
     return {
         object,
         groundRadius(lat, lon) {
-            if (!heights) return body.radius;
+            if (!ground) return body.radius;
             const u = ((((lon + 180) / 360) % 1) + 1) % 1;
             const v = Math.min(1, Math.max(0, (lat + 90) / 180));
-            const x = Math.min(heights.width - 1, Math.floor(u * heights.width));
-            const y = Math.min(heights.height - 1, Math.floor((1 - v) * heights.height));
-            const height = heights.data[(y * heights.width + x) * 4] / 255;
-            return (PLANET_RADIUS + bias + relief * height) * unit;
+            const x = Math.min(ground.width - 1, Math.floor(u * ground.width));
+            const y = Math.min(ground.height - 1, Math.floor((1 - v) * ground.height));
+            const height = ground.data[(y * ground.width + x) * 4] / 255;
+            return ((heights.bottom + heights.relief * height) * body.radius) / heights.top;
+        },
+        groundTop(lat, lon, reach) {
+            const key = `${lat}/${lon}/${reach.toFixed(4)}`;
+            let radius = groundTops.get(key);
+            if (radius === undefined) {
+                // Between two of the ball's vertices the ground stands no higher than they do, so the patch looked
+                // through is wider by the most two of them can be apart.
+                let stands = ground ? highestOnMap(ground, lat, lon, reach + (2 * Math.PI) / quality.segments) : 0;
+                const direction = meshDirection(lat, lon);
+                meshRegions.forEach((region, i) => {
+                    // A mesh is looked through only for a place it can lie near: it has millions of vertices. Every
+                    // mesh near is counted, a tile's neighbour across their overlap and a mesh under another alike:
+                    // what stands over the ground clears the highest of them.
+                    const near = direction.angleTo(region.centre) <= meshReach[i] + reach;
+                    const onMesh = near ? highestOnMesh(region.mesh!, direction, reach, look.regionHeightScale) : null;
+                    if (onMesh !== null) stands = Math.max(stands, onMesh);
+                });
+                radius = ((heights.bottom + heights.relief * stands) * body.radius) / heights.top;
+                groundTops.set(key, radius);
+            }
+            return radius;
         },
         update(time, camera, sun) {
+            // The scene camera panel's look for this planet, if it has set one, else the file's.
+            const wanted = planetTuning.set[body.id] ?? packLook;
+            if (!sameLook(wanted, look)) wear(wanted);
             sunPosition.copy(sun).normalize().multiplyScalar(128);
             air?.update(camera, sun);
 
@@ -462,31 +536,31 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
                 emissiveShell.rotation.set(config.EmissiveShellRotateX * frames, config.EmissiveShellRotateY * frames, config.EmissiveShellRotateZ * frames);
             }
             // The scene camera panel can take the clouds away, and with them their shadows and storms, to see the ground.
-            const cloudy = !!clouds && regionTuning.clouds;
+            const cloudy = !!clouds && planetTuning.clouds;
             if (clouds) {
                 clouds.visible = cloudy;
                 clouds.rotation.y = config.CloudsSpeed * frames * CLOUD_DRIFT;
+                // Over the highest ground as it is now drawn, so the layer follows the ground made taller or lower.
+                clouds.scale.setScalar(cloudsRadius());
                 if (cloudDetail) {
                     // The scene camera panel can switch the detail off, to compare.
-                    cloudDetail.look.value.z = regionTuning.cloudDetail ? CLOUD_DETAIL.strength : 0;
+                    cloudDetail.look.value.z = planetTuning.cloudDetail ? CLOUD_DETAIL.strength : 0;
                     // The layer has depth in the close shots: the eye, in the layer's own space, and how close it is.
                     clouds.worldToLocal(cloudDetail.eye.value.copy(camera.position));
                     // And the way to the sun, in that space: cloud shades itself.
                     cloudDetail.sun.value.copy(sun).normalize().applyQuaternion(clouds.getWorldQuaternion(planetTurn).invert());
-                    cloudDetail.ground.value.z = clouds.rotation.y / (Math.PI * 2);
                     // How tall the layer is can be set from the scene camera panel while it is on show.
-                    clouds.scale.setScalar(setCloudHeight(cloudDetail, regionTuning.cloudHeight ?? CLOUD_DETAIL.slab.deep, lowered(config.CloudsSize), PLANET_RADIUS + bias, relief));
-                    cloudDetail.slab.value.w = regionTuning.cloudDetail ? cloudDepthAt(camera.position.distanceTo(object.getWorldPosition(centre)) / body.radius) : 0;
+                    setCloudHeight(cloudDetail, cloudDeep());
+                    cloudDetail.slab.value.w = planetTuning.cloudDetail ? cloudDepthAt(camera.position.distanceTo(object.getWorldPosition(centre)) / body.radius) : 0;
                 }
             }
             if (cloudShadow && clouds) {
                 // The shadows follow the clouds as drawn: the same strength, how far the layer has turned, and the
-                // way to the sun in the planet's own space, with how high the middle of the layer is.
-                const height = regionTuning.cloudHeight ?? CLOUD_DETAIL.slab.deep;
+                // way to the sun in the planet's own space, with where the middle of the layer is.
                 sunInPlanet.copy(sun).normalize().applyQuaternion(planet.getWorldQuaternion(planetTurn).invert());
-                cloudShadow.sun.value.set(sunInPlanet.x, sunInPlanet.y, sunInPlanet.z, height / 2);
+                cloudShadow.sun.value.set(sunInPlanet.x, sunInPlanet.y, sunInPlanet.z, cloudLayer(heights, cloudDeep()).middle);
                 cloudShadow.turn.value = clouds.rotation.y;
-                cloudShadow.look.value.z = regionTuning.cloudDetail ? CLOUD_DETAIL.strength : 0;
+                cloudShadow.look.value.z = planetTuning.cloudDetail ? CLOUD_DETAIL.strength : 0;
             }
             // The surface's uniforms exist once its shader is built, on its first draw.
             if (surface) {
@@ -497,13 +571,14 @@ export function buildPlanet(body: { id: string; radius: number }, data: PlanetDa
                 surface.uEnableStorms.value = config.EnableStorms && cloudy ? 1 : 0;
                 surface.uEnableShadows.value = quality.shadows && (cloudy || !clouds) ? 1 : 0;
             }
-            // The finer patch fades out as the camera pulls back to where the whole-planet map is fine enough.
+            // The finer patches fade out as the camera pulls back to where the whole-planet map is fine enough.
             if (regionShown) regionShown.value = regionFade(camera.position.distanceTo(object.getWorldPosition(centre)) / body.radius);
-            // From where the patch no longer shows, its mesh is not drawn either, and the ball is drawn whole.
-            if (regionMesh && regionShown) {
-                regionMesh.visible = regionShown.value > 0;
-                if (regionMeshShown) regionMeshShown.value = regionMesh.visible ? 1 : 0;
-                if (regionHeightScale) regionHeightScale.value = regionTuning.heightScale ?? packHeightScale;
+            // From where the patches no longer show, their meshes are not drawn either, and the ball is drawn whole.
+            if (regionMeshes.length > 0 && regionShown) {
+                const shown = regionShown.value > 0;
+                for (const mesh of regionMeshes) mesh.visible = shown;
+                if (regionMeshShown) regionMeshShown.value = shown ? 1 : 0;
+                if (regionHeightScale) regionHeightScale.value = look.regionHeightScale;
             }
         },
     };
@@ -521,13 +596,18 @@ export interface MapCard {
 
 /**
  * Hand a planet's textures to the graphics card before the planet is built and drawn, a little each frame: strips
- * are sent until UPLOAD_BUDGET is used up, then the rest waits on `next` (the stage waits a frame). Each strip's
- * picture is closed as soon as it is sent, so a planet's images are not also held in ordinary memory once they are
- * on the card. Maps let go of meanwhile are skipped.
+ * are sent while they fit in what `allowed` gives for a frame (milliseconds; UPLOAD_BUDGET if not said), then the
+ * rest waits on `next` (the stage waits a frame). A frame's first strip always goes; another is started only if, at
+ * the pace strips have been going, it would end inside the allowance. Counting only what had been spent let a second
+ * strip start with most of the allowance gone, and the frame ran to twice it. Each strip's picture is closed as soon
+ * as it is sent, so a planet's images are not also held in ordinary memory once they are on the card. Maps let go of
+ * meanwhile are skipped.
  */
-export async function uploadMaps(maps: PlanetMaps, card: MapCard, next: () => Promise<unknown>): Promise<void> {
+export async function uploadMaps(maps: PlanetMaps, card: MapCard, next: () => Promise<unknown>, allowed: () => number = () => UPLOAD_BUDGET): Promise<void> {
     let spent = 0;
-    for (const texture of [...SLOTS.map((slot) => maps[slot]), maps.region?.texture, maps.region?.colour, maps.dust?.texture]) {
+    /** What a strip has been costing, in milliseconds: a running mean, weighted to the latest. */
+    let usual = 0;
+    for (const texture of [...SLOTS.map((slot) => maps[slot]), ...(maps.regions ?? []).flatMap((region) => [region.texture, region.colour])]) {
         if (!texture) continue;
         const strips = stripsOf(texture);
         if (!strips) {
@@ -539,18 +619,24 @@ export async function uploadMaps(maps: PlanetMaps, card: MapCard, next: () => Pr
         }
         card.room(texture);
         while (strips.length > 0) {
+            if (spent > 0 && spent + usual > allowed()) {
+                spent = 0;
+                await next();
+                // Let go of while it waited: whoever did closed the strips still to go.
+                if (stripsOf(texture) !== strips) break;
+            }
             const since = performance.now();
             const strip = strips.shift()!;
             card.strip(texture, strip.bitmap, strip.y, strips.length === 0);
             strip.bitmap.close();
-            spent += performance.now() - since;
-            if (spent >= UPLOAD_BUDGET) {
-                spent = 0;
-                await next();
-            }
+            const took = performance.now() - since;
+            usual = usual > 0 ? usual * 0.7 + took * 0.3 : took;
+            spent += took;
         }
         delete texture.userData.strips;
     }
+    // A last frame that was filled is left to end, so whoever builds the planet next does not add to it.
+    if (spent >= allowed()) await next();
 }
 
 /**
@@ -603,16 +689,14 @@ export async function loadPlanet(base: string, id: string, cap = TEXTURE_CAP, an
         disposeMaps(maps);
         throw failed.reason;
     }
-    const regionName = data.regions?.[0];
-    if (regionName) {
-        // A region is an extra: if it cannot be read (its images are large, and decoding can fail when memory is
-        // short), the planet is shown without it rather than not at all.
+    const regionNames = Array.isArray(data.regions) ? data.regions.filter((name): name is string => typeof name === "string") : [];
+    if (regionNames.length > 0) {
+        // Regions are an extra: one that cannot be read (their images are large, and decoding can fail when memory
+        // is short) is left out, and the planet is shown with the others or none rather than not at all.
         try {
-            maps.region = await loadRegion(folder, regionName, anisotropy, PLANET_RADIUS, decoder);
-            // Dust is an extra on the region: null, and the region shown without it, if it has none or it cannot be read.
-            if (maps.region) maps.dust = await loadDust(folder, regionName, maps.region, anisotropy, decoder);
+            maps.regions = await loadRegions(folder, regionNames, anisotropy, PLANET_RADIUS, decoder);
         } catch (error) {
-            console.warn(`The planet region "${regionName}" for ${id} could not be loaded; the planet is shown without it.`, error);
+            console.warn(`The planet regions for ${id} could not be loaded; the planet is shown without them.`, error);
         }
     }
     return { data, maps };

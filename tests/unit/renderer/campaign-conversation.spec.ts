@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: MIT
 
 // What a player can do with the conversation of a briefing and a debrief: the keys, the hints that name them, the
-// end of the conversation, and the log. The lines are the run sheets of the tiny pack in
-// tests/fixtures/branding-pack, read as main reads it: mission01's briefing has three lines by three speakers, its
-// debrief two. No sound is made and no key is a real one: each is sent to the page as the browser would send it.
+// end of the conversation, the log, and the log that is left once the conversation is over. The lines are the run
+// sheets of the tiny pack in tests/fixtures/branding-pack, read as main reads it: mission01's briefing has three
+// lines by three speakers, its debrief two. No sound is made and no key is a real one: each is sent to the page as
+// the browser would send it.
 
 import path from "path";
 import { flushPromises, mount } from "@vue/test-utils";
@@ -19,7 +20,8 @@ import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/
 import type { MissionPresentations } from "@shared/mission-presentation";
 import { sampleCampaign } from "./sample-campaign";
 
-vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined }));
+// The scene marks no place here: what stands beside a place's mark is not what is tested.
+vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined, scene: { mark: null } }));
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
         campaignState: (campaign: SingleplayerCampaign) => ({ available: campaign.missions.map((m) => m.id), completed: [], finished: false, removed: [] }),
@@ -130,6 +132,8 @@ const logged = (screen: Screen) => screen.findAll(".log .entry").map((entry) => 
 const COMMANDER = { name: "Sample Commander", line: "We land at dawn.", portrait: inPack("_shared", "portrait-commander.svg") };
 const SCOUT = { name: "Sample Scout", line: "The ridge is clear.", portrait: inPack("sample-campaign", "portraits", "scout.svg") };
 const ENGINEER = { name: "Sample Engineer", line: "Then we hold it.", portrait: inPack("sample-campaign", "mission01", "engineer.svg") };
+// The briefing's whole conversation, as the log lists it.
+const EVERY_LINE = [COMMANDER, SCOUT, ENGINEER].map(({ name, line }) => [name, line]);
 
 beforeEach(() => {
     campaign = sampleCampaign();
@@ -184,7 +188,7 @@ describe("the briefing's conversation", () => {
         expect(event.defaultPrevented).toBe(true);
     });
 
-    it("ends the conversation after the last line: the speaker and the hints go, the sound stops, the rest stays", async () => {
+    it("ends the conversation after the last line: the speaker and the hints for it go, the sound stops, the rest stays", async () => {
         withPack((mission) => {
             mission.briefing!.frames[2].sound = "bar://sample/line-03.ogg";
         });
@@ -198,7 +202,8 @@ describe("the briefing's conversation", () => {
         await press("Space");
 
         expect(screen.find(".ui-speaker").exists()).toBe(false);
-        expect(screen.find(".hints").exists()).toBe(false);
+        // Nothing is left to step through or skip: the log is the one hint that stays.
+        expect(hints(screen)).toEqual(["Log L"]);
         expect(sound.stop).toHaveBeenCalledTimes(1);
         // The first line is not said again.
         expect(sound.play).toHaveBeenCalledTimes(2);
@@ -207,11 +212,40 @@ describe("the briefing's conversation", () => {
         expect(screen.find(".arsenal").exists()).toBe(true);
         expect(campaignFlow.step).toBe("briefing");
 
-        // With no hints on screen the keys are nobody's.
-        for (const key of ["Space", "B", "L"] as const) expect((await press(key)).defaultPrevented).toBe(false);
+        // With their hints gone, Space and B are nobody's.
+        for (const key of ["Space", "B"] as const) expect((await press(key)).defaultPrevented).toBe(false);
         expect(screen.find(".ui-speaker").exists()).toBe(false);
         expect(screen.find(".log").exists()).toBe(false);
         expect(sound.play).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the log after the last line, with every line, and does not say the conversation again", async () => {
+        onShow("mission01", "briefing");
+        const screen = show(BriefingScreen);
+        await press("Space");
+        await press("Space");
+        await press("Space");
+        expect(screen.find(".ui-speaker").exists()).toBe(false);
+        sound.play.mockClear();
+
+        expect((await press("L")).defaultPrevented).toBe(true);
+        expect(logged(screen)).toEqual(EVERY_LINE);
+        expect(hints(screen)).toEqual(["Log L"]);
+        // Neither key starts anything while the log is read.
+        for (const key of ["Space", "B"] as const) expect((await press(key)).defaultPrevented).toBe(false);
+
+        // Closed and opened again by each way there is, the conversation stays over.
+        await press("L");
+        expect(screen.find(".log").exists()).toBe(false);
+        await hint(screen, "Log").trigger("click");
+        expect(logged(screen)).toEqual(EVERY_LINE);
+        expect((await press("Escape")).defaultPrevented).toBe(true);
+        expect(screen.find(".log").exists()).toBe(false);
+
+        expect(hints(screen)).toEqual(["Log L"]);
+        expect(screen.find(".ui-speaker").exists()).toBe(false);
+        expect(sound.play).not.toHaveBeenCalled();
+        expect(campaignFlow.step).toBe("briefing");
     });
 
     it("skips the conversation on B, stopping the sound bite, and keeps the rest", async () => {
@@ -226,7 +260,7 @@ describe("the briefing's conversation", () => {
         expect(sound.stop).toHaveBeenCalledTimes(1);
         expect(sound.play).toHaveBeenCalledTimes(1);
         expect(screen.find(".ui-speaker").exists()).toBe(false);
-        expect(screen.find(".hints").exists()).toBe(false);
+        expect(hints(screen)).toEqual(["Log L"]);
         expect(screen.find(".arsenal").exists()).toBe(true);
         expect(campaignFlow.step).toBe("briefing");
     });

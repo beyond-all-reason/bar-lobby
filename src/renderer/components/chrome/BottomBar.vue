@@ -11,7 +11,10 @@ Structure only; every value is a token.
 
 <template>
     <footer class="bottom-bar">
-        <SubMenu v-if="tabs.length" class="tabs" :items="tabs" :current="currentTab" @select="goTab" />
+        <!-- A page of no section has no tabs. The strip fades in and out, its fill with its labels. -->
+        <Transition name="tabs-fade">
+            <SubMenu v-if="tabs.length" class="tabs" :items="tabs" :current="currentTab" @select="goTab" />
+        </Transition>
         <div class="bar">
             <nav class="menu">
                 <MainMenuButton
@@ -95,10 +98,28 @@ function goTab(id: string) {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    transition: opacity var(--bars-fade);
+    // Put away, the bar fades as one with its fill and its tabs, and is out of reach once it has gone.
+    &.hidden {
+        opacity: 0;
+        visibility: hidden;
+        transition:
+            opacity var(--bars-fade),
+            visibility 0s var(--bars-fade);
+    }
 }
 
 .tabs {
     margin-left: var(--bottom-bar-tabs-left);
+}
+
+.tabs-fade-enter-active,
+.tabs-fade-leave-active {
+    transition: opacity var(--bars-fade);
+}
+.tabs-fade-enter-from,
+.tabs-fade-leave-to {
+    opacity: 0;
 }
 
 .bar {

@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <!--
-The mission overview: the mission's site ringed on the planet with its name, a short panel at the top right that sets
+The mission overview: the mission's name over its site's mark on the planet, a short panel at the top right that sets
 the scene, the necklace along the bottom, and START BRIEFING. The panel says which mission of the campaign this is,
 and under that the mission's description when it has one. For the mission left part-way: REPLAY BRIEFING, CONTINUE
 MISSION and RESTART MISSION, or why it can't be continued in place of CONTINUE MISSION. For a mission already won:
@@ -20,9 +20,7 @@ REPLAY BRIEFING. Structure only; every value is a token.
             :leave-label="t('lobby.campaignFlow.leaveCampaign')"
             @leave="campaignFlowLogic.toSelect()"
         >
-            <div class="site">
-                <UiSiteMarker :at="{ x: 0, y: 0 }" :label="marker" />
-            </div>
+            <UiSiteMarker :at="scene.mark" :label="marker" />
 
             <UiPanel v-if="mission" class="scene" :class="{ 'is-above-warning': warning }" type="panel">
                 <span class="kicker">{{ kicker }}</span>
@@ -64,6 +62,7 @@ import UiTenebriumButton from "@renderer/components/ui/UiTenebriumButton.vue";
 import { useContentText } from "@renderer/composables/useContentText";
 import { useTypedI18n } from "@renderer/i18n";
 import { campaignFlowLogic, nextEntry, onShow, unplayableOf } from "@renderer/logic/campaign-flow";
+import { scene } from "@renderer/logic/scene";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
 import { settingsStore } from "@renderer/store/settings.store";
 import type { SingleplayerCampaign } from "@shared/content/singleplayer";
@@ -111,15 +110,6 @@ const warning = computed(() => {
 </script>
 
 <style lang="scss" scoped>
-// The client's scene has no camera to say where the site lands on screen, so the site is placed by token.
-.site {
-    position: absolute;
-    left: var(--overview-site-left);
-    top: var(--overview-site-top);
-    width: 0;
-    height: 0;
-}
-
 // Written with the parent in front so the placing wins over the panel's own position.
 .campaign-frame > .scene {
     position: absolute;

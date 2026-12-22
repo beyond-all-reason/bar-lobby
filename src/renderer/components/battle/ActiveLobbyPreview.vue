@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-    <div v-if="lobby && !isOnLobbyView" class="active-lobby-preview" @click="openLobby">
+    <div v-if="lobby && !isOnLobbyView" class="active-lobby-preview" :class="{ 'above-bottom-bar': bottomBarOnRoute }" @click="openLobby">
         <div class="details">
             <div class="details-panel">
                 <div class="details-content flex-row gap-md">
@@ -122,6 +122,9 @@ const backgroundUrl = useLobbyBackground();
 
 const isOnLobbyView = computed(() => route.path === "/play/lobby");
 
+// The routes that have the bottom bar: there the preview stands on top of the bar and its tabs, not over them.
+const bottomBarOnRoute = computed(() => !route.meta.empty && !route.meta.hideBottomBar);
+
 const mapName = computed(() => map.value?.displayName || lobby.value?.mapName || "");
 
 const roleIcon = computed(() => {
@@ -190,6 +193,9 @@ function openLobby() {
     cursor: pointer;
     font-family: var(--font-display);
     box-shadow: 0 -3px 8px var(--shadow-3);
+    &.above-bottom-bar {
+        bottom: var(--bottom-bar-reserve);
+    }
     &:hover {
         .details-panel {
             transform: translateY(0);

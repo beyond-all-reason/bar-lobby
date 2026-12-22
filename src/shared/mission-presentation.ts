@@ -7,7 +7,9 @@
  * objectives, its pictures and sound bites, and what its results add. The mission's content carries none of this, so
  * an install's branding pack can, in a `missions` folder with one folder per campaign and one per mission:
  *
- *   missions/<campaign id>/campaign.json               optional: the campaign's cast and its default planet
+ *   missions/<campaign id>/campaign.json               optional: the campaign's cast, its default planet and the
+ *                                                      kicker and mark over its title on campaign select, or how a
+ *                                                      campaign that is not ready yet is announced
  *   missions/<campaign id>/language/<locale>.json      optional: text shared by the campaign's missions
  *   missions/<campaign id>/<mission id>/mission.json   the mission's material
  *   missions/<campaign id>/<mission id>/language/<locale>.json
@@ -100,6 +102,30 @@ const RunSheet = Type.Array(PresentationFrame, { maxItems: PRESENTATION_LIMITS.f
 const captioned = (title: string) =>
     Type.Object({ picture: Type.Optional(Picture), caption: Type.Optional(text("Caption")) }, { additionalProperties: false, minProperties: 1, title, description: "A picture, a caption, or both." });
 
+export const UPCOMING_LIMITS = { kicker: 60, title: 60, pitch: 240, status: 120, button: 32 } as const;
+
+// What a campaign the install has to play may add to its block on campaign select.
+export const CAMPAIGN_LIMITS = { kicker: UPCOMING_LIMITS.kicker } as const;
+
+// A campaign the install cannot play yet, as campaign select announces it on its right-hand half. All of it is the
+// pack's own words and pictures: the lobby has none for a campaign it does not have.
+export const UpcomingCampaign = Type.Object(
+    {
+        kicker: Type.Optional(text("Kicker, the small line above the title", UPCOMING_LIMITS.kicker)),
+        title: text("Title", UPCOMING_LIMITS.title),
+        pitch: Type.Optional(text("Pitch, a line or two about the campaign", UPCOMING_LIMITS.pitch)),
+        status: Type.Optional(text("Status line, such as when the campaign opens", UPCOMING_LIMITS.status)),
+        button: Type.Optional(text("Label of the button that cannot be pressed", UPCOMING_LIMITS.button)),
+        mark: Type.Optional(reference("Mark, a small picture beside the kicker", PICTURE_EXTENSIONS)),
+        picture: Type.Optional(reference("Picture for the right-hand half of the screen, shown dimmed behind the announcement", PICTURE_EXTENSIONS)),
+    },
+    {
+        additionalProperties: false,
+        title: "Campaign not ready yet",
+        description: "Announces this folder's campaign on campaign select as one that cannot be played yet. Shown only while the install has no campaign of this id to play.",
+    }
+);
+
 // mission.json in a mission's folder.
 export const MissionPresentationFile = Type.Object(
     {
@@ -158,17 +184,22 @@ export const CampaignPresentationFile = Type.Object(
         notes: Type.Optional(Notes),
         place: Type.Optional(PresentationPlace),
         actors: Type.Optional(Actors),
+        kicker: Type.Optional(text("Kicker, the small line above the campaign's title on campaign select", CAMPAIGN_LIMITS.kicker)),
+        mark: Type.Optional(reference("Mark, a small picture beside the kicker on campaign select", PICTURE_EXTENSIONS)),
+        upcoming: Type.Optional(UpcomingCampaign),
     },
     {
         additionalProperties: false,
         title: "Campaign presentation",
-        description: "campaign.json in a campaign's folder of the pack's missions folder: the cast its missions share, and where a mission that names no place is.",
+        description:
+            "campaign.json in a campaign's folder of the pack's missions folder: the cast its missions share, where a mission that names no place is, and the kicker and mark over its title on campaign select. Or, for a campaign that is not ready yet, how it is announced.",
     }
 );
 
 export type CampaignPresentationFile = Static<typeof CampaignPresentationFile>;
 export type PresentationPlace = Static<typeof PresentationPlace>;
 export type PresentationActor = Static<typeof PresentationActor>;
+export type UpcomingCampaign = Static<typeof UpcomingCampaign>;
 
 /** A reference as its parts: where it counts from, and each step of the path. Only for a reference the schema passed. */
 export function parseAssetReference(reference: string): { fromPack: boolean; segments: string[] } {
@@ -204,11 +235,26 @@ export interface ResolvedMissionPresentation {
     results?: { codex: { kind?: string; name: string; icon?: string }[]; defeatTip?: string };
 }
 
+/** A campaign that is not ready yet, as it is announced. Texts are still to be put in the player's language. */
+export interface ResolvedUpcomingCampaign {
+    kicker?: string;
+    title: string;
+    pitch?: string;
+    status?: string;
+    button?: string;
+    mark?: string;
+    picture?: string;
+}
+
 export interface ResolvedCampaignPresentation {
     place?: PresentationPlace;
     language: LanguageTables;
+    // Over the campaign's title on campaign select. The kicker is still to be put in the player's language.
+    kicker?: string;
+    mark?: string;
     // By mission id.
     missions: Record<string, ResolvedMissionPresentation>;
+    upcoming?: ResolvedUpcomingCampaign;
 }
 
 /** Everything the pack's missions folder gave, by campaign id. */

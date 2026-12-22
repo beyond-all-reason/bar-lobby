@@ -4,7 +4,7 @@
 
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, type Component } from "vue";
+import { defineComponent, h, nextTick, type Component } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { ShownMissionResult } from "@renderer/components/campaign/mission-result";
 import type { SpokenLine } from "@renderer/components/campaign/spoken-lines";
@@ -13,7 +13,13 @@ import { MEDIA_URL, sampleCampaign } from "./sample-campaign";
 
 // The flow's own neighbours are not what is tested: the scene it places, and the saves it reads progress from. Every
 // mission is open, and the campaign is played at Medium, which the client words as "Challenging".
-vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined }));
+// The scene draws the mark of the mission's place on the planet, and says where it is on screen: here wherever a test
+// puts it, or nowhere.
+const marked = await vi.hoisted(async () => {
+    const { reactive } = await import("vue");
+    return { scene: reactive({ mark: null as { x: number; y: number; radius: number } | null }) };
+});
+vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined, scene: marked.scene }));
 const saved = vi.hoisted(() => ({ suspendedOf: vi.fn(), continueMission: vi.fn(), missionUnplayable: vi.fn(), itemUnplayable: vi.fn() }));
 vi.mock("@renderer/logic/singleplayer", () => ({
     singleplayerLogic: {
@@ -106,6 +112,7 @@ beforeEach(() => {
     singleplayerActions.clear();
     singleplayerActions.loaded({ campaigns: [campaign], scenarios: [], tutorials: [], problems: [] } as SingleplayerContent);
     i18n.global.locale.value = "en";
+    marked.scene.mark = { x: 0.25, y: 0.5, radius: 0.125 };
 });
 
 afterEach(() => {
@@ -125,6 +132,22 @@ describe("the briefing", () => {
         expect(screen.find(".intel").attributes("style")).toContain(`${MEDIA_URL}/mission01_image.png`);
         expect(screen.find(".intel").text()).toBe("Intel");
         expect(screen.find(".leader").exists()).toBe(true);
+    });
+
+    it("ties the picture to the site's mark only while the scene has one to be seen", async () => {
+        onShow("mission01", "briefing");
+        const screen = show(BriefingScreen);
+        expect(screen.find(".leader line").exists()).toBe(true);
+
+        // The camera sets off for another place, or the site turns out of sight.
+        marked.scene.mark = null;
+        await nextTick();
+        expect(screen.find(".leader").exists()).toBe(false);
+        expect(screen.find(".intel").exists()).toBe(true);
+
+        marked.scene.mark = { x: 0.6, y: 0.4, radius: 0.04 };
+        await nextTick();
+        expect(screen.find(".leader line").exists()).toBe(true);
     });
 
     it("draws no speaker, hints, objectives or arsenal: the content has none", () => {
@@ -183,10 +206,10 @@ describe("the briefing", () => {
         expect(screen.find(".ui-speaker .name").text()).toBe("Sample scout");
         expect(screen.find(".ui-speaker .line").text()).toBe("Second sample line.");
 
-        // Past the last line nobody is speaking, and the briefing stays.
+        // Past the last line nobody is speaking, and the briefing stays, with the log as the one hint left.
         await screen.find(".hints .hint").trigger("click");
         expect(screen.find(".ui-speaker").exists()).toBe(false);
-        expect(screen.find(".hints").exists()).toBe(false);
+        expect(screen.findAll(".hints .hint").map((hint) => hint.text().replace(/\s+/g, " "))).toEqual(["Log L"]);
         expect(campaignFlow.step).toBe("briefing");
     });
 });
@@ -248,10 +271,36 @@ describe("the mission overview", () => {
         const screen = show(MissionOverviewScreen, { campaign });
 
         expect(screen.find(".frame-large").text()).toBe("Sample mission02");
+        // The mission's name stands over the mark the scene draws, just clear of its top.
         expect(screen.find(".ui-site-marker .label").text()).toBe("3. Sample mission02");
+        expect(screen.find(".ui-site-marker").attributes("style")).toContain("left: 25%; top: 37.5%;");
         // Every mission is open and none is won, so the first is the next one and this is not it.
         expect(screen.find(".scene .kicker").text()).toBe("Mission 03");
         expect(screen.find(".scene .text").text()).toBe("Win: unlocks missionA and missionB. Lose: brings tutorial back.");
+    });
+
+    it("names the site only while the scene has its mark to be seen, and follows the mark", async () => {
+        onShow("mission02", "overview");
+        marked.scene.mark = null;
+        const screen = show(MissionOverviewScreen, { campaign });
+
+        // Still pictures, a camera on its way to the place, a site out of sight: no mark, and so no name by it.
+        expect(screen.find(".ui-site-marker").exists()).toBe(false);
+        expect(screen.find(".frame-large").text()).toBe("Sample mission02");
+
+        marked.scene.mark = { x: 0.5, y: 0.5, radius: 0.125 };
+        await nextTick();
+        expect(screen.find(".ui-site-marker .label").text()).toBe("3. Sample mission02");
+        expect(screen.find(".ui-site-marker").attributes("style")).toContain("left: 50%; top: 37.5%;");
+
+        // The camera moves on the same place: the name goes with the mark.
+        marked.scene.mark = { x: 0.25, y: 0.75, radius: 0.25 };
+        await nextTick();
+        expect(screen.find(".ui-site-marker").attributes("style")).toContain("left: 25%; top: 50%;");
+
+        marked.scene.mark = null;
+        await nextTick();
+        expect(screen.find(".ui-site-marker").exists()).toBe(false);
     });
 
     it("keeps the panel, without a paragraph, for a mission with no description", () => {

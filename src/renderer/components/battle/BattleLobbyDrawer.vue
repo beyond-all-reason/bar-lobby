@@ -52,6 +52,8 @@ onKeyDown(
     bottom: var(--bottom-bar-reserve);
     left: 0;
     width: 900px;
+    // Never wider than the window, which a large interface scale can make narrower than the drawer.
+    max-width: 100%;
     transform: translateX(-100%);
     transition: all 0.4s ease-out;
     z-index: 2;

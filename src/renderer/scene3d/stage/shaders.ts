@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 // The stage's own shaders: the faster-than-light mosaic and its chains, the smoke wisps, the bend applied to the
-// finished picture, and the vignette over it.
+// finished picture, the vignette over it, and the stars with the glow of their band.
+
+import { BELL_FIT, HAZE_REACH } from "./stars";
 
 /** Seconds a cell's flash lasts on average; each cell's is 0.8 to 1.2 times this. */
 export const MOSAIC_MOMENT = 0.3;
@@ -276,4 +278,117 @@ void main() {
     float centre = ramp(length(off / 0.62), vec4(0.0, 0.3, 0.55, 0.78), vec4(0.92, 0.6, 0.22, 0.0));
     float dark = 1.0 - (1.0 - edges * uEdges) * (1.0 - centre * uCentre);
     gl_FragColor = vec4(0.0, 0.0, 0.0, dark);
+}`;
+
+// The stars: every star is one small square patch, all of them drawn in one go. A star is a direction (aDir), not a
+// place, so the camera's turning moves it and nothing else does; it is drawn at the far end of the depth range, so
+// anything in the scene hides it. aColor is its colour; aStar its light (1 just reaches full white at its middle in a
+// view 1080 high) and a number of its own that sets the pace of its twinkle. uScale is the view's real height over
+// 1080: a star's light is the same whatever the picture's size, so on a finer picture, where a pixel is a smaller
+// piece of sky, each pixel gets more of it and the star is a finer, harder point. The patch is only as big as the
+// star's skirt can be seen, which for most stars is no further than the middle itself. What shapes a star and its
+// twinkle comes in as numbers (uSpill, uSpillReach, uTwinkle, uLean, and uMiddle below: see starUniforms), so the
+// look can be changed while the scene runs without making the program again.
+export const STAR_VERTEX = `
+attribute vec3 aDir;
+attribute vec3 aColor;
+attribute vec2 aStar;
+uniform vec2 uViewport;
+uniform float uScale;
+uniform float uTime;
+uniform vec4 uSpill;
+uniform float uSpillReach;
+uniform vec4 uTwinkle;
+uniform float uLean;
+varying vec3 vLight;
+varying vec2 vMiddle;
+varying vec2 vSkirt;
+void main() {
+    // The brighter stars rise and fall a little, each at its own two paces, and lean warmer and cooler as they do.
+    float own = aStar.y;
+    float lively = smoothstep(0.0, 1.0, log(max(aStar.x, 0.000001) / uTwinkle.y) / 2.3026);
+    float pace = 6.2832 / mix(uTwinkle.z, uTwinkle.w, own);
+    float wave = 0.6 * sin(uTime * pace + own * 61.0) + 0.4 * sin(uTime * pace * 0.37 + own * 17.0);
+    float lean = uLean * lively * sin(uTime * pace * 0.61 + own * 29.0);
+    float light = aStar.x * uSpill.x * uScale * uScale * (1.0 + uTwinkle.x * lively * wave);
+    vLight = aColor * vec3(1.0 + lean, 1.0, 1.0 - lean) * light;
+    // How far out the skirt can still be seen: nowhere, for a star without light to spare.
+    float width = uSpill.z * uScale;
+    float shows = light * uSpill.y / (6.2832 * width * width * uSpill.w);
+    float reach = min(width * sqrt(max(0.0, pow(shows, 0.6667) - 1.0)), uSpillReach * uScale);
+    vSkirt = vec2(reach, width);
+    vec4 middle = projectionMatrix * vec4(mat3(viewMatrix) * aDir, 1.0);
+    vMiddle = (middle.xy / middle.w * 0.5 + 0.5) * uViewport;
+    middle.xy += position.xy * (2.0 * (reach + 2.5) / uViewport) * middle.w;
+    middle.z = middle.w;
+    gl_Position = middle;
+}`;
+
+// Each pixel takes the share of the star's middle that falls inside it, worked out exactly (the middle is a bell
+// curve, summed over the pixel's square), so a star narrower than a pixel is still a steady point: as it crosses the
+// pixel grid its light passes from one pixel to the next and none is lost or gained. The skirt is added to that,
+// faded to nothing at the patch's edge. Light above full white is simply cut off, which is what leaves a bright
+// star a hard white middle with its colour in the glow round it.
+export const STAR_FRAGMENT = `
+uniform vec2 uMiddle;
+varying vec3 vLight;
+varying vec2 vMiddle;
+varying vec2 vSkirt;
+
+// How much of a bell curve lies below each of two points: a close fit, good to a part in two thousand.
+vec2 below(vec2 x) {
+    vec2 a = abs(x);
+    vec2 d = 1.0 + a * (${BELL_FIT[0]} + a * (${BELL_FIT[1]} + a * (${BELL_FIT[2]} + a * ${BELL_FIT[3]})));
+    d *= d;
+    return 0.5 + 0.5 * sign(x) * (1.0 - 1.0 / (d * d));
+}
+
+void main() {
+    vec2 off = gl_FragCoord.xy - vMiddle;
+    vec2 share = below((off + 0.5) * uMiddle.x) - below((off - 0.5) * uMiddle.x);
+    float light = uMiddle.y * share.x * share.y;
+    float away = dot(off, off);
+    if (away < vSkirt.x * vSkirt.x) {
+        float edge = 1.0 - away / (vSkirt.x * vSkirt.x);
+        float wide = 1.0 + away / (vSkirt.y * vSkirt.y);
+        light += (1.0 - uMiddle.y) * edge * edge * 0.1591549 / (vSkirt.y * vSkirt.y * wide * sqrt(wide));
+    }
+    gl_FragColor = vec4(vLight * light, 1.0);
+    #include <colorspace_fragment>
+}`;
+
+// The glow of the band of stars, drawn over the whole view behind everything. Each pixel's direction is turned into
+// an angle round the band (from uCentre towards uSide) and an angle off it (towards uPole), and the glow's picture
+// (uMap, see makeHaze) is read there: its strength, and how much of the warm colour to take. It is one layer, so it
+// comes out the same drawn straight to the screen or through the off-screen picture. A little noise fixed to the
+// pixels is added to light this faint, without which it would show as steps.
+export const HAZE_VERTEX = `
+varying vec3 vRay;
+void main() {
+    // The way each corner of the view looks, worked out from the lens directly: undoing the whole projection loses
+    // all its precision between a near and a far plane as far apart as this camera's.
+    vec3 seen = vec3((position.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (position.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0);
+    vRay = transpose(mat3(viewMatrix)) * seen;
+    gl_Position = vec4(position.xy, 1.0, 1.0);
+}`;
+
+export const HAZE_FRAGMENT = `
+uniform sampler2D uMap;
+uniform vec3 uPole;
+uniform vec3 uCentre;
+uniform vec3 uSide;
+uniform vec3 uWarm;
+uniform vec3 uCool;
+uniform float uStrength;
+varying vec3 vRay;
+void main() {
+    vec3 dir = normalize(vRay);
+    float off = asin(clamp(dot(dir, uPole), -1.0, 1.0));
+    float along = atan(dot(dir, uSide), dot(dir, uCentre));
+    vec2 at = vec2(along / 6.2831853 + 0.5, off / ${((2 * HAZE_REACH * Math.PI) / 180).toFixed(6)} + 0.5);
+    vec4 glow = at.y <= 0.0 || at.y >= 1.0 ? vec4(0.0) : textureLod(uMap, at, 0.0);
+    gl_FragColor = vec4(mix(uCool, uWarm, glow.g) * (glow.r * uStrength), 1.0);
+    #include <colorspace_fragment>
+    float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    gl_FragColor.rgb += (grain - 0.5) / 255.0 * step(0.0001, glow.r);
 }`;

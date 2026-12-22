@@ -305,11 +305,15 @@ function resetResize() {
 </script>
 
 <style lang="scss" scoped>
+// The box and its handles are tints of the outline colour over the map. Each tint is mixed with transparent here because
+// a theme may make the surface tokens opaque, and the map has to show through whatever a theme sets.
 .box {
     position: absolute;
     box-sizing: border-box;
     transition: all 0.1s ease;
-    will-change: transform, width, height, top, left;
+    // Nothing here may make the box a stacking context while it is at rest (no transform, opacity or z-index):
+    // its handles are stacked against the other boxes, see below.
+    will-change: width, height, top, left;
     border: 2px dashed var(--text-primary);
 
     &.dragging,
@@ -323,7 +327,7 @@ function resetResize() {
         box-shadow:
             0 0 8px var(--highlight-3),
             0 0 15px var(--highlight-3);
-        background-color: var(--surface-4);
+        background-color: color-mix(in srgb, var(--text-primary) 20%, transparent);
     }
 }
 
@@ -341,10 +345,13 @@ function resetResize() {
         move !important;
 }
 
+// Boxes may overlap, and a later box is drawn over an earlier one. The handles of every box stand above the body of
+// every box, so an edge or corner that lies inside another box is still what the pointer meets there.
 .box-tooltip-side,
 .box-tooltip-corner {
     border-radius: var(--radius-round);
     position: absolute;
+    z-index: 1;
 }
 
 .box-tooltip-side:hover,
@@ -352,7 +359,7 @@ function resetResize() {
     box-shadow:
         0 0 8px var(--highlight-3),
         0 0 15px var(--highlight-2);
-    background-color: var(--surface-4);
+    background-color: color-mix(in srgb, var(--text-primary) 20%, transparent);
 }
 
 .box-tooltip-side:active,
@@ -360,7 +367,7 @@ function resetResize() {
     box-shadow:
         0 0 8px var(--highlight-3),
         0 0 15px var(--highlight-3);
-    background-color: var(--surface-6);
+    background-color: color-mix(in srgb, var(--text-primary) 50%, transparent);
 }
 
 .box.disabled .box-tooltip-side:hover,
@@ -479,7 +486,7 @@ $sideLength: calc(100% - $sideWidth);
     box-shadow:
         0 0 15px var(--highlight-3),
         0 0 25px var(--highlight-3);
-    background-color: var(--surface-2);
+    background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
     // animation: subtleGlow 1.5s infinite ease-in-out; // super resource intensive unfortunately
     transition: all 0.2s ease;
     will-change: width, height, top, left;

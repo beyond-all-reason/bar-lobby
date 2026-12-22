@@ -32,6 +32,41 @@ describe("planet director", () => {
         expect(validate(sceneData("flyto"))).toEqual([]);
     });
 
+    it("lights a shot from the sun the shot names, and the rest from the scene's usual", () => {
+        const sunAt = (shot: string) => {
+            planetDirector.show({ shot, body: "camp", site: "m2" }, { cut: true });
+            return planetDirector.frame(0)!.sun;
+        };
+        const usual = sunAt("overview");
+        expect(sunAt("drop")).toEqual(usual);
+
+        const data = sceneData();
+        data.shots.shots.drop.sun = { height: 10, bearing: -90 };
+        planetDirector.useLoaded({ base: "bar://pack/planets/", data, placements, planets: [] });
+        const low = sunAt("drop");
+        // The same place, lit from elsewhere: a unit direction that is not the usual one.
+        expect(Math.hypot(...low)).toBeCloseTo(1, 6);
+        expect(Math.hypot(low[0] - usual[0], low[1] - usual[1], low[2] - usual[2])).toBeGreaterThan(0.5);
+        // A shot that names only one of the two keeps the usual other, and the shots that name none are untouched.
+        data.shots.shots.drop.sun = { height: 10 };
+        planetDirector.useLoaded({ base: "bar://pack/planets/", data, placements, planets: [] });
+        expect(sunAt("drop")).not.toEqual(low);
+        expect(sunAt("overview")).toEqual(usual);
+    });
+
+    it("refuses a shot whose sun is not a height and a bearing", () => {
+        const bad = (sun: unknown) => {
+            const data = sceneData();
+            (data.shots.shots.drop as { sun?: unknown }).sun = sun;
+            return validate(data);
+        };
+        expect(bad({ height: 12, bearing: 70 })).toEqual([]);
+        expect(bad({ height: 12 })).toEqual([]);
+        expect(bad({ height: 120 })).toHaveLength(1);
+        expect(bad({ bearing: "west" })).toHaveLength(1);
+        expect(bad(12)).toHaveLength(1);
+    });
+
     it("cuts straight to a placement", () => {
         planetDirector.show({ shot: "overview", body: "camp", site: "m2" }, { cut: true });
 

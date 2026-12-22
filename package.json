@@ -2,7 +2,7 @@
     "name": "bar-lobby",
     "desktopName": "bar-lobby.desktop",
     "type": "module",
-    "version": "0.17.2",
+    "version": "0.18.0",
     "private": true,
     "description": "Lobby client for the RTS game Beyond All Reason",
     "author": "The BAR Lobby Authors",
