@@ -37,8 +37,7 @@ SPDX-License-Identifier: MIT
  * It doesn't work out of the box and the types were messed up, since it was just one file it was
  * easiest to just copy and clean up. MIT license, so safe to do.
  */
-import { computed, defineComponent, PropType, ref } from "vue";
-import { useDebounceFn } from "@vueuse/core";
+import { computed, defineComponent, onBeforeUnmount, PropType, ref } from "vue";
 
 export const fieldType = ["search", "text"];
 export type FieldType = (typeof fieldType)[number];
@@ -88,17 +87,33 @@ export default defineComponent({
             return res;
         });
         const showClearIcon = computed(() => !!(props.clearIcon && props.modelValue.length > 0));
-        const debouncedEmit = useDebounceFn((value: string) => emit("update:modelValue", value), 200) as ReturnType<typeof useDebounceFn>;
+        let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+
+        function cancelDebounce() {
+            if (debounceTimer !== undefined) {
+                clearTimeout(debounceTimer);
+                debounceTimer = undefined;
+            }
+        }
 
         function clear() {
-            // TODO: Not supported until we upgrade to @vueuse/core v14
-            // debouncedEmit.cancel();
+            cancelDebounce();
+            if (inputRef.value) {
+                inputRef.value.value = "";
+            }
             emit("update:modelValue", "");
         }
 
         function onInput(e: Event) {
-            debouncedEmit((e.target as HTMLInputElement).value);
+            const value = (e.target as HTMLInputElement).value;
+            cancelDebounce();
+            debounceTimer = setTimeout(() => {
+                debounceTimer = undefined;
+                emit("update:modelValue", value);
+            }, 200);
         }
+
+        onBeforeUnmount(cancelDebounce);
 
         function onKeydown(e: KeyboardEvent) {
             if (e.defaultPrevented) return; // Some components might handle this already
@@ -106,8 +121,7 @@ export default defineComponent({
                 e.preventDefault();
                 clear();
                 if (props.blurOnEsc) {
-                    const el = inputRef.value as HTMLInputElement;
-                    el.blur();
+                    inputRef.value?.blur();
                 }
             }
         }
