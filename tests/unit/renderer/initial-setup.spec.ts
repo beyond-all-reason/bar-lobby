@@ -86,7 +86,7 @@ vi.mock("@renderer/store/maps.store", () => ({
     syncMapsMetadata: async () => waitFor("sync"),
     fetchMissingMapImages: vi.fn(),
 }));
-vi.mock("@renderer/store/replays.store", () => ({ initReplaysStore: vi.fn() }));
+vi.mock("@renderer/logic/replays", () => ({ initReplaysLogic: vi.fn() }));
 vi.mock("@renderer/store/db", () => ({
     initDb: vi.fn(),
     db: { maps: { filter: () => ({ count: async () => setup.installedMaps }) } },
