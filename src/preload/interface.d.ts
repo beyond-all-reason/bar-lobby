@@ -10,6 +10,7 @@ import type {
     EngineApi,
     GameApi,
     InfoApi,
+    LegalApi,
     LogApi,
     MainWindowApi,
     MapsApi,
@@ -48,6 +49,7 @@ declare global {
         steam: SteamApi;
         tachyon: TachyonApi;
         teamGame: TeamGameApi;
+        legal: LegalApi;
         log: LogApi;
         autoUpdater: AutoUpdaterApi;
         barNavigation: BarNavigationApi;

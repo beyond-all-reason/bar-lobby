@@ -1,6 +1,13 @@
 {
     "lobby": {
         "logic": {
+            "legal": {
+                "failures": {
+                    "loadFailed": "The documents you need to accept couldn't be loaded.",
+                    "invalidDocument": "This document has changed. Restart the client to see the current version.",
+                    "saveFailed": "Your answer couldn't be saved. Try again."
+                }
+            },
             "teamGame": {
                 "failures": {
                     "devModeOnly": "Dev mode only.",
@@ -201,7 +208,8 @@
                 "steamRejected": "The server didn't accept your Steam sign-in. You can still play offline.",
                 "steamBanned": "This Steam account can't sign in to this server. You can still play offline.",
                 "steamNotOwned": "This Steam account doesn't own the game, so it can't sign in. You can still play offline.",
-                "steamApiUnavailable": "The server can't reach Steam right now. Try again in a few minutes. You can still play offline."
+                "steamApiUnavailable": "The server can't reach Steam right now. Try again in a few minutes. You can still play offline.",
+                "documentsDeclined": "You need to accept the Terms of Service and Code of Conduct to go online. You can still play offline."
             }
         },
         "library": {
@@ -1030,6 +1038,28 @@
                 "devlogEntry": {
                     "title": "Devlog Title",
                     "description": "Devlog Description"
+                },
+                "firstLaunch": {
+                    "progress": "Step {step} of {total}",
+                    "back": "Back",
+                    "menuSound": "Sound in the menus",
+                    "gameSound": "Sound in the game",
+                    "signingIn": "Signing in through Steam…",
+                    "linkTitle": "Your Account",
+                    "linkBody": "Already have a BAR account? Link it to your Steam account, so that both are one account. You can also do this later in the settings.",
+                    "link": "Link a BAR Account"
+                },
+                "legal": {
+                    "titles": {
+                        "eula": "End User License Agreement",
+                        "tos": "Terms of Service",
+                        "coc": "Code of Conduct"
+                    },
+                    "accept": "I Accept",
+                    "notNow": "Not Now",
+                    "updated": "This document has changed since you last accepted it.",
+                    "otherLanguage": "This document isn't available in your language yet.",
+                    "neededOnline": "You need to accept this to go online. You can still play offline without it."
                 },
                 "initialSetup": {
                     "title": "Initial Setup",

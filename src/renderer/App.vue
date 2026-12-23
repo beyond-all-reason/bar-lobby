@@ -72,6 +72,7 @@ SPDX-License-Identifier: MIT
         <ReportUserModal />
         <RejoinBattleModal v-model="tachyonStore.rejoinModalOpen" />
         <AccountLinkModal />
+        <OnlineDocumentsModal />
     </div>
     <Error />
 </template>
@@ -103,6 +104,7 @@ import PromptContainer from "@renderer/components/prompts/PromptContainer.vue";
 import LogInConfirmationModal from "@renderer/components/misc/LogInConfirmationModal.vue";
 import ReportUserModal from "@renderer/components/user/ReportUserModal.vue";
 import RejoinBattleModal from "@renderer/components/battle/RejoinBattleModal.vue";
+import OnlineDocumentsModal from "@renderer/components/misc/OnlineDocumentsModal.vue";
 import AccountLinkModal from "@renderer/components/misc/AccountLinkModal.vue";
 import BattleResultsModal from "@renderer/components/battle/results/BattleResultsModal.vue";
 

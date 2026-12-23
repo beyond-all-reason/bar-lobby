@@ -30,13 +30,14 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-import { onActivated, ref } from "vue";
+import { onActivated, ref, watch } from "vue";
 import { type TranslationKey, useTypedI18n } from "@renderer/i18n";
 import type { AuthLossReason } from "@shared/auth";
 
 import Loader from "@renderer/components/common/Loader.vue";
 import { useRouter } from "vue-router";
 import { connectionLogic } from "@renderer/logic/connection";
+import { OnlineDocumentsDeclinedError } from "@renderer/logic/legal";
 import { connectionStore } from "@renderer/store/connection.store";
 import { brandingLogic } from "@renderer/logic/branding";
 
@@ -57,12 +58,25 @@ const lossReasonKeys = {
 const connecting = ref(false);
 const error = ref<string>();
 
+async function enter() {
+    const redirect = router.currentRoute.value.query.redirect as string | undefined;
+    await router.replace(redirect || "/play");
+}
+
+// The session being restored can also arrive while this is on screen. A login from here moves on by itself, and
+// this view is kept alive behind the others.
+watch(
+    () => connectionStore.isAuthenticated,
+    (authenticated) => {
+        if (authenticated && !connecting.value && router.currentRoute.value.path === "/") void enter();
+    }
+);
+
 onActivated(async () => {
-    // The store restores a previous session before the UI mounts, so there is
-    // nothing to log in to here.
+    // A previous session has usually been restored by now, so there is nothing to
+    // log in to here.
     if (connectionStore.isAuthenticated) {
-        const redirect = router.currentRoute.value.query.redirect as string | undefined;
-        await router.replace(redirect || "/play");
+        await enter();
 
         return;
     }
@@ -84,6 +98,10 @@ async function login() {
         const redirect = router.currentRoute.value.query.redirect as string | undefined;
         router.push(redirect || "/play");
     } catch (e) {
+        if (e instanceof OnlineDocumentsDeclinedError) {
+            error.value = t("lobby.views.index.documentsDeclined");
+            return;
+        }
         console.error(e);
         const reason = connectionStore.authLossReason;
         error.value = reason && reason in lossReasonKeys ? t(lossReasonKeys[reason as keyof typeof lossReasonKeys]) : (e as Error).message;

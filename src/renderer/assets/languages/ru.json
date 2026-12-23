@@ -3806,6 +3806,13 @@
     },
     "lobby": {
         "logic": {
+            "legal": {
+                "failures": {
+                    "loadFailed": null,
+                    "invalidDocument": null,
+                    "saveFailed": null
+                }
+            },
             "teamGame": {
                 "failures": {
                     "devModeOnly": null,
@@ -4006,7 +4013,8 @@
                 "steamRejected": null,
                 "steamBanned": null,
                 "steamNotOwned": null,
-                "steamApiUnavailable": null
+                "steamApiUnavailable": null,
+                "documentsDeclined": null
             }
         },
         "library": {
@@ -4835,6 +4843,28 @@
                 "devlogEntry": {
                     "title": null,
                     "description": null
+                },
+                "firstLaunch": {
+                    "progress": null,
+                    "back": null,
+                    "menuSound": null,
+                    "gameSound": null,
+                    "signingIn": null,
+                    "linkTitle": null,
+                    "linkBody": null,
+                    "link": null
+                },
+                "legal": {
+                    "titles": {
+                        "eula": null,
+                        "tos": null,
+                        "coc": null
+                    },
+                    "accept": null,
+                    "notNow": null,
+                    "updated": null,
+                    "otherLanguage": null,
+                    "neededOnline": null
                 },
                 "initialSetup": {
                     "title": null,

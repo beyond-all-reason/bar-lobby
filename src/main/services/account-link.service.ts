@@ -35,10 +35,10 @@ function reasonOf(error: unknown): LinkErrorCode {
 }
 
 async function status(): Promise<LinkStatus> {
-    const linked = accountService.isLinked(getLobbyServer());
-    if (!authService.hasSteamSession()) return { supported: false, linked };
+    const known = { linked: accountService.isLinked(getLobbyServer()), offered: accountService.wasLinkPromptShown() };
+    if (!authService.hasSteamSession()) return { supported: false, ...known };
 
-    return { supported: canLink(await fetchAuthorizationServerMetadata()), linked };
+    return { supported: canLink(await fetchAuthorizationServerMetadata()), ...known };
 }
 
 // The Steam session can outlive its token when renewal keeps failing, and an empty one only comes back as a 401.

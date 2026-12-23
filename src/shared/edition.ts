@@ -89,6 +89,9 @@ export function editionFeatures(edition: Edition) {
         customContent: true,
         // The Steamworks API: Steam identity and auth tickets. Nothing else loads the Steam library.
         steamApi: edition === "steam",
+        // The client asks for the EULA itself. Once Steam is confirmed to show it before launching, this becomes
+        // `edition === "standalone"`.
+        showEula: true as boolean,
     } as const;
 }
 
