@@ -144,6 +144,17 @@ describe("a conversation stepped through", () => {
         expect(conversation.said.value).toBeUndefined();
     });
 
+    it("moves on by itself once a line has been heard, and stays on its last line", () => {
+        const conversation = useSpokenLines(lines);
+        conversation.heardOut();
+        expect(conversation.said.value?.line).toBe("Second sample line.");
+
+        conversation.heardOut();
+        conversation.heardOut();
+        expect(conversation.said.value?.line).toBe("Third sample line.");
+        expect(conversation.over.value).toBe(false);
+    });
+
     it("is over when skipped, whichever line was being said", () => {
         const conversation = useSpokenLines(lines);
         conversation.next();

@@ -174,6 +174,26 @@ describe("the briefing's conversation", () => {
         expect(screen.findAll(".ui-speaker .other").map((other) => other.classes().includes("is-speaking"))).toEqual([false, false, true]);
     });
 
+    it("shows the next line by itself once a line's sound has played to its end", async () => {
+        vi.useFakeTimers();
+        try {
+            onShow("mission01", "briefing");
+            const screen = show(BriefingScreen);
+            expect(speaker(screen)).toEqual(COMMANDER);
+
+            const ended = sound.play.mock.calls[0][1] as () => void;
+            ended();
+            await vi.runAllTimersAsync();
+            expect(speaker(screen)).toEqual(SCOUT);
+
+            // The scout's line has no sound, so it waits for the player.
+            await vi.runAllTimersAsync();
+            expect(speaker(screen)).toEqual(SCOUT);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("does on a click of NEXT LINE what Space does", async () => {
         onShow("mission01", "briefing");
         const screen = show(BriefingScreen);
@@ -196,7 +216,7 @@ describe("the briefing's conversation", () => {
         const screen = show(BriefingScreen);
         await press("Space");
         await press("Space");
-        expect(sound.play.mock.calls).toEqual([[LINE_1], ["bar://sample/line-03.ogg"]]);
+        expect(sound.play.mock.calls.map(([url]) => url)).toEqual([LINE_1, "bar://sample/line-03.ogg"]);
         sound.stop.mockClear();
 
         await press("Space");
@@ -251,7 +271,7 @@ describe("the briefing's conversation", () => {
     it("skips the conversation on B, stopping the sound bite, and keeps the rest", async () => {
         onShow("mission01", "briefing");
         const screen = show(BriefingScreen);
-        expect(sound.play.mock.calls).toEqual([[LINE_1]]);
+        expect(sound.play.mock.calls.map(([url]) => url)).toEqual([LINE_1]);
         sound.stop.mockClear();
 
         const event = await press("B");
@@ -419,7 +439,7 @@ describe("the debrief's conversation", () => {
         const screen = show(DebriefScreen);
         await flushPromises();
         expect(speaker(screen)).toEqual(WON);
-        expect(sound.play.mock.calls).toEqual([[DEBRIEF_LINE_1]]);
+        expect(sound.play.mock.calls.map(([url]) => url)).toEqual([DEBRIEF_LINE_1]);
 
         const event = await press("Space");
         expect(event.defaultPrevented).toBe(true);

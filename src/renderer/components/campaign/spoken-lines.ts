@@ -61,6 +61,10 @@ export function useSpokenLines(lines: MaybeRefOrGetter<readonly SpokenLine[] | u
         heard,
         /** Which line is being said, from 0. */
         at,
+        /** Moves on by itself once a line has been heard. The last line stays until the player moves on. */
+        heardOut() {
+            if (at.value + 1 < all.value.length) step.value = at.value + 1;
+        },
         /** The conversation has been said to its end, or skipped. */
         over: readonly(over),
         /** To the next line. Past the last line the conversation is over: false then, and nothing more is said. */

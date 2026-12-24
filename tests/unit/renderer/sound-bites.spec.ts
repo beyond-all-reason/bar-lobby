@@ -70,6 +70,15 @@ describe("sound bites", () => {
         expect(made).toHaveLength(1);
         expect(made[0].stop).toHaveBeenCalledTimes(1);
     });
+
+    it("says when a sound has played to its end", () => {
+        const ended = vi.fn();
+        soundBites.play(FIRST, ended);
+        expect(ended).not.toHaveBeenCalled();
+
+        (made[0].options.onend as () => void)();
+        expect(ended).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe("useSoundBite", () => {
@@ -125,5 +134,38 @@ describe("useSoundBite", () => {
         screen.unmount();
 
         expect(made[0].stop).toHaveBeenCalledTimes(1);
+    });
+
+    it("says a sound has ended after a pause, unless something else is on show or the screen is left by then", async () => {
+        vi.useFakeTimers();
+        const ended = vi.fn();
+        const screen = mount(
+            defineComponent({
+                setup() {
+                    useSoundBite(url, shown, ended);
+                    return () => h("div");
+                },
+            })
+        );
+        const finish = () => (made[made.length - 1].options.onend as () => void)();
+
+        url.value = FIRST;
+        await nextTick();
+        finish();
+        expect(ended).not.toHaveBeenCalled();
+        vi.runAllTimers();
+        expect(ended).toHaveBeenCalledTimes(1);
+
+        finish();
+        shown.value = 1;
+        await nextTick();
+        vi.runAllTimers();
+        expect(ended).toHaveBeenCalledTimes(1);
+
+        finish();
+        screen.unmount();
+        vi.runAllTimers();
+        expect(ended).toHaveBeenCalledTimes(1);
+        vi.useRealTimers();
     });
 });

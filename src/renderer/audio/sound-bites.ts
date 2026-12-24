@@ -17,14 +17,17 @@ function stop() {
 }
 
 export const soundBites = {
-    /** Plays the sound at this URL in place of the one playing. Nothing plays with the sound effects volume at zero. */
-    play(url: string) {
+    /**
+     * Plays the sound at this URL in place of the one playing, and calls `ended` when it has played to its end.
+     * Nothing plays with the sound effects volume at zero.
+     */
+    play(url: string, ended?: () => void) {
         stop();
         const volume = settingsStore.sfxVolume / 100;
         if (!(volume > 0)) return;
         // Said outright: main encodes a file's whole path into its URL, which is not where the format is looked for.
         const format = /\.([A-Za-z0-9]+)$/.exec(url)?.[1].toLowerCase();
-        playing = new Howl({ src: [url], format: format ? [format] : undefined, html5: true, volume: Math.min(1, volume) });
+        playing = new Howl({ src: [url], format: format ? [format] : undefined, html5: true, volume: Math.min(1, volume), onend: ended });
         playing.play();
     },
     stop,

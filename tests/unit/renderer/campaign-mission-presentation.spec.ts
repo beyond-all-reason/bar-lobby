@@ -181,7 +181,7 @@ describe("the briefing of a mission the pack has everything for", () => {
     it("plays each line's sound bite as the line is shown, and stops it when the line changes", async () => {
         onShow("mission01", "briefing");
         const screen = show(BriefingScreen);
-        expect(sound.play.mock.calls).toEqual([[LINE_1]]);
+        expect(sound.play.mock.calls.map(([url]) => url)).toEqual([LINE_1]);
 
         // The second line has no sound: the first is stopped and nothing is played.
         await button(screen, "Next line").trigger("click");
@@ -189,12 +189,12 @@ describe("the briefing of a mission the pack has everything for", () => {
         expect(sound.stop).toHaveBeenCalledTimes(1);
 
         await button(screen, "Next line").trigger("click");
-        expect(sound.play.mock.calls).toEqual([[LINE_1], [LINE_3]]);
+        expect(sound.play.mock.calls.map(([url]) => url)).toEqual([LINE_1, LINE_3]);
 
         // After the last line the conversation is over: its sound is stopped, and the first line is not said again.
         sound.stop.mockClear();
         await button(screen, "Next line").trigger("click");
-        expect(sound.play.mock.calls).toEqual([[LINE_1], [LINE_3]]);
+        expect(sound.play.mock.calls.map(([url]) => url)).toEqual([LINE_1, LINE_3]);
         expect(sound.stop).toHaveBeenCalledTimes(1);
         expect(screen.find(".ui-speaker").exists()).toBe(false);
     });
@@ -317,7 +317,7 @@ describe("the debrief", () => {
         expect(screen.find(".report .heading").text()).toBe("Battle report");
         expect(screen.find(".report .label").text()).toBe("After the assault");
         expect(screen.find(".leader").exists()).toBe(true);
-        expect(sound.play.mock.calls).toEqual([[DEBRIEF_LINE_1]]);
+        expect(sound.play.mock.calls.map(([url]) => url)).toEqual([DEBRIEF_LINE_1]);
 
         // The battle report is tied to the site's mark only while the scene has one to be seen.
         marked.scene.mark = null;
