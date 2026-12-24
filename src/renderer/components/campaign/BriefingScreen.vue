@@ -17,9 +17,9 @@ speaker's portrait, its sound bite and maybe a picture that takes the intel pict
 the objectives; the intel picture and its caption; and the units the mission introduces. `lines` given as an input
 are said in place of the pack's.
 
-NEXT LINE (Space) steps through the lines. After the last line, or on SKIP BRIEFING (B), the conversation is over: the
-speaker and those two hints go, the sound stops, and the rest stays until the mission is started. LOG (L) lists the
-lines shown so far, and stays once the conversation is over, with every line of it (see ConversationControls, which
+NEXT LINE (Space) steps through the lines; one with a sound bite is followed by the next by itself, but for the last.
+After the last line, or on SKIP BRIEFING (B), the conversation is over: the speaker and those two hints go, the sound
+stops, and the rest stays until the mission is started. LOG (L) lists the lines shown so far, and stays once the conversation is over, with every line of it (see ConversationControls, which
 draws the hints and takes the keys). Structure only; every value is a token.
 -->
 
@@ -37,6 +37,7 @@ draws the hints and takes the keys). Structure only; every value is a token.
             its last line, as the log is the only place the conversation can be read again.
             -->
             <ConversationControls
+                ref="controls"
                 v-if="heard.length"
                 :key="onShow?.id"
                 :lines="heard"
@@ -163,10 +164,13 @@ watch(
     () => onShow.value?.id,
     () => conversation.restart()
 );
-// The line's sound bite plays while the line is on show, and stops with it.
+// The line's sound bite plays while the line is on show, and stops with it. Heard to its end, the next line
+// follows, unless the log is open.
+const controls = ref<InstanceType<typeof ConversationControls>>();
 useSoundBite(
     () => spoken.value?.soundUrl,
-    () => conversation.at.value
+    () => conversation.at.value,
+    () => !controls.value?.logOpen && conversation.nextUnlessLast()
 );
 
 const objectives = computed(() => (briefing.value?.objectives ?? []).map((text) => ({ text })));

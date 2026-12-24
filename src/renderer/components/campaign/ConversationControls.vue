@@ -77,6 +77,7 @@ const emit = defineEmits<{ next: []; skip: [] }>();
 const { t } = useTypedI18n();
 
 const logOpen = ref(false);
+defineExpose({ logOpen });
 const list = ref<HTMLElement>();
 
 // Opened, the log shows its latest line and takes the keyboard, so the arrow keys scroll it.

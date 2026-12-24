@@ -7,9 +7,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
 
 // A stand-in for the player: no sound is made, only what was asked of it is kept.
-const { made } = vi.hoisted(() => ({ made: [] as { options: Record<string, unknown>; play: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; unload: ReturnType<typeof vi.fn> }[] }));
+const { made } = vi.hoisted(() => ({
+    made: [] as { options: Record<string, unknown>; once: ReturnType<typeof vi.fn>; play: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; unload: ReturnType<typeof vi.fn> }[],
+}));
 vi.mock("howler", () => ({
     Howl: class {
+        once = vi.fn();
         play = vi.fn();
         stop = vi.fn();
         unload = vi.fn();
@@ -70,6 +73,19 @@ describe("sound bites", () => {
         expect(made).toHaveLength(1);
         expect(made[0].stop).toHaveBeenCalledTimes(1);
     });
+});
+
+const finish = (sound: (typeof made)[number]) => sound.once.mock.calls[0][1]();
+
+it("reports the end of the sound playing, and not of one already replaced", () => {
+    const ended = vi.fn();
+    soundBites.play(FIRST, ended);
+    soundBites.play(SECOND, ended);
+
+    finish(made[0]);
+    expect(ended).not.toHaveBeenCalled();
+    finish(made[1]);
+    expect(ended).toHaveBeenCalledTimes(1);
 });
 
 describe("useSoundBite", () => {

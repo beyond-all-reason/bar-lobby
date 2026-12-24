@@ -10,7 +10,7 @@
 
 import path from "path";
 import { flushPromises, mount } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { defineComponent, h, type Component } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { readMissionPresentations } from "@main/config/mission-presentation";
@@ -174,6 +174,34 @@ describe("the briefing's conversation", () => {
         expect(screen.findAll(".ui-speaker .other").map((other) => other.classes().includes("is-speaking"))).toEqual([false, false, true]);
     });
 
+    it("shows the next line by itself a moment after a sound ends, but not with the log open or once the player has moved on", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        onTestFinished(() => void vi.useRealTimers());
+        withPack((mission) => {
+            mission.briefing!.frames[1].sound = "bar://sample/line-02.ogg";
+        });
+        onShow("mission01", "briefing");
+        const screen = show(BriefingScreen);
+        const heardOut = async () => {
+            sound.play.mock.lastCall![1]();
+            await vi.runAllTimersAsync();
+        };
+
+        await press("L");
+        await heardOut();
+        expect(speaker(screen)).toEqual(COMMANDER);
+
+        await press("L");
+        await heardOut();
+        expect(speaker(screen)).toEqual(SCOUT);
+
+        // Moved on during the pause: the pause is over with the line.
+        sound.play.mock.lastCall![1]();
+        await press("Space");
+        await vi.runAllTimersAsync();
+        expect(speaker(screen)).toEqual(ENGINEER);
+    });
+
     it("does on a click of NEXT LINE what Space does", async () => {
         onShow("mission01", "briefing");
         const screen = show(BriefingScreen);
@@ -196,7 +224,7 @@ describe("the briefing's conversation", () => {
         const screen = show(BriefingScreen);
         await press("Space");
         await press("Space");
-        expect(sound.play.mock.calls).toEqual([[LINE_1], ["bar://sample/line-03.ogg"]]);
+        expect(sound.play.mock.calls.map(([url]) => url)).toEqual([LINE_1, "bar://sample/line-03.ogg"]);
         sound.stop.mockClear();
 
         await press("Space");
@@ -251,7 +279,7 @@ describe("the briefing's conversation", () => {
     it("skips the conversation on B, stopping the sound bite, and keeps the rest", async () => {
         onShow("mission01", "briefing");
         const screen = show(BriefingScreen);
-        expect(sound.play.mock.calls).toEqual([[LINE_1]]);
+        expect(sound.play.mock.calls.map(([url]) => url)).toEqual([LINE_1]);
         sound.stop.mockClear();
 
         const event = await press("B");
@@ -419,7 +447,7 @@ describe("the debrief's conversation", () => {
         const screen = show(DebriefScreen);
         await flushPromises();
         expect(speaker(screen)).toEqual(WON);
-        expect(sound.play.mock.calls).toEqual([[DEBRIEF_LINE_1]]);
+        expect(sound.play.mock.calls.map(([url]) => url)).toEqual([DEBRIEF_LINE_1]);
 
         const event = await press("Space");
         expect(event.defaultPrevented).toBe(true);

@@ -144,6 +144,13 @@ describe("a conversation stepped through", () => {
         expect(conversation.said.value).toBeUndefined();
     });
 
+    it("stays on its last line when asked for the next one only if there is one", () => {
+        const conversation = useSpokenLines(lines);
+        for (let i = 0; i < 3; i++) conversation.nextUnlessLast();
+        expect(conversation.said.value?.line).toBe("Third sample line.");
+        expect(conversation.over.value).toBe(false);
+    });
+
     it("is over when skipped, whichever line was being said", () => {
         const conversation = useSpokenLines(lines);
         conversation.next();
