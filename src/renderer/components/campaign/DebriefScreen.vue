@@ -13,8 +13,8 @@ hints and takes the keys); the results keep it, with every line, once the conver
 
 The conversation and the battle report are the pack's presentation material for the mission (see
 @shared/mission-presentation), each drawn only when the pack has it; a line's own picture takes the battle report's
-place while the line is said, and its sound bite plays while it is on show. `lines` given as an input are said in
-place of the pack's. With nothing to tell and no report, the screen draws nothing and goes straight on to the
+place while the line is said, and its sound bite plays while it is on show, after which the next line follows by
+itself. `lines` given as an input are said in place of the pack's. With nothing to tell and no report, the screen draws nothing and goes straight on to the
 results, which stand on the same view. Structure only; every value is a token.
 -->
 
@@ -36,6 +36,7 @@ results, which stand on the same view. Structure only; every value is a token.
             </Transition>
 
             <ConversationControls
+                ref="controls"
                 :lines="heard"
                 :skip-label="t('lobby.campaignFlow.skipToResults')"
                 @next="nextLine"
@@ -89,11 +90,13 @@ const debrief = computed(() => presentation.value?.debrief);
 
 const conversation = useSpokenLines(() => props.lines ?? debrief.value?.lines);
 const { said, spoken, heard } = conversation;
-// The line's sound bite plays while the line is on show, and stops with it. Heard to its end, the next line follows.
+// The line's sound bite plays while the line is on show, and stops with it. Heard to its end, the next line
+// follows, unless the log is open.
+const controls = ref<InstanceType<typeof ConversationControls>>();
 useSoundBite(
     () => spoken.value?.soundUrl,
     () => conversation.at.value,
-    () => conversation.heardOut()
+    () => !controls.value?.logOpen && conversation.nextUnlessLast()
 );
 
 // The picture at the bottom left: the one that goes with the line being said, or else the pack's battle report

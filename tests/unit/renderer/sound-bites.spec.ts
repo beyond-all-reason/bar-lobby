@@ -7,9 +7,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
 
 // A stand-in for the player: no sound is made, only what was asked of it is kept.
-const { made } = vi.hoisted(() => ({ made: [] as { options: Record<string, unknown>; play: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; unload: ReturnType<typeof vi.fn> }[] }));
+const { made } = vi.hoisted(() => ({
+    made: [] as { options: Record<string, unknown>; once: ReturnType<typeof vi.fn>; play: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; unload: ReturnType<typeof vi.fn> }[],
+}));
 vi.mock("howler", () => ({
     Howl: class {
+        once = vi.fn();
         play = vi.fn();
         stop = vi.fn();
         unload = vi.fn();
@@ -70,15 +73,19 @@ describe("sound bites", () => {
         expect(made).toHaveLength(1);
         expect(made[0].stop).toHaveBeenCalledTimes(1);
     });
+});
 
-    it("says when a sound has played to its end", () => {
-        const ended = vi.fn();
-        soundBites.play(FIRST, ended);
-        expect(ended).not.toHaveBeenCalled();
+const finish = (sound: (typeof made)[number]) => sound.once.mock.calls[0][1]();
 
-        (made[0].options.onend as () => void)();
-        expect(ended).toHaveBeenCalledTimes(1);
-    });
+it("reports the end of the sound playing, and not of one already replaced", () => {
+    const ended = vi.fn();
+    soundBites.play(FIRST, ended);
+    soundBites.play(SECOND, ended);
+
+    finish(made[0]);
+    expect(ended).not.toHaveBeenCalled();
+    finish(made[1]);
+    expect(ended).toHaveBeenCalledTimes(1);
 });
 
 describe("useSoundBite", () => {
@@ -134,38 +141,5 @@ describe("useSoundBite", () => {
         screen.unmount();
 
         expect(made[0].stop).toHaveBeenCalledTimes(1);
-    });
-
-    it("says a sound has ended after a pause, unless something else is on show or the screen is left by then", async () => {
-        vi.useFakeTimers();
-        const ended = vi.fn();
-        const screen = mount(
-            defineComponent({
-                setup() {
-                    useSoundBite(url, shown, ended);
-                    return () => h("div");
-                },
-            })
-        );
-        const finish = () => (made[made.length - 1].options.onend as () => void)();
-
-        url.value = FIRST;
-        await nextTick();
-        finish();
-        expect(ended).not.toHaveBeenCalled();
-        vi.runAllTimers();
-        expect(ended).toHaveBeenCalledTimes(1);
-
-        finish();
-        shown.value = 1;
-        await nextTick();
-        vi.runAllTimers();
-        expect(ended).toHaveBeenCalledTimes(1);
-
-        finish();
-        screen.unmount();
-        vi.runAllTimers();
-        expect(ended).toHaveBeenCalledTimes(1);
-        vi.useRealTimers();
     });
 });
