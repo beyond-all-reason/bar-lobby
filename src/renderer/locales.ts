@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-export const LOCALES = ["cs", "de", "en", "fr", "ru", "zh", "dev"] as const;
+export const LOCALES = ["cs", "de", "en", "fr", "ru", "tr", "zh", "dev"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 

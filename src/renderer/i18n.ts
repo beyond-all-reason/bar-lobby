@@ -9,6 +9,7 @@ import csTranslation from "@renderer/assets/languages/cs.json";
 import deTranslation from "@renderer/assets/languages/de.json";
 import frTranslation from "@renderer/assets/languages/fr.json";
 import ruTranslation from "@renderer/assets/languages/ru.json";
+import trTranslation from "@renderer/assets/languages/tr.json";
 import zhTranslation from "@renderer/assets/languages/zh.json";
 import devTranslation from "@renderer/assets/languages/dev.json";
 import { settingsStore } from "@renderer/store/settings.store";
@@ -42,6 +43,7 @@ const messages: Record<Locale, MessageSchema> = {
     de: deTranslation as unknown as MessageSchema,
     fr: frTranslation as unknown as MessageSchema,
     ru: ruTranslation as unknown as MessageSchema,
+    tr: trTranslation as unknown as MessageSchema,
     zh: zhTranslation as unknown as MessageSchema,
     dev: devTranslation as unknown as MessageSchema,
 };
