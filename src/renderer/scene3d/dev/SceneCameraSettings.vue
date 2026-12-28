@@ -117,6 +117,17 @@ back to its file's look.
                             />
                         </label>
                     </div>
+                    <SettingRow
+                        :name="say('camera.parallax')"
+                        :hint="say('camera.parallaxHint')"
+                        :changed="planetTuning.parallax !== PARALLAX_STRENGTH"
+                        :modelValue="Math.round(planetTuning.parallax * 100000) / 100"
+                        :min="0"
+                        :max="4"
+                        :step="0.05"
+                        data-look="parallax"
+                        @update:modelValue="(to: number) => (planetTuning.parallax = to / 1000)"
+                    />
                 </section>
 
                 <!-- The look of the planet on show: how tall its ground stands and its air, live. Not part of a style. -->
@@ -252,6 +263,7 @@ import MoveCharts from "@renderer/scene3d/dev/MoveCharts.vue";
 import SettingRow from "@renderer/scene3d/dev/SettingRow.vue";
 import { say } from "@renderer/scene3d/dev/text";
 import { planetDirector } from "@renderer/scene3d/director";
+import { PARALLAX_STRENGTH } from "@renderer/scene3d/parallax";
 import { planetTuning } from "@renderer/scene3d/planetTuning";
 import { skyColour, skyHue } from "@renderer/scene3d/stage/planet/atmosphere";
 import { CLOUD_DETAIL } from "@renderer/scene3d/stage/planet/cloudDetail";
@@ -938,6 +950,7 @@ function restore() {
     planetTuning.clouds = true;
     planetTuning.cloudDetail = true;
     planetTuning.cloudHeight = null;
+    planetTuning.parallax = PARALLAX_STRENGTH;
 }
 
 async function copy() {

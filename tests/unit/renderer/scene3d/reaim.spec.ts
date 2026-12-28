@@ -4,7 +4,8 @@
 
 // A move re-aimed while the camera is in flight: the player asked for another place before the camera had reached
 // the last one. The new move carries on from what is on screen, so nothing jumps: not the camera, not the light, and
-// not the planet under the camera.
+// not the planet under the camera. A camera re-aimed at speed sheds that speed over a moment instead of stopping
+// dead, and the faster-than-light it was in winds down instead of being cut.
 
 import { beforeEach, describe, expect, it } from "vitest";
 import { planetDirector } from "@renderer/scene3d/director";
@@ -82,12 +83,71 @@ describe("a move re-aimed in flight", () => {
         expect(after.turns).toEqual(before.turns);
         expect(apart(after.camera.pos, before.camera.pos)).toBeLessThan(1e-9);
         expect(degreesApart(after.sun, before.sun)).toBeLessThan(0.01);
-        // A move round one planet has no faster-than-light: it does not go back into it.
+        // A move round one planet has no faster-than-light: it does not go back into it. Running on as it sheds its
+        // speed, the camera keeps off the ground.
         let ftl = 0;
-        for (let i = 0; i < 8000 && report().phase !== "arrived"; i++) ftl = Math.max(ftl, planetDirector.frame(1 / 30)!.camera.ftl);
+        let lowest = Infinity;
+        for (let i = 0; i < 8000 && report().phase !== "arrived"; i++) {
+            const camera = planetDirector.frame(1 / 30)!.camera;
+            ftl = Math.max(ftl, camera.ftl);
+            lowest = Math.min(lowest, apart(camera.pos, [5000, 0, 0]));
+        }
         expect(ftl).toBe(0);
+        expect(lowest).toBeGreaterThan(1.5);
         expect(report().to).toEqual(farOther);
         expect(drawn().site).toBe("beta/b2");
+    });
+
+    it.each(["curves", "flyto"])("turns back at the height of faster-than-light without a jump, in the %s style", (style) => {
+        load(style);
+        planetDirector.show(landing, { cut: true });
+        planetDirector.show(far);
+        let camera = drawn().camera;
+        for (let i = 0; i < 8000 && camera.ftl < 0.99; i++) camera = planetDirector.frame(1 / 30)!.camera;
+        const speed = camera.speed;
+
+        // Back to the place it has just left: the player leaving the campaign mid-trip.
+        planetDirector.show(landing);
+
+        const frames = [camera];
+        for (let i = 0; i < 8000 && report().phase !== "arrived"; i++) frames.push(planetDirector.frame(1 / 30)!.camera);
+        // The last frame is the camera at rest, drawn on a clock of its own.
+        const moving = frames.slice(0, -1);
+        const view = (c: typeof camera) => {
+            const look = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]];
+            return look.map((x) => x / Math.hypot(...look));
+        };
+        for (let i = 1; i < moving.length; i++) {
+            const [a, b] = [moving[i - 1], moving[i]];
+            // Its speed changes by a little each frame (the lens kick goes with it), and so do where it looks, its
+            // lens and the effect. The effects' clock runs straight on.
+            expect(apart(b.vel, a.vel)).toBeLessThan(0.25 * speed);
+            expect(degreesApart(view(b), view(a))).toBeLessThan(6);
+            expect(Math.abs(b.fov - a.fov)).toBeLessThan(1);
+            expect(Math.abs(b.ftl - a.ftl)).toBeLessThan(0.15);
+            expect(b.t - a.t).toBeCloseTo(1 / 30, 9);
+        }
+        // The effect winds down from where it stood, before anything the trip back does with it.
+        for (let i = 1; i <= 5; i++) expect(moving[i].ftl).toBeLessThan(moving[i - 1].ftl);
+        expect(report().to).toEqual(landing);
+    });
+
+    it("turns to the place now asked for while it gathers speed, and is there sooner than a whole trip", () => {
+        load("flyto");
+        planetDirector.show(far, { cut: true });
+        planetDirector.show(landing);
+        const whole = planetDirector.shownMove.value!.duration;
+        let camera = drawn().camera;
+        for (let i = 0; i < 8000 && camera.ftl < 0.99; i++) camera = planetDirector.frame(1 / 30)!.camera;
+
+        planetDirector.show(far);
+
+        expect(planetDirector.shownMove.value!.duration).toBeLessThan(0.8 * whole);
+        for (let t = 0; t < 4; t += 1 / 30) camera = planetDirector.frame(1 / 30)!.camera;
+        const look = [camera.target[0] - camera.pos[0], camera.target[1] - camera.pos[1], camera.target[2] - camera.pos[2]];
+        const way = [5000 - camera.pos[0], -camera.pos[1], -camera.pos[2]];
+        const unit = (v: number[]) => v.map((x) => x / Math.hypot(...v));
+        expect(degreesApart(unit(look), unit(way))).toBeLessThan(30);
     });
 
     it("counts the camera as at the planet it has reached by where it is, not by how much of the trip's time has run", () => {

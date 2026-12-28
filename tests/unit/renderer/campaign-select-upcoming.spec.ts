@@ -108,25 +108,23 @@ afterEach(() => {
 });
 
 describe("the campaign a pack announces as not ready yet", () => {
-    it("is found by the id the install has no campaign for, in the language asked for", () => {
+    it("is found by its id, in the language asked for", () => {
         infosActions.set({ branding: brandingWith(packWith(announced)) } as unknown as Info);
 
-        expect(missionPresentationLogic.upcoming(["sample-campaign"], "en")).toEqual({ id: "second-campaign", ...announced, kicker: "Second campaign", markUrl: undefined, pictureUrl: undefined });
-        expect(missionPresentationLogic.upcoming(["sample-campaign"], "fr-CA")?.kicker).toBe("Deuxième campagne");
-        // The install has that campaign by now: there is nothing left to announce.
-        expect(missionPresentationLogic.upcoming(["sample-campaign", "second-campaign"], "en")).toBeUndefined();
+        expect(missionPresentationLogic.upcoming("en")).toEqual({ id: "second-campaign", ...announced, kicker: "Second campaign", markUrl: undefined, pictureUrl: undefined });
+        expect(missionPresentationLogic.upcoming("fr-CA")?.kicker).toBe("Deuxième campagne");
     });
 
     it("is none without a pack, in unbranded mode, or when the pack announces none", () => {
         infosActions.set({ branding: undefined } as unknown as Info);
-        expect(missionPresentationLogic.upcoming([], "en")).toBeUndefined();
+        expect(missionPresentationLogic.upcoming("en")).toBeUndefined();
 
         infosActions.set({ branding: brandingWith(packWith(undefined)) } as unknown as Info);
-        expect(missionPresentationLogic.upcoming([], "en")).toBeUndefined();
+        expect(missionPresentationLogic.upcoming("en")).toBeUndefined();
 
         infosActions.set({ branding: brandingWith(packWith(announced)) } as unknown as Info);
         brandingLogic.setBrandedMode(false);
-        expect(missionPresentationLogic.upcoming([], "en")).toBeUndefined();
+        expect(missionPresentationLogic.upcoming("en")).toBeUndefined();
     });
 });
 

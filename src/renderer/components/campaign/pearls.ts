@@ -11,7 +11,8 @@
 // placeholder planet where the pack says nothing. Its picture is the pack's texture named for that planet,
 // `pearl-<planet id>` (so textures/pearl-<planet id>.webp, or another of the textures' extensions): a small square
 // picture of the whole planet, which the necklace cuts to a disc. A planet the pack has no such picture for keeps
-// the flat disc.
+// the flat disc. The pearl on show is framed by the pack's texture `necklace-mark` where it has one, and has its ring
+// where not.
 
 import { computed } from "vue";
 import { useContentText } from "@renderer/composables/useContentText";
@@ -26,6 +27,10 @@ import { DIFFICULTIES, type Difficulty } from "@shared/content/schema/common";
 const PLACEHOLDER_PLANET = "other";
 /** In front of a planet's id, the name of the pack's texture that is its picture on a pearl. */
 export const PEARL_TEXTURE = "pearl-";
+/** The name of the pack's texture that frames the pearl on show. */
+export const MARK_TEXTURE = "necklace-mark";
+/** The name of the pack's texture the glow behind it is lit through: the action button's. */
+export const GLOW_TEXTURE = "tenebrium-burn";
 
 // A won mission that is not replayable is no longer available to play, and can still be looked at.
 const reached = (entry: MissionEntry) => settingsStore.devMode || entry.available || entry.completed;

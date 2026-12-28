@@ -24,11 +24,11 @@ const api = vi.hoisted(() => ({
     onMissionEnded: vi.fn(),
 }));
 vi.mock("@renderer/api/singleplayer", () => ({ singleplayerApi: api }));
-vi.mock("@renderer/logic/scene", () => ({ LANDING: "landing", setContentPictures: () => undefined }));
+vi.mock("@renderer/logic/scene", () => ({ scene: { to: null, phase: "arrived", travelling: false }, same: () => true, LANDING: "landing", setContentPictures: () => undefined }));
 
 const { campaignFlow, campaignFlowLogic, canFinish, devCampaign, devMissions, entries, nextEntry } = await import("@renderer/logic/campaign-flow");
 const { pearlSelect, usePearls } = await import("@renderer/components/campaign/pearls");
-const { default: CampaignFrame } = await import("@renderer/components/campaign/CampaignFrame.vue");
+const { default: CampaignNecklace } = await import("@renderer/components/campaign/CampaignNecklace.vue");
 const { initSingleplayerLogic } = await import("@renderer/logic/singleplayer");
 const { settingsActions } = await import("@renderer/store/settings.store");
 const { singleplayerActions } = await import("@renderer/store/singleplayer.store");
@@ -338,10 +338,10 @@ describe("the necklace's pearls", () => {
         expect(place()).toEqual({ step: "overview", missionId: "third", outcome: undefined });
     });
 
-    it("on the campaign's frame, are not there for a mission not reached with dev mode off, and open its overview in dev mode", async () => {
+    it("on the campaign's necklace, are not there for a mission not reached with dev mode off, and open its overview in dev mode", async () => {
         settingsActions.changed({ devMode: false });
         campaignFlowLogic.open(campaign);
-        const frame = mount(CampaignFrame, { props: { small: "", large: "", leaveLabel: "" } });
+        const frame = mount(CampaignNecklace, { global: { stubs: { CampaignStage: { template: "<div><slot /></div>" } } } });
         const third = () => frame.findAll(".ui-necklace .pearl")[2];
 
         expect(frame.findAll(".ui-necklace .pearl").map((pearl) => pearl.attributes("disabled") !== undefined)).toEqual([false]);

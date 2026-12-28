@@ -7,6 +7,8 @@
 
 import { planCurve } from "./curves";
 import { fliesBackwards, planMove } from "./move";
+import { joinTrip, shedSpeed } from "./reaim";
+import type { InFlight } from "./reaim";
 import type { Body, CameraMotion, CameraState, MoveContext, Navigation, Pose, PoseRef, SceneData, ShotsFile, Site, Solid, Style, StylesFile, Vec3, World } from "./types";
 import { add, cross, norm, scale, sub } from "./vec";
 
@@ -121,25 +123,32 @@ export function solidsOf(world: World): Solid[] {
 }
 
 /**
- * Plan a move in the active style (or `styleId`). `start` is the camera in flight for a move re-aimed mid-way;
- * without it the camera starts at rest on `from`. `turns` is how far each body is already turned. A trip to another
- * body turns that body to face the arrival; the turns in force for the move are returned with it. The push-in onto
- * the start shot is slowed by the style's `startSlower` (see slowerFor).
+ * Plan a move in the active style (or `styleId`). `start` is the camera in flight for a move re-aimed mid-way, with
+ * its effects as they were drawn; without it the camera starts at rest on `from`. A camera in flight sheds its speed
+ * and its faster-than-light into the new move, which starts from where it comes to rest (see reaim.ts).
+ * `turns` is how far each body is already turned. A trip to another body turns that body to face the arrival; the
+ * turns in force for the move are returned with it. The push-in onto the start shot is slowed by the style's
+ * `startSlower` (see slowerFor).
  */
-export function prepare(data: SceneData, from: PoseRef, to: PoseRef, styleId?: string, start?: CameraMotion, turns: Record<string, number> = {}): MoveContext {
+export function prepare(data: SceneData, from: PoseRef, to: PoseRef, styleId?: string, start?: InFlight, turns: Record<string, number> = {}): MoveContext {
     const { world, shots, styles } = data;
     const a = resolveShot(world, shots, from, turns[from.body] ?? 0);
-    const began = start ?? restOn(a);
-    const navigation = navigationOf(from, to);
     const style = findStyle(styles, styleId);
     const solids = solidsOf(world);
+    const shed = start ? shedSpeed(start, solids, style) : null;
+    const began = shed?.rest ?? restOn(a);
+    const navigation = navigationOf(from, to);
     const curves = style.planner === "curves";
     const backwards = !curves && navigation === "travel" && fliesBackwards(began, worldPosition(world, findBody(world, to.body)), solids, style);
     const inForce = navigation === "travel" ? { ...turns, [to.body]: arrivalTurn(world, shots, began.pos, to, backwards) } : turns;
     const b = resolveShot(world, shots, to, inForce[to.body] ?? 0);
     const slower = slowerFor(style, from, to);
-    const path = curves ? planCurve(began, b, solids, style, slower) : planMove(began, b, solids, style, slower);
-    return { style, navigation, from, to, a, b, start: began, reaimed: start !== undefined, turns: inForce, path, duration: path.duration };
+    const plan = (start: CameraMotion) => (curves ? planCurve(start, b, solids, style, slower) : planMove(start, b, solids, style, slower));
+    const fresh = plan(began);
+    const joined = shed ? joinTrip(shed.rest, b, solids, style, plan) : null;
+    const planned = joined && joined.duration < fresh.duration ? joined : fresh;
+    const path = shed ? shed.into(planned) : planned;
+    return { style, navigation, from, to, a, b, start: start ?? began, reaimed: start !== undefined, turns: inForce, path, duration: path.duration };
 }
 
 /**

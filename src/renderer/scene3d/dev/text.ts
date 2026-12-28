@@ -34,6 +34,8 @@ const TEXT = {
         clouds: "Clouds",
         cloudDetail: "Cloud detail",
         cloudHeight: "Cloud height (radius/1000)",
+        parallax: "Parallax",
+        parallaxHint: "Parallax (radius/1000) | How far the camera moves as the pointer goes from the middle of the window to its edge, on the landing view at rest. 0 is none.",
         look: "Look of {planet}",
         copyLook: "Copy look",
         lookGoes: "Its keys go at the top level of the planet's planet.json.",

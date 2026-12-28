@@ -13,6 +13,7 @@
 // campaign can be put on show, reached or not (see devMissions).
 
 import { computed, markRaw, reactive } from "vue";
+import { missionPresentationLogic } from "@renderer/logic/mission-presentation";
 import { singleplayerLogic, type UnsavedResult } from "@renderer/logic/singleplayer";
 import { LANDING, Placement, setContentPictures } from "@renderer/logic/scene";
 import { singleplayerStore } from "@renderer/store/singleplayer.store";
@@ -77,9 +78,10 @@ export interface MissionEntry {
 
 /**
  * The campaigns this flow plays: the official ones. A campaign of the player's own is not listed here, is never
- * the one under way and cannot be opened by an address, so an edition without official content has none.
+ * the one under way and cannot be opened by an address, so an edition without official content has none. Nor is one
+ * the branding pack still announces as not ready (see missionPresentationLogic.open).
  */
-export const campaigns = computed(() => ((singleplayerStore.content?.campaigns ?? []) as SingleplayerCampaign[]).filter((campaign) => campaign.source === "official"));
+export const campaigns = computed(() => missionPresentationLogic.open(((singleplayerStore.content?.campaigns ?? []) as SingleplayerCampaign[]).filter((campaign) => campaign.source === "official")));
 
 export const currentCampaign = computed(() => {
     const ref = campaignFlow.campaign;

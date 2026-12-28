@@ -118,17 +118,40 @@ describe("reading a pack that announces a campaign as not ready yet", () => {
         expect(log.lines.warn).toEqual(["missions/second-campaign/campaign.json: left out, not found in the pack: mark.svg, pack:missions/_shared/sequel.png"]);
     });
 
-    it("announces nothing from a file that is wrong anywhere, with one line, and keeps the other campaigns", () => {
+    it("keeps a campaign closed when its announcement is wrong anywhere, with one line, and keeps the other campaigns", () => {
         write("missions/second-campaign/campaign.json", { version: 1, upcoming: { ...announced, link: "https://example.invalid" } });
         write("missions/third-campaign/campaign.json", { version: 1, upcoming: { pitch: "No title" } });
         const log = recordingLog();
         const read = readMissionPresentations(pack, log)!;
 
-        expect(Object.keys(read)).toEqual(["sample-campaign"]);
+        expect(Object.keys(read)).toEqual(["sample-campaign", "second-campaign", "third-campaign"]);
+        for (const id of ["second-campaign", "third-campaign"]) expect(read[id]).toEqual({ language: {}, missions: {}, closed: true });
         expect(log.lines.warn).toEqual([
             'Ignoring missions/second-campaign/campaign.json: /upcoming must NOT have additional properties (got "link")',
             "Ignoring missions/third-campaign/campaign.json: /upcoming must have required property 'title'",
         ]);
-        expect(log.lines.info).toEqual([`Mission presentations from ${path.join(pack, "missions")}: 1 mission in 1 campaign`]);
+        expect(log.lines.info).toEqual([`Mission presentations from ${path.join(pack, "missions")}: 1 mission in 3 campaigns`]);
+    });
+
+    it("knows every campaign it has a folder for, with something to show or not, and no file that is not a folder", () => {
+        write("missions/second-campaign/campaign.json", { version: 1, upcoming: announced });
+        write("missions/third-campaign/campaign.json", { version: 1, actors: [{ id: "commander", name: "Commander" }] });
+        fs.mkdirSync(path.join(pack, "missions/fourth-campaign"));
+        write("missions/notes.txt", "Not a campaign.");
+        const read = readMissionPresentations(pack, recordingLog())!;
+
+        expect(Object.keys(read)).toEqual(["fourth-campaign", "sample-campaign", "second-campaign", "third-campaign"]);
+        for (const id of ["third-campaign", "fourth-campaign"]) expect(read[id]).toEqual({ place: undefined, language: {}, missions: {} });
+    });
+
+    it("keeps a campaign closed when its file is there but cannot be read", () => {
+        // A folder in the file's place cannot be read as a file, as one held by another program cannot.
+        fs.mkdirSync(path.join(pack, "missions/second-campaign/campaign.json"), { recursive: true });
+        const log = recordingLog();
+        const read = readMissionPresentations(pack, log)!;
+
+        expect(read["second-campaign"]).toEqual({ language: {}, missions: {}, closed: true });
+        expect(log.lines.warn).toHaveLength(1);
+        expect(log.lines.warn[0]).toMatch(/^Ignoring missions\/second-campaign\/campaign\.json: cannot be read \(/);
     });
 });

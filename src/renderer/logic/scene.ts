@@ -73,6 +73,8 @@ export function sceneCanvas(): { component: Component; key: string | undefined }
  * in after it, on every move that has none (within one body, or between its sites), and at rest. Still pictures have
  * no faster-than-light, and it is always false.
  *
+ * `rush` is how fast a trip through faster-than-light is going, 0 to 1. It is 0 on every other move, and at rest.
+ *
  * `mark` is where the site on show is marked on screen, for what is drawn beside the mark: see SceneMark. The mark
  * is part of what a driver draws, on the planet itself. It is null whenever there is none to be seen, and always
  * with still pictures, which have no place to mark: what stands beside a mark is then not drawn either.
@@ -83,6 +85,7 @@ export const scene = readonly(
         phase: computed<ScenePhase>(() => (driving.value ? driving.value.report.value.phase : pictured.phase)),
         approach: computed<number>(() => (driving.value ? driving.value.report.value.approach : 1)),
         travelling: computed<boolean>(() => (driving.value ? driving.value.report.value.travelling : false)),
+        rush: computed<number>(() => driving.value?.report.value.rush ?? 0),
         mark: computed<SceneMark | null>(() => driving.value?.mark?.value ?? null),
     })
 );

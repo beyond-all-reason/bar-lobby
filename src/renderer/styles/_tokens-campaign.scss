@@ -18,9 +18,10 @@
     // _tokens.scss, so the whole campaign flow shares one figure.
     --campaign-band-top-height: 178px;
     --campaign-band-bottom-height: 135px;
-    --campaign-leave-left: 96px;
-    --campaign-leave-top: 945px;
     --campaign-leave-gap: 18px;
+    // The leave button of the screens in the frame (overview, briefing) sits at the top left.
+    --campaign-frame-leave-left: 17px;
+    --campaign-frame-leave-top: 21px;
     --campaign-actions-right: 96px;
     --campaign-actions-bottom: 96px;
     --campaign-actions-width: 420px;

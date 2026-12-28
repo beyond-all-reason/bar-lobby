@@ -100,7 +100,7 @@ describe("reading a pack whose campaign file gives a kicker and a mark", () => {
 
         expect(read["sample-campaign"]).not.toHaveProperty("kicker");
         expect(read["sample-campaign"]).not.toHaveProperty("mark");
-        expect(read).not.toHaveProperty("other-campaign");
+        expect(read["other-campaign"]).toEqual({ language: {}, missions: {} });
         expect(log.lines.warn).toHaveLength(1);
         expect(log.lines.warn[0]).toContain("Ignoring missions/other-campaign/campaign.json: /mark");
     });

@@ -86,15 +86,29 @@ export const CLOUD_NIGHT_AMBIENT = 0.3;
 // three's own piece that ends the working out of the lights.
 const LIGHTS_END = "#include <lights_fragment_end>";
 
-/** Take the sun, and most of the ambient, off a cloud layer's night side. */
-export function darkenCloudNight(shader: Shader): void {
+/**
+ * The same for clouds drawn plainly, close up, where it can be seen which cloud the sun could still reach. A cloud
+ * some kilometres up sees the sun until it is two or three degrees under the horizon, and the last of its light comes
+ * a long way through the air: it is weak, and warm. So this starts later than CLOUD_TERMINATOR, takes longer to come
+ * to full light, and the light at its start has this colour. With the other, a cloud with the sun three degrees down
+ * was as bright as one with the sun up.
+ */
+export const PLAIN_CLOUD_TERMINATOR = [-0.045, 0.11] as const;
+export const PLAIN_CLOUD_SUNSET = [1, 0.6, 0.36] as const;
+/** And the share of the ambient it keeps at night: at the usual share it hung over the dark as a patch of the sky's colour. */
+export const PLAIN_CLOUD_NIGHT_AMBIENT = 0.05;
+
+/** Take the sun, and most of the ambient, off a cloud layer's night side; `plain` for clouds drawn plainly. */
+export function darkenCloudNight(shader: Shader, plain = false): void {
     if (!shader.fragmentShader.includes(LIGHTS_END)) throw new Error(`Cloud shader: expected to find "${LIGHTS_END}". The installed three has changed.`);
     // The layer's outward surface: three turns the normal of a face seen from behind towards the eye, and the
     // layer is drawn from both sides.
-    const day = `smoothstep( ${CLOUD_TERMINATOR[0].toFixed(3)}, ${CLOUD_TERMINATOR[1].toFixed(3)}, dot( nonPerturbedNormal * faceDirection, directionalLights[ 0 ].direction ) )`;
+    const [from, to] = plain ? PLAIN_CLOUD_TERMINATOR : CLOUD_TERMINATOR;
+    const warm = plain ? `\n    reflectedLight.directDiffuse *= mix( vec3( ${PLAIN_CLOUD_SUNSET.map((part) => part.toFixed(3)).join(", ")} ), vec3( 1.0 ), cloudDay );` : "";
+    const day = `smoothstep( ${from.toFixed(3)}, ${to.toFixed(3)}, dot( nonPerturbedNormal * faceDirection, directionalLights[ 0 ].direction ) )`;
     shader.fragmentShader = shader.fragmentShader.replace(
         LIGHTS_END,
         () =>
-            `${LIGHTS_END}\n#if NUM_DIR_LIGHTS > 0\n{\n    float cloudDay = ${day};\n    reflectedLight.directDiffuse *= cloudDay;\n    reflectedLight.directSpecular *= cloudDay;\n    reflectedLight.indirectDiffuse *= mix( ${CLOUD_NIGHT_AMBIENT.toFixed(3)}, 1.0, cloudDay );\n}\n#endif`
+            `${LIGHTS_END}\n#if NUM_DIR_LIGHTS > 0\n{\n    float cloudDay = ${day};\n    reflectedLight.directDiffuse *= cloudDay;${warm}\n    reflectedLight.directSpecular *= cloudDay;\n    reflectedLight.indirectDiffuse *= mix( ${(plain ? PLAIN_CLOUD_NIGHT_AMBIENT : CLOUD_NIGHT_AMBIENT).toFixed(3)}, 1.0, cloudDay );\n}\n#endif`
     );
 }
