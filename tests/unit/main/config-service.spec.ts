@@ -57,6 +57,7 @@ afterAll(() => {
 
 beforeEach(() => {
     fs.rmSync(configFile(), { force: true });
+    fs.rmSync(`${configFile()}.invalid`, { force: true });
     fs.rmSync(localConfigFile(), { force: true });
     process.argv = [originalArgv[0], "app"];
     fetchMock = vi.fn();
@@ -210,5 +211,64 @@ describe("default servers", () => {
         const service = await loadService();
 
         expect(service.getConfig().defaultServers).toEqual(["wss://alpha.beyondallreason.info"]);
+    });
+});
+
+describe("regions", () => {
+    it("defaults to an empty list when omitted", async () => {
+        fetchMock.mockResolvedValue(respondWith({}));
+
+        const service = await loadService();
+
+        expect(service.getConfig().regions).toEqual([]);
+    });
+
+    it("loads regions from a local config override", async () => {
+        useLocalConfig({ regions: ["EU-1", "US-2", "AU-4"] });
+
+        const service = await loadService();
+
+        expect(service.getConfig().regions).toEqual(["EU-1", "US-2", "AU-4"]);
+    });
+
+    it("updates and clears regions when the remote config changes", async () => {
+        fetchMock.mockResolvedValue(respondWith({ regions: ["EU-1", "US-2"] }));
+        expect((await loadService()).getConfig().regions).toEqual(["EU-1", "US-2"]);
+
+        fetchMock.mockResolvedValue(respondWith({ regions: ["AU-4", "test"] }));
+        expect((await loadService()).getConfig().regions).toEqual(["AU-4", "test"]);
+
+        fetchMock.mockResolvedValue(respondWith({}));
+        expect((await loadService()).getConfig().regions).toEqual([]);
+    });
+
+    it("fills regions with the default when a stored config.json predates the property", async () => {
+        const stored = Value.Create(configSchema) as Record<string, unknown>;
+        stored.latestGameVersion = "byar:stored";
+        delete stored.regions;
+        fs.writeFileSync(configFile(), JSON.stringify(stored));
+        fetchMock.mockRejectedValue(new Error("offline"));
+
+        const service = await loadService();
+
+        expect(service.getConfig().latestGameVersion).toBe("byar:stored");
+        expect(service.getConfig().regions).toEqual([]);
+        expect(fs.existsSync(`${configFile()}.invalid`)).toBe(false);
+    });
+
+    it("rejects invalid regions in local and remote configs", async () => {
+        fetchMock.mockResolvedValue(respondWith({ regions: ["EU-1"] }));
+        await loadService();
+
+        fetchMock.mockResolvedValue(respondWith({ regions: ["EU-1", ""] }));
+        expect((await loadService()).getConfig().regions).toEqual(["EU-1"]);
+
+        fetchMock.mockResolvedValue(respondWith({ regions: ["EU-1", "EU-1"] }));
+        expect((await loadService()).getConfig().regions).toEqual(["EU-1"]);
+
+        useLocalConfig({ regions: "EU-1" });
+        fetchMock.mockRejectedValue(new Error("offline"));
+        expect((await loadService()).getConfig().regions).toEqual(["EU-1"]);
+        expect(electronMock.dialog.showMessageBoxSync).toHaveBeenCalledOnce();
     });
 });
