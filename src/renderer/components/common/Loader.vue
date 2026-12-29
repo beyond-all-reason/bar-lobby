@@ -28,7 +28,7 @@ withDefaults(
 <style lang="scss" scoped>
 .loader {
     //background: radial-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 50%);
-    padding: 30px;
+    padding: var(--space-3xl);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -59,7 +59,7 @@ withDefaults(
     box-sizing: border-box;
     display: block;
     font-size: 0;
-    color: #fff;
+    color: var(--text-primary);
     > div {
         position: relative;
         box-sizing: border-box;
@@ -73,7 +73,7 @@ withDefaults(
         background: transparent;
         border-style: solid;
         border-width: 2px;
-        border-radius: 100%;
+        border-radius: var(--radius-round);
         animation: ball-clip-rotate-multiple-rotate 1s ease-in-out infinite;
         &:first-child {
             position: absolute;
@@ -93,7 +93,7 @@ withDefaults(
     }
 }
 .la-ball-clip-rotate-multiple.la-dark {
-    color: #333;
+    color: var(--text-inverse);
 }
 .la-ball-clip-rotate-multiple.la-sm {
     width: 16px;

@@ -38,6 +38,7 @@ const openNews = () => {
 </script>
 
 <style lang="scss" scoped>
+@use "@renderer/styles/_mixins.scss" as *;
 .news-tile {
     height: 250px;
     width: 340px;
@@ -49,22 +50,22 @@ const openNews = () => {
     transition: 0.1s all;
     will-change: outline;
 
-    background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.6));
+    background: linear-gradient(var(--scrim-3), var(--scrim-2), var(--scrim-4));
     backdrop-filter: blur(10px) brightness(1) saturate(2); //doesn't support opacity transition
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-top: 1px solid rgba(255, 255, 255, 0.3);
-    border-bottom: 1px solid rgba(124, 124, 124, 0.3);
+    border: 1px solid var(--line-strong);
+    border-top: 1px solid var(--line-emphasis);
+    border-bottom: 1px solid var(--line-strong);
     box-shadow:
-        -1px 0 0 rgba(0, 0, 0, 0.3),
-        1px 0 0 rgba(0, 0, 0, 0.3),
-        0 1px 0 rgba(0, 0, 0, 0.3),
-        0 -1px 0 rgba(0, 0, 0, 0.3),
-        inset 0 0 50px rgba(255, 255, 255, 0.15),
-        inset 0 3px 8px rgba(255, 255, 255, 0.1),
-        3px 3px 10px rgba(0, 0, 0, 0.8);
+        -1px 0 0 var(--shadow-2),
+        1px 0 0 var(--shadow-2),
+        0 1px 0 var(--shadow-2),
+        0 -1px 0 var(--shadow-2),
+        inset 0 0 50px var(--highlight-2),
+        inset 0 3px 8px var(--highlight-2),
+        3px 3px 10px var(--shadow-4);
 
     &:before {
-        @extend .fullsize;
+        @include fullsize;
         background-image: v-bind("backgroundImageCss");
         background-position: center;
         background-size: cover;
@@ -75,10 +76,10 @@ const openNews = () => {
         will-change: transform, filter;
     }
     &:after {
-        @extend .fullsize;
+        @include fullsize;
         z-index: 1;
-        background: linear-gradient(rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.9));
-        outline: 1px solid rgba(255, 255, 255, 0.15);
+        background: linear-gradient(transparent 70%, var(--scrim-6));
+        outline: 1px solid var(--line-strong);
         outline-offset: -1px;
         transition: 0.1s all;
     }
@@ -88,7 +89,7 @@ const openNews = () => {
             transform: scale(1);
             filter: saturate(1) brightness(1.1) contrast(1.1);
         }
-        outline: 1px solid rgba(255, 255, 255, 0.5);
+        outline: 1px solid var(--line-bright);
     }
 
     &.featured {
@@ -100,15 +101,15 @@ const openNews = () => {
 
     // add a dark background to the text
     .title {
-        font-size: 20px;
+        font-size: var(--font-size-20);
         text-align: left;
-        font-weight: 500;
+        font-weight: var(--font-weight-medium);
         z-index: 2;
-        padding: 10px;
-        padding-bottom: 6px;
+        padding: var(--space-md);
+        padding-bottom: var(--space-sm);
         width: 100%;
         transition: 0.1s all;
-        background: rgba(0, 0, 0, 0.8);
+        background: var(--scrim-5);
     }
 
     .description {
@@ -121,15 +122,15 @@ const openNews = () => {
         flex-direction: column;
         justify-content: center;
         align-items: center;
-        padding: 20px;
-        background: rgba(0, 0, 0, 0.9);
-        color: white;
+        padding: var(--space-xl);
+        background: var(--scrim-6);
+        color: var(--text-primary);
         opacity: 0;
         transition: 0.2s opacity;
         .cta {
-            margin-top: 20px;
-            color: #ffcc00;
-            font-weight: 600;
+            margin-top: var(--space-xl);
+            color: var(--accent-primary);
+            font-weight: var(--font-weight-semibold);
             cursor: pointer;
         }
     }

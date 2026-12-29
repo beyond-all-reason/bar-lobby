@@ -56,18 +56,18 @@ async function selectGameMode(gameMode: GameModeID) {
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
-    color: white;
-    font-size: 2rem;
+    color: var(--text-primary);
+    font-size: var(--font-size-32);
     text-align: center;
     transition: all 0.3s ease;
     filter: brightness(0.7);
     transform: skewX(-5deg);
-    padding-top: 30px;
+    padding-top: var(--space-3xl);
     span {
-        font-size: 2rem;
+        font-size: var(--font-size-32);
         text-transform: uppercase;
-        font-weight: bold;
-        filter: drop-shadow(3px 3px 5px rgba(0, 0, 0, 0.8));
+        font-weight: var(--font-weight-bold);
+        filter: drop-shadow(3px 3px 5px var(--shadow-4));
     }
     &.classic {
         background-image: url("/src/renderer/assets/images/backgrounds/5.jpg");
@@ -93,7 +93,7 @@ async function selectGameMode(gameMode: GameModeID) {
     z-index: 1;
     filter: brightness(1);
     transform: scale(1.05) skewX(0deg);
-    box-shadow: 0 0 10px 5px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 0 10px 5px var(--shadow-3);
 }
 
 .quick-play-button {
@@ -101,15 +101,15 @@ async function selectGameMode(gameMode: GameModeID) {
     width: 100%;
     align-self: center;
     text-transform: uppercase;
-    font-family: Rajdhani;
-    font-weight: bold;
-    font-size: 2rem;
-    padding: 20px calc(50% - 122px);
-    color: #fff;
-    background: linear-gradient(90deg, #22c55e, #16a34a);
+    font-family: var(--font-display);
+    font-weight: var(--font-weight-bold);
+    font-size: var(--font-size-32);
+    padding: var(--space-xl) calc(50% - 122px);
+    color: var(--text-primary);
+    background: linear-gradient(90deg, var(--accent-confirm), var(--accent-confirm-strong));
     border: none;
-    border-radius: 2px;
-    box-shadow: 0 8px 15px rgba(34, 197, 94, 0.4);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 8px 15px color-mix(in srgb, var(--accent-confirm) 40%, transparent);
     text-align: center;
     cursor: pointer;
     position: relative;
@@ -118,10 +118,10 @@ async function selectGameMode(gameMode: GameModeID) {
 }
 
 .quick-play-button:hover {
-    box-shadow: 0 12px 25px rgba(34, 197, 94, 0.6);
+    box-shadow: 0 12px 25px color-mix(in srgb, var(--accent-confirm) 60%, transparent);
 }
 
 .quick-play-button:hover::before {
-    box-shadow: 0 8px 15px rgba(34, 197, 94, 0.4);
+    box-shadow: 0 8px 15px color-mix(in srgb, var(--accent-confirm) 40%, transparent);
 }
 </style>

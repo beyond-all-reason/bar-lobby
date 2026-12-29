@@ -145,15 +145,15 @@ toggleDownloads.value = async (open?: boolean) => {
     &__heading {
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 12px 15px 4px;
+        gap: var(--space-md);
+        padding: var(--space-md) var(--space-lg) var(--space-sm);
     }
     &__title {
         flex: 1;
-        font-size: 12px;
-        font-weight: 700;
+        font-size: var(--font-size-12);
+        font-weight: var(--font-weight-bold);
         text-transform: uppercase;
-        color: rgba(255, 255, 255, 0.7);
+        color: var(--text-secondary);
     }
     &__collapse {
         display: flex;
@@ -167,20 +167,20 @@ toggleDownloads.value = async (open?: boolean) => {
         width: 100%;
         display: flex;
         flex-direction: column;
-        padding: 12px 15px;
-        border: 1px solid rgba(255, 255, 255, 0.07);
-        background: rgba(255, 255, 255, 0.03);
-        gap: 5px;
+        padding: var(--space-md) var(--space-lg);
+        border: 1px solid var(--line-subtle);
+        background: var(--surface-1);
+        gap: var(--space-sm);
     }
     &__type {
         text-transform: uppercase;
-        font-size: 12px;
-        font-weight: 700;
-        color: rgba(255, 255, 255, 0.7);
+        font-size: var(--font-size-12);
+        font-weight: var(--font-weight-bold);
+        color: var(--text-secondary);
     }
     &__detail {
-        font-size: 11px;
-        color: rgba(255, 255, 255, 0.6);
+        font-size: var(--font-size-11);
+        color: var(--text-secondary);
         // Empty until the first figures arrive, and a row that grows a line the moment they do drags
         // every row under it down with it.
         min-height: 1.2em;
@@ -189,25 +189,25 @@ toggleDownloads.value = async (open?: boolean) => {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 6px;
-        font-size: 13px;
+        gap: var(--space-sm);
+        font-size: var(--font-size-13);
     }
     &__complete {
-        color: rgba(255, 255, 255, 0.45);
+        color: var(--text-muted);
     }
     &__failed {
-        color: rgb(239, 83, 80);
+        color: var(--accent-danger-text);
     }
     &__waiting {
-        font-size: 13px;
-        color: rgba(255, 255, 255, 0.45);
+        font-size: var(--font-size-13);
+        color: var(--text-muted);
     }
     &__extracting {
         display: flex;
         align-items: center;
-        gap: 6px;
-        font-size: 13px;
-        color: rgba(255, 255, 255, 0.7);
+        gap: var(--space-sm);
+        font-size: var(--font-size-13);
+        color: var(--text-secondary);
         flex: 1;
     }
 }

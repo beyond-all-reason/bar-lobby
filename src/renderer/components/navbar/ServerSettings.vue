@@ -43,7 +43,7 @@ SPDX-License-Identifier: MIT
                 </div>
             </OverlayPanel>
         </div>
-        <div class="margin-md">{{ t("lobby.navbar.serverSettings.info") }}</div>
+        <div class="padding-md">{{ t("lobby.navbar.serverSettings.info") }}</div>
     </Modal>
 </template>
 
@@ -132,7 +132,7 @@ function removeServerFromList() {
 
 <style lang="scss" scoped>
 .container {
-    background-color: rgba(0, 0, 0, 0.3);
+    background-color: var(--scrim-2);
     backdrop-filter: blur(5px);
 }
 .textbox {

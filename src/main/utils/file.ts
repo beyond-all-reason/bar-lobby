@@ -22,3 +22,16 @@ export async function fileExists(filePath: string): Promise<boolean> {
         return false;
     }
 }
+
+// On Windows a fresh folder is often held for a moment by antivirus or the indexer.
+export async function renameWithRetry(from: string, to: string, attempts = 6) {
+    for (let i = 1; ; i++) {
+        try {
+            return await fs.promises.rename(from, to);
+        } catch (err) {
+            const code = (err as NodeJS.ErrnoException).code;
+            if (i >= attempts || (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES")) throw err;
+            await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** i));
+        }
+    }
+}

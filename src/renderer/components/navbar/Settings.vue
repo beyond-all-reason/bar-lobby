@@ -26,15 +26,7 @@ SPDX-License-Identifier: MIT
                     <!-- Wrapped so the cell, not the slider, takes gridform's positional rule for
             the label column. See #716. -->
                     <div>
-                        <Range
-                            :modelValue="shownScalePercent"
-                            commitOnRelease
-                            :min="UI_SCALE_MIN * 100"
-                            :max="UI_SCALE_MAX * 100"
-                            :step="UI_SCALE_STEP * 100"
-                            @preview="(value: number | number[]) => (draggedScalePercent = value as number)"
-                            @update:modelValue="commitScalePercent"
-                        />
+                        <UiScaleRange />
                     </div>
 
                     <div class="section-header">{{ t("lobby.navbar.settings.sectionSound") }}</div>
@@ -79,7 +71,7 @@ SPDX-License-Identifier: MIT
                         @update:modelValue="(skipIntro) => settingsLogic.update({ skipIntro })"
                     />
 
-                    <template v-if="settingsStore.devMode">
+                    <template v-if="settingsStore.devMode || infosStore.features.steamApi">
                         <div>{{ t("lobby.navbar.settings.loginAutomatically") }}</div>
                         <Checkbox
                             :modelValue="settingsStore.loginAutomatically"
@@ -162,6 +154,28 @@ SPDX-License-Identifier: MIT
                         <small v-if="savesDeleted">{{ t("lobby.navbar.settings.singleplayerSavesDeleted") }}</small>
                         <small v-else-if="deleteSavesError" class="path-error">{{ t(deleteSavesError) }}</small>
                     </div>
+
+                    <template v-if="linkStatus.supported">
+                        <div class="section-header">{{ t("lobby.navbar.settings.sectionAccount") }}</div>
+
+                        <div>{{ t("lobby.navbar.settings.linkAccountLabel") }}</div>
+                        <!-- Linked is what this profile recorded: the server doesn't say. -->
+                        <div class="flex-col gap-sm">
+                            <Button class="slim" :disabled="linkStatus.linked" @click="linkAccount">{{
+                                t("lobby.navbar.settings.linkAccount")
+                            }}</Button>
+                            <small v-if="linkStatus.linked">{{ t("lobby.navbar.settings.accountLinked") }}</small>
+                        </div>
+                    </template>
+
+                    <div>{{ t("lobby.navbar.settings.resetSettingsLabel") }}</div>
+                    <div class="flex-col gap-sm">
+                        <Button class="red slim" @click="confirmResetSettings = true">{{
+                            t("lobby.navbar.settings.resetSettings")
+                        }}</Button>
+                        <small v-if="settingsReset">{{ t("lobby.navbar.settings.resetSettingsDone") }}</small>
+                        <small v-else-if="resetSettingsError" class="path-error">{{ t(resetSettingsError) }}</small>
+                    </div>
                 </div>
             </TabPanel>
             <TabPanel :header="t('lobby.navbar.settings.tabGame')">
@@ -179,6 +193,16 @@ SPDX-License-Identifier: MIT
             </div>
         </div>
     </Modal>
+
+    <Modal v-model="confirmResetSettings" :title="t('lobby.navbar.settings.resetSettingsTitle')">
+        <div class="confirm flex-col gap-md">
+            <div>{{ t("lobby.navbar.settings.resetSettingsBody") }}</div>
+            <div class="flex-row gap-md">
+                <Button class="fullwidth" @click="confirmResetSettings = false">{{ t("lobby.navbar.settings.cancel") }}</Button>
+                <Button class="fullwidth red" @click="resetSettings">{{ t("lobby.navbar.settings.resetSettingsConfirm") }}</Button>
+            </div>
+        </div>
+    </Modal>
 </template>
 
 <script lang="ts" setup>
@@ -192,6 +216,7 @@ import Textbox from "@renderer/components/controls/Textbox.vue";
 import OverlayPanel from "primevue/overlaypanel";
 import TabPanel from "primevue/tabpanel";
 import TabView from "@renderer/components/common/TabView.vue";
+import UiScaleRange from "@renderer/components/settings/UiScaleRange.vue";
 import EngineSettingsSection from "@renderer/components/settings/EngineSettingsSection.vue";
 import { IpcCallError } from "@renderer/api/ipc-call";
 import { mainWindowApi } from "@renderer/api/main-window";
@@ -199,15 +224,10 @@ import { pathsApi } from "@renderer/api/paths";
 import { diskSpaceLogic } from "@renderer/logic/disk-space";
 import { insufficientSpaceOf } from "@shared/disk-space";
 import { settingsLogic } from "@renderer/logic/settings";
+import { accountLinkLogic } from "@renderer/logic/account-link";
+import type { LinkStatus } from "@shared/auth";
 import { settingsStore } from "@renderer/store/settings.store";
-import {
-    MIN_WINDOW_SIZE,
-    SUPPORTED_ASPECT_RATIOS,
-    UI_SCALE_MAX,
-    UI_SCALE_MIN,
-    UI_SCALE_STEP,
-    WINDOW_HEIGHT_STEPS,
-} from "@main/config/window";
+import { MIN_WINDOW_SIZE, SUPPORTED_ASPECT_RATIOS, WINDOW_HEIGHT_STEPS } from "@main/config/window";
 import { contentsStore } from "@renderer/store/contents.store";
 import { infosStore } from "@renderer/store/infos.store";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
@@ -344,12 +364,40 @@ async function deleteSaves() {
     savesDeleted.value = deleteSavesError.value === undefined;
 }
 
-// Reopening the menu shouldn't still say how the last delete went.
+// Asked each time the menu opens, since it depends on the session and the server in use.
+const linkStatus = ref<LinkStatus>({ supported: false, linked: false, offered: false });
+
+watch(
+    () => props.modelValue,
+    async (isOpen) => {
+        if (isOpen) linkStatus.value = await accountLinkLogic.getStatus();
+    },
+    { immediate: true }
+);
+
+function linkAccount() {
+    emit("update:modelValue", false);
+    void accountLinkLogic.start();
+}
+
+const confirmResetSettings = ref(false);
+const settingsReset = ref(false);
+const resetSettingsError = ref<TranslationKey>();
+
+async function resetSettings() {
+    confirmResetSettings.value = false;
+    resetSettingsError.value = await settingsLogic.reset();
+    settingsReset.value = resetSettingsError.value === undefined;
+}
+
+// Reopening the menu shouldn't still say how the last delete or reset went.
 watch(
     () => props.modelValue,
     () => {
         savesDeleted.value = false;
         deleteSavesError.value = undefined;
+        settingsReset.value = false;
+        resetSettingsError.value = undefined;
     }
 );
 
@@ -448,32 +496,6 @@ const selectedDisplay = computed<number | undefined>({
     },
 });
 
-const scaleRange = ref({ min: 1, max: 1, os: 1 });
-
-// The achievable range moves with the window, so the control has to follow it.
-const stopFollowingScaleRange = mainWindowApi.onScaleRangeChanged((range) => (scaleRange.value = range));
-onUnmounted(stopFollowingScaleRange);
-
-onMounted(async () => {
-    scaleRange.value = await mainWindowApi.getScaleRange();
-});
-
-// Null means the user has never set one, and the OS scale is what to start them at.
-const uiScalePercent = computed(() => Math.round((settingsStore.uiScale ?? scaleRange.value.os) * 100));
-
-const draggedScalePercent = ref<number | null>(null);
-const shownScalePercent = computed(() => draggedScalePercent.value ?? uiScalePercent.value);
-
-function commitScalePercent(value: number | number[]) {
-    const percent = Math.round(value as number);
-
-    draggedScalePercent.value = null;
-    // Against what the slider showed, not the stored value, which is null until first set.
-    if (percent === uiScalePercent.value) return;
-
-    settingsLogic.update({ uiScale: percent / 100 });
-}
-
 // Same source as the move and the size list, so a detached monitor cannot be offered.
 // The monitor's own resolution rather than the OS-scaled one, since that is what players know it by.
 // The number stays, as two of the same model share a name, and some platforms give none.
@@ -531,25 +553,25 @@ async function uploadLogsCommand(event) {
 }
 
 .container {
-    background-color: rgba(0, 0, 0, 0.3);
+    background-color: var(--scrim-2);
     backdrop-filter: blur(5px);
 }
 
 .section-header {
     grid-column: 1 / -1;
-    margin-top: 8px;
-    font-size: 11px;
+    margin-top: var(--space-md);
+    font-size: var(--font-size-11);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--letter-spacing-wide);
     opacity: 0.5;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line-strong);
+    padding-bottom: var(--space-sm);
 }
 
 .path-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-sm);
 
     .path-input {
         flex: 1;
@@ -560,7 +582,7 @@ async function uploadLogsCommand(event) {
 .pending-section {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-sm);
 
     .path-input {
         width: 100%;
@@ -570,75 +592,75 @@ async function uploadLogsCommand(event) {
 .change-mode-section {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-sm);
 }
 
 .path-error {
-    color: #ff6b6b;
-    font-size: 11px;
+    color: var(--accent-danger-text);
+    font-size: var(--font-size-11);
 }
 
 .radio-option {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: 4px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    gap: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line-subtle);
     cursor: pointer;
     transition: border-color 0.15s;
 
     &:hover {
-        border-color: rgba(255, 255, 255, 0.25);
+        border-color: var(--line-emphasis);
     }
 
     &.selected {
-        border-color: rgba(100, 200, 100, 0.6);
+        border-color: color-mix(in srgb, var(--accent-confirm) 60%, transparent);
     }
 
     input[type="radio"] {
-        margin-top: 3px;
-        accent-color: rgba(100, 200, 100, 0.8);
+        margin-top: var(--space-xs);
+        accent-color: color-mix(in srgb, var(--accent-confirm) 80%, transparent);
     }
 
     div {
         display: flex;
         flex-direction: column;
-        gap: 1px;
+        gap: var(--space-xxs);
     }
 
     span {
-        font-size: 12px;
+        font-size: var(--font-size-12);
     }
 
     small {
         opacity: 0.5;
-        font-size: 10px;
+        font-size: var(--font-size-11);
     }
 }
 
 .copy-progress {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--space-sm);
 
     small {
         opacity: 0.7;
-        font-size: 11px;
+        font-size: var(--font-size-11);
     }
 }
 
 .progress-bar {
     height: 6px;
-    background: rgba(255, 255, 255, 0.15);
-    border-radius: 3px;
+    background: var(--surface-3);
+    border-radius: var(--radius-sm);
     overflow: hidden;
 }
 
 .progress-fill {
     height: 100%;
-    background: rgba(100, 200, 100, 0.8);
-    border-radius: 3px;
+    background: color-mix(in srgb, var(--accent-confirm) 80%, transparent);
+    border-radius: var(--radius-sm);
     transition: width 0.2s ease;
 }
 </style>

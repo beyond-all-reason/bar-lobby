@@ -88,28 +88,29 @@ async function uploadLogsCommand() {
 </script>
 
 <style lang="scss" scoped>
+@use "@renderer/styles/_mixins.scss" as *;
 .error-modal {
-    background: rgba(224, 17, 17, 0.7) !important;
+    background: color-mix(in srgb, var(--accent-danger) 70%, transparent) !important;
 }
 .error {
-    font-size: 16px;
+    font-size: var(--font-size-16);
     white-space: pre-line;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    padding: 10px;
+    border: 1px solid var(--line-strong);
+    padding: var(--space-md);
     user-select: all;
 }
 .container {
-    @extend .fullsize;
+    @include fullsize;
     z-index: 2147483645; // max available value, 2147483646 is used by vue inspector.
     justify-content: center;
     align-items: center;
-    background-color: rgba(0, 0, 0, 0.3);
+    background-color: var(--scrim-2);
     backdrop-filter: blur(5px);
 }
 .title {
-    padding: 5px 10px;
+    padding: var(--space-sm) var(--space-md);
     flex-grow: 1;
     text-transform: capitalize;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
 }
 </style>

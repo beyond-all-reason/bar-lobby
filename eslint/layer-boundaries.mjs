@@ -16,6 +16,7 @@ export const preloadNamespaces = [
     "engineSettings",
     "game",
     "info",
+    "legal",
     "log",
     "mainWindow",
     "maps",
@@ -28,6 +29,7 @@ export const preloadNamespaces = [
     "singleplayer",
     "steam",
     "tachyon",
+    "teamGame",
 ];
 
 const storeUpdateImports = {

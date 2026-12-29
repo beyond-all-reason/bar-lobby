@@ -32,14 +32,14 @@ import Panel from "@renderer/components/common/Panel.vue";
 .main-content {
     display: flex;
     flex-direction: row;
-    gap: 10px;
+    gap: var(--space-md);
     height: 100%;
 }
 .player-list {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
-    gap: 10px;
+    gap: var(--space-md);
     height: 100%;
 }
 </style>

@@ -4,9 +4,12 @@
 
 import { reactive, readonly } from "vue";
 import { SystemServerStatsOkResponseData } from "tachyon-protocol/types";
+import type { AuthLossReason } from "@shared/auth";
 
 type ConnectionState = {
     isAuthenticated: boolean;
+    // Why not, when main said.
+    authLossReason?: AuthLossReason;
     isConnected: boolean;
     // Whether the user wants to be online, as opposed to whether they are. A
     // close while this is false is deliberate, so it isn't worth complaining
@@ -19,6 +22,7 @@ type ConnectionState = {
 
 const state: ConnectionState = reactive({
     isAuthenticated: false,
+    authLossReason: undefined,
     isConnected: false,
     wantsConnection: false,
     isReconnecting: false,

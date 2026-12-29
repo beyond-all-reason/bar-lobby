@@ -50,7 +50,7 @@ SPDX-License-Identifier: MIT
                 <template #chat><ChatPanel type="lobby" :id="lobbyStore.activeLobby?.id" /></template>
                 <template #map-and-options>
                     <div class="options">
-                        <MapBattlePreview :map="map" :map-options="mapOptions" :arrangement="arrangement" />
+                        <MapBattlePreview class="map-preview" shrinkable :map="map" :map-options="mapOptions" :arrangement="arrangement" />
                         <div class="flex-row flex-space-between">
                             <div class="flex-row gap-lg flex-center-items">
                                 <div class="flex-row flex-center-items gap-sm">
@@ -255,7 +255,7 @@ function onGameSelected(gameVersion: string) {
     height: auto;
 }
 .datagridstripe {
-    background-color: #00000033;
+    background-color: var(--scrim-1);
 }
 .start-game {
     display: flex;
@@ -263,7 +263,7 @@ function onGameSelected(gameVersion: string) {
 .options {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-md);
     height: 100%;
 }
 .lobby-body {
@@ -272,8 +272,13 @@ function onGameSelected(gameVersion: string) {
     flex: 1 1 0;
     min-height: 0;
 }
+/* In a short window the map preview gives up height, down to its least, so that what stands under it stays in view. */
+.lobby-body .options > .map-preview {
+    flex: 0 1 auto;
+    min-height: var(--map-preview-min-height);
+}
 .title {
-    font-size: 28px;
+    font-size: var(--font-size-30);
     line-height: 1.2em;
     white-space: nowrap;
     text-overflow: ellipsis;

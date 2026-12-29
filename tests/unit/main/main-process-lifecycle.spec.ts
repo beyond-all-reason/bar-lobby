@@ -23,6 +23,7 @@ describe("Main Process Lifecycle", () => {
             getSettings: vi.fn().mockReturnValue({ assetsPath: "", lobbyServerOverride: "", customServerList: [] }),
             updateSettings: vi.fn().mockResolvedValue(undefined),
         },
+        legalService: { init: vi.fn().mockResolvedValue(undefined), registerIpcHandlers: vi.fn() },
         customLobbiesService: {
             init: vi.fn().mockResolvedValue(undefined),
             registerIpcHandlers: vi.fn(),
@@ -42,16 +43,19 @@ describe("Main Process Lifecycle", () => {
         logService: { registerIpcHandlers: vi.fn() },
         infoService: { registerIpcHandlers: vi.fn() },
         authService: { init: vi.fn().mockResolvedValue(undefined), registerIpcHandlers: vi.fn() },
+        accountLinkService: { registerIpcHandlers: vi.fn() },
         tachyonService: { registerIpcHandlers: vi.fn() },
         shellService: { registerIpcHandlers: vi.fn() },
         miscService: { registerIpcHandlers: vi.fn() },
         navigationService: { registerIpcHandlers: vi.fn() },
         pathsService: { registerIpcHandlers: vi.fn() },
         engineSettingsService: { registerIpcHandlers: vi.fn() },
-        steamService: { init: vi.fn(), shutdown: vi.fn(), registerIpcHandlers: vi.fn() },
+        steamService: { init: vi.fn(), shutdown: vi.fn(), registerIpcHandlers: vi.fn(), getStatus: vi.fn().mockReturnValue({ available: false, reason: "not_steam_edition" }) },
+        teamGameService: { registerIpcHandlers: vi.fn() },
     };
     const mockRelaunchedThroughSteam = vi.fn().mockReturnValue(false);
     const mockSetAssetsPath = vi.fn();
+    const mockInitProfile = vi.fn().mockResolvedValue("local");
     const mockWarn = vi.fn();
 
     beforeEach(async () => {
@@ -178,10 +182,12 @@ describe("Main Process Lifecycle", () => {
             APP_NAME: "Test App",
             SCENARIO_IMAGE_PATH: "/test/path",
             LEGACY_SAVES_PATH: "/test/saves/singleplayer",
-            SAVES_PATH: "/test/saves/local/singleplayer",
+            LOCAL_PROFILE_ID: "local",
+            getSavesPath: (id: string) => `/test/saves/${id}/singleplayer`,
             setAssetsPath: mockSetAssetsPath,
         }));
         vi.doMock("@main/content/singleplayer/saves", () => ({ moveLegacySaves: vi.fn().mockResolvedValue("nothing-to-move") }));
+        vi.doMock("@main/config/profile", () => ({ initProfile: mockInitProfile }));
         vi.doMock("@main/game/engine-config/engine-config", () => ({ engineConfig: { init: vi.fn().mockResolvedValue(undefined) } }));
 
         // resetModules leaves the mock registry alone, so a test that mocks another edition would otherwise
@@ -200,10 +206,12 @@ describe("Main Process Lifecycle", () => {
         vi.doMock("@main/content/content-api", () => ({ contentAPI: mockServices.contentAPI }));
         vi.doMock("@main/game/game", () => ({ gameAPI: {} }));
         vi.doMock("@main/services/settings.service", () => ({ settingsService: mockServices.settingsService }));
+        vi.doMock("@main/services/legal.service", () => ({ legalService: mockServices.legalService }));
         vi.doMock("@main/services/custom-lobbies.service", () => ({ customLobbiesService: mockServices.customLobbiesService }));
         vi.doMock("@main/services/info.service", () => ({ infoService: mockServices.infoService }));
         vi.doMock("@main/services/log.service", () => ({ logService: mockServices.logService }));
         vi.doMock("@main/services/auth.service", () => ({ authService: mockServices.authService }));
+        vi.doMock("@main/services/account-link.service", () => ({ accountLinkService: mockServices.accountLinkService }));
         vi.doMock("@main/services/tachyon.service", () => ({ tachyonService: mockServices.tachyonService }));
         vi.doMock("@main/services/shell.service", () => ({ shellService: mockServices.shellService }));
         vi.doMock("@main/services/news.service", () => ({ miscService: mockServices.miscService }));
@@ -211,6 +219,7 @@ describe("Main Process Lifecycle", () => {
         vi.doMock("@main/services/paths.service", () => ({ pathsService: mockServices.pathsService }));
         vi.doMock("@main/services/engine-settings.service", () => ({ engineSettingsService: mockServices.engineSettingsService }));
         vi.doMock("@main/services/steam.service", () => ({ steamService: mockServices.steamService }));
+        vi.doMock("@main/services/team-game.service", () => ({ teamGameService: mockServices.teamGameService }));
         mockRelaunchedThroughSteam.mockReturnValue(false);
         vi.doMock("@main/steam/steam-restart", () => ({ relaunchedThroughSteam: mockRelaunchedThroughSteam }));
 
@@ -321,6 +330,19 @@ describe("Main Process Lifecycle", () => {
         expect(mockServices.steamService.init).toHaveBeenCalled();
     });
 
+    it("fixes the profile from the Steam account after Steam and before any profile's settings", async () => {
+        mockServices.steamService.getStatus.mockReturnValueOnce({ available: true, steamId: "76561198000000001" });
+
+        await import("@main/main");
+        await vi.waitFor(() => expect(mockServices.settingsService.init).toHaveBeenCalled());
+
+        expect(mockInitProfile).toHaveBeenCalledWith({ steamEdition: false, steamId: "76561198000000001" });
+        const order = (mock: { mock: { invocationCallOrder: number[] } }) => mock.mock.invocationCallOrder[0];
+        expect(order(mockServices.steamService.init)).toBeLessThan(order(mockInitProfile));
+        expect(order(mockInitProfile)).toBeLessThan(order(mockServices.settingsService.init));
+        expect(order(mockInitProfile)).toBeLessThan(order(mockServices.customLobbiesService.init));
+    });
+
     // A saved assets path on a drive that is not there makes content init throw, and the screen that lets
     // the user repoint it cannot appear unless the window is created anyway.
     it("should still create the window when content initialisation fails", async () => {
@@ -365,6 +387,7 @@ describe("Main Process Lifecycle", () => {
         expect(mockServices.settingsService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.customLobbiesService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.authService.registerIpcHandlers).toHaveBeenCalled();
+        expect(mockServices.accountLinkService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.tachyonService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.replaysService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.contentService.registerIpcHandlers).toHaveBeenCalled();
@@ -377,6 +400,7 @@ describe("Main Process Lifecycle", () => {
         expect(mockServices.navigationService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.engineSettingsService.registerIpcHandlers).toHaveBeenCalled();
         expect(mockServices.steamService.registerIpcHandlers).toHaveBeenCalled();
+        expect(mockServices.teamGameService.registerIpcHandlers).toHaveBeenCalled();
     });
 
     it("should warn and continue when the user chooses to continue on an unsupported platform", async () => {

@@ -4,13 +4,10 @@
  * SPDX-License-Identifier: MIT
  */
 
+@use "mixins";
+
 .fullsize {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    content: "";
+    @include mixins.fullsize;
 }
 
 // The draggable region is geometric, not hit-tested, so covering it is not enough.
@@ -29,8 +26,8 @@
 .gridform {
     display: grid;
     grid-template-columns: auto minmax(300px, 2fr);
-    row-gap: 10px;
-    column-gap: 20px;
+    row-gap: var(--space-md);
+    column-gap: var(--space-xl);
     > :nth-child(2n + 1) {
         display: flex;
         flex-direction: column;

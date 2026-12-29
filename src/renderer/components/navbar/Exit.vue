@@ -58,5 +58,3 @@ async function quitToDesktop() {
     window.close();
 }
 </script>
-
-<style lang="scss" scoped></style>

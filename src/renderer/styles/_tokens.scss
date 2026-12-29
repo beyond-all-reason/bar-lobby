@@ -1,0 +1,463 @@
+/*
+ * SPDX-FileCopyrightText: 2026 The BAR Lobby Authors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+// Design tokens: the one place a style value is written. Components use these, never literals.
+:root {
+    // Backgrounds, surfaces and scrims
+    --bg: #111;
+    --bg-2: #222;
+    --bg-3: #333;
+    --surface-1: rgba(255, 255, 255, 0.05);
+    --surface-2: rgba(255, 255, 255, 0.1);
+    --surface-3: rgba(255, 255, 255, 0.15);
+    --surface-4: rgba(255, 255, 255, 0.2);
+    --surface-5: rgba(255, 255, 255, 0.3);
+    --surface-6: rgba(255, 255, 255, 0.5);
+    --surface-inverse: #eee;
+    --scrim-1: rgba(0, 0, 0, 0.2);
+    --scrim-2: rgba(0, 0, 0, 0.3);
+    --scrim-3: rgba(0, 0, 0, 0.5);
+    --scrim-4: rgba(0, 0, 0, 0.65);
+    --scrim-5: rgba(0, 0, 0, 0.8);
+    --scrim-6: rgba(0, 0, 0, 0.95);
+
+    // Lines
+    --line-subtle: rgba(255, 255, 255, 0.1);
+    --line-strong: rgba(255, 255, 255, 0.2);
+    --line-emphasis: rgba(255, 255, 255, 0.3);
+    --line-bright: rgba(255, 255, 255, 0.5);
+
+    // Text
+    --text-primary: #fff;
+    --text-secondary: rgba(255, 255, 255, 0.7);
+    --text-muted: rgba(255, 255, 255, 0.5);
+    --text-disabled: rgba(255, 255, 255, 0.3);
+    --text-inverse: #111;
+
+    // Shadows and highlights
+    --shadow-1: rgba(0, 0, 0, 0.1);
+    --shadow-2: rgba(0, 0, 0, 0.3);
+    --shadow-3: rgba(0, 0, 0, 0.5);
+    // The shadow every piece of text on the page carries unless its component says otherwise.
+    --text-shadow: 1px 1px 0 var(--shadow-3);
+    --shadow-4: rgba(0, 0, 0, 0.8);
+    --highlight-1: rgba(255, 255, 255, 0.05);
+    --highlight-2: rgba(255, 255, 255, 0.15);
+    --highlight-3: rgba(255, 255, 255, 0.6);
+
+    // Accents and states
+    --accent-primary: #ffcc00;
+    --accent-confirm: #22c55e;
+    --accent-confirm-strong: #16a34a;
+    --accent-danger: #d82e2e;
+    --accent-danger-text: #ff6b6b;
+    --accent-info: rgb(14, 109, 199);
+    --state-choice: rgb(135, 69, 176);
+    --state-limited: #ff9500;
+    --data-positive: rgb(121, 226, 0);
+
+    // Fonts
+    --font-body: Poppins, sans-serif;
+    --font-display: Rajdhani, sans-serif;
+
+    // Spacing steps. The utility classes use the same names (gap-md is --space-md).
+    --space-xxs: 1px;
+    --space-xs: 2px;
+    --space-sm: 5px;
+    --space-md: 10px;
+    --space-lg: 15px;
+    --space-xl: 20px;
+    --space-xxl: 25px;
+    --space-3xl: 30px;
+    --space-4xl: 40px;
+    --space-5xl: 50px;
+
+    // Font size
+    --font-size-11: 11px;
+    --font-size-12: 12px;
+    --font-size-13: 13px;
+    --font-size-14: 14px;
+    --font-size-16: 16px;
+    --font-size-18: 18px;
+    --font-size-20: 20px;
+    --font-size-24: 24px;
+    --font-size-30: 30px;
+    --font-size-32: 32px;
+    --font-size-36: 36px;
+    --font-size-42: 42px;
+    --font-size-48: 48px;
+
+    // Font weight
+    --font-weight-light: 300;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+
+    // Line height and letter spacing
+    --line-height-none: 1;
+    --line-height-tight: 1.2;
+    --line-height-normal: 1.4;
+    --letter-spacing-wide: 0.08em;
+
+    // Radius
+    --radius-sm: 3px;
+    --radius-md: 5px;
+    --radius-lg: 15px;
+    --radius-pill: 999px;
+    --radius-round: 50%;
+
+    // Bottom bar layout. Defaults follow today's navigation bar: its main entries and its section tabs.
+    // How long the top corners, the bottom bar and what stands on it take to go and to come back, so they do it as one.
+    --bars-fade: 0.3s;
+    --top-corners-inset-x: 48px;
+    --top-corners-inset-y: 26px;
+    --top-corners-gap: 16px;
+    --top-corners-button-hover: var(--surface-2);
+    // What the views keep clear of at the top: down to the bottom edge of the logo, the taller of the two corners.
+    --top-corners-reserve: calc(var(--top-corners-inset-y) + var(--top-logo-height));
+    --top-logo-height: 83.95px;
+    --top-cluster-icon: var(--text-secondary);
+    --top-cluster-icon-hover: var(--text-primary);
+    --top-cluster-icon-size: 20px;
+    // Settings where it stands alone in the top right corner: its box, and what that takes up from the window's right
+    // edge, which the campaign's key hints keep clear of.
+    --top-settings-size: 40px;
+    --top-settings-reserve: calc(var(--top-corners-inset-x) + var(--top-settings-size) + var(--top-corners-gap));
+    --top-portrait-size: 52px;
+    --top-portrait-radius: var(--radius-round);
+    --top-portrait-fill: var(--surface-1);
+    --top-portrait-edge: var(--line-strong);
+    --top-portrait-edge-width: 1px;
+    --top-badge-size: 10px;
+    --top-badge-inset: var(--space-sm);
+    --top-badge: var(--accent-danger);
+    --bottom-bar-height: 96px;
+    --bottom-bar-reserve: calc(var(--bottom-bar-height) + var(--sub-menu-height));
+    --bottom-bar-tabs-left: 195px;
+    --bottom-bar-pad-x: 48px;
+    --bottom-bar-gap: 56px;
+    --bottom-bar-fill: linear-gradient(var(--scrim-5), var(--scrim-6));
+    --bottom-bar-rule: var(--line-subtle);
+    --bottom-bar-rule-width: 1px;
+
+    --main-menu-pad-x: 0px;
+    --main-menu-gap: 12px;
+    --main-menu-label-family: var(--font-display);
+    --main-menu-label-size: 20px;
+    --main-menu-label-weight: var(--font-weight-semibold);
+    --main-menu-label-tracking: normal;
+    --main-menu-label-case: uppercase;
+    --main-menu-label: var(--text-secondary);
+    --main-menu-label-hover: var(--text-primary);
+    --main-menu-label-selected: var(--text-primary);
+    --main-menu-label-fill-selected: none;
+    --main-menu-label-shadow-selected: none;
+    --main-menu-underline-height: 2px;
+    --main-menu-underline: transparent;
+    --main-menu-underline-hover: transparent;
+    --main-menu-underline-selected: transparent;
+    --main-menu-disabled-opacity: 0.4;
+
+    --sub-menu-height: 36px;
+    --sub-menu-gap: 32px;
+    --sub-menu-pad-x: var(--sub-menu-gap);
+    --sub-menu-fill: linear-gradient(var(--scrim-1), var(--scrim-2));
+    --sub-menu-edge: var(--line-strong);
+    --sub-menu-edge-width: 1px;
+
+    --sub-tab-pad-x: 0px;
+    --sub-tab-gap: 8px;
+    --sub-tab-label-family: var(--font-display);
+    --sub-tab-label-size: 15px;
+    --sub-tab-label-weight: var(--font-weight-semibold);
+    --sub-tab-label-tracking: normal;
+    --sub-tab-label-case: uppercase;
+    --sub-tab-label: var(--text-muted);
+    --sub-tab-label-hover: var(--text-primary);
+    --sub-tab-label-selected: var(--text-primary);
+    --sub-tab-label-fill-selected: none;
+    --sub-tab-label-shadow-selected: none;
+    --sub-tab-underline-height: 2px;
+    --sub-tab-underline: transparent;
+    --sub-tab-underline-hover: transparent;
+    --sub-tab-underline-selected: transparent;
+
+    // Campaign screens. Defaults follow today's panels, text and accents.
+    --campaign-edge-x: 96px;
+    --campaign-edge-y: 96px;
+    --campaign-select-gap: var(--space-md);
+    // Campaign select, laid out as the design's 1920 x 1080 frame: the heading centred at the top, the campaigns'
+    // blocks in the bottom corners, the way back to the main menu in the bottom left corner.
+    --campaign-select-top: 150px;
+    --campaign-select-heading-gap: 6px;
+    --campaign-select-kicker-font: var(--font-body);
+    --campaign-select-kicker-size: var(--font-size-12);
+    --campaign-select-kicker-weight: var(--font-weight-semibold);
+    --campaign-select-kicker-tracking: 0.12em;
+    --campaign-select-heading-kicker: var(--text-secondary);
+    --campaign-select-title-font: var(--font-body);
+    --campaign-select-title-size: var(--font-size-36);
+    --campaign-select-block-left: 120px;
+    --campaign-select-block-right: 120px;
+    --campaign-select-block-bottom: 200px;
+    --campaign-select-block-width: 480px;
+    --campaign-select-block-gap: 12px;
+    --campaign-select-mark-size: 40px;
+    --campaign-select-name-font: var(--font-body);
+    --campaign-select-name-size: 56px;
+    --campaign-select-name-line: 68px;
+    --campaign-select-name-lines: 2;
+    --campaign-select-name-width: 640px;
+    --campaign-select-pitch-line: 20px;
+    --campaign-select-pitch-lines: 3;
+    --campaign-select-status-weight: var(--font-weight-medium);
+    --campaign-select-status: var(--text-secondary);
+    --campaign-select-art-width: 460px;
+    --campaign-select-art-ratio: 16 / 9;
+    --campaign-select-scrim: linear-gradient(transparent, var(--scrim-3));
+    --campaign-select-menu-left: 48px;
+    --campaign-select-menu-bottom: 44px;
+    --campaign-select-menu-gap: 12px;
+    --campaign-select-menu-font: var(--font-body);
+    --campaign-select-menu-size: var(--font-size-20);
+    --campaign-select-menu-weight: var(--font-weight-semibold);
+    --campaign-select-menu-tracking: 0.12em;
+    --campaign-select-menu: var(--text-muted);
+    --campaign-select-menu-hover: var(--text-primary);
+    // Where the dividing line between a campaign to play and one that is not ready yet crosses the middle of the
+    // screen, as a share of its width (0.5 is the middle). The line leans by the seam angle below about that point.
+    --campaign-select-split: 0.66;
+    --campaign-scrim-top-height: 20%;
+    --campaign-scrim-top: linear-gradient(var(--scrim-4), transparent);
+    --campaign-scrim-bottom-height: 35%;
+    --campaign-scrim-bottom: linear-gradient(transparent, var(--scrim-4));
+    --campaign-plate-width: 650px;
+    --campaign-plate-pad-x: var(--space-4xl);
+    --campaign-plate-pad-y: var(--space-lg);
+    --campaign-plate-fill: var(--scrim-5);
+    --campaign-plate-shape: none;
+    --campaign-kicker-font: var(--font-display);
+    --campaign-kicker-size: var(--font-size-14);
+    --campaign-kicker-tracking: var(--letter-spacing-wide);
+    --campaign-kicker: var(--text-muted);
+    --campaign-accent: var(--accent-primary);
+    --campaign-title-font: var(--font-display);
+    --campaign-title-size: var(--font-size-32);
+    --campaign-title-weight: var(--font-weight-semibold);
+    --campaign-title: var(--text-primary);
+    --campaign-name-size: var(--font-size-36);
+    --campaign-body-size: var(--font-size-16);
+    --campaign-body: var(--text-secondary);
+    --campaign-small-size: var(--font-size-14);
+    --campaign-muted: var(--text-disabled);
+    --campaign-warning: var(--state-limited);
+    --campaign-warning-lines: 2;
+    --campaign-panel-top: 194px;
+    --campaign-panel-pad: var(--space-xl);
+    --campaign-panel-fill: var(--scrim-4);
+    --campaign-panel-edge: var(--line-strong);
+    --campaign-actions-width: 420px;
+    --campaign-actions-gap: var(--space-md);
+    --campaign-action-height: 56px;
+    --campaign-action-size: var(--font-size-20);
+    --campaign-action-weight: var(--font-weight-semibold);
+    --campaign-primary-fill: var(--accent-confirm);
+    --campaign-primary-fill-hover: var(--accent-confirm-strong);
+    --campaign-primary-edge: transparent;
+    --campaign-primary-label: var(--text-primary);
+    --campaign-button-font: var(--font-display);
+    --campaign-button-size: var(--font-size-16);
+    --campaign-button-pad-x: var(--space-xl);
+    --campaign-button-pad-y: var(--space-md);
+    --campaign-button-fill: var(--scrim-3);
+    --campaign-button-edge: var(--line-strong);
+    --campaign-button-edge-width: 1px;
+    --campaign-button-label: var(--text-secondary);
+    --campaign-button-label-hover: var(--text-primary);
+    --campaign-intel-width: 509px;
+    --campaign-intel-bottom: calc(var(--campaign-edge-y) + var(--campaign-action-height) + var(--campaign-select-gap));
+    --campaign-start-blur: blur(7px);
+    --campaign-start-scrim: var(--scrim-3);
+    --campaign-results-scrim: var(--scrim-4);
+    --campaign-outcome-size: var(--font-size-48);
+    --campaign-victory: var(--accent-confirm);
+    --campaign-defeat: var(--accent-danger-text);
+    --campaign-slide-in: 0.5s;
+    --campaign-slide-stagger: 220ms;
+    --campaign-slide-distance: 140px;
+    --tutorial-rail: var(--line-strong);
+    --tutorial-rail-width: 1px;
+    --tutorial-rail-angle: 7.75deg;
+    --tutorial-rail-in: 700ms;
+    --tutorial-rail-out: 320ms;
+    // Campaign select with a campaign the pack announces as not ready yet. From the dividing line on (see
+    // --campaign-select-split), the rest of the screen is drained of colour, darkened and blurred, and the campaign
+    // stands on it at the bottom right. No line is drawn: the layer comes in across a band this wide, measured across
+    // the line, so its darkening, greying and blur all fade in together.
+    --campaign-upcoming-seam-angle: 7.39deg;
+    --campaign-upcoming-seam-soft: 120px;
+    --campaign-upcoming-layer-fill: var(--scrim-3);
+    --campaign-upcoming-layer-backdrop: grayscale(0.76) blur(9px);
+    // With the pack's burn texture, smoke over the region instead of a plain fade. How far from the line it takes to
+    // build up to full, how much of the plain fade is left under it, the sizes of the textures that shape the blur,
+    // how the layers are drained of colour, and how far each layer reaches past the region so its motion never shows
+    // an edge. Then each layer: the size of one tile, its blend and strength, how far it sways, turns and grows, how
+    // deep it pulses (a share of its strength), and how long each of those takes one way.
+    --campaign-upcoming-smoke-reach: 260px;
+    --campaign-upcoming-smoke-floor: 0.25;
+    --campaign-upcoming-smoke-blur-a-tile: 560px;
+    --campaign-upcoming-smoke-blur-b-tile: 820px;
+    --campaign-upcoming-smoke-filter: grayscale(1);
+    --campaign-upcoming-smoke-margin: 180px;
+    --campaign-upcoming-smoke-a-tile: 760px;
+    --campaign-upcoming-smoke-a-blend: normal;
+    --campaign-upcoming-smoke-a-opacity: 0.55;
+    --campaign-upcoming-smoke-a-sway: 90px -140px;
+    --campaign-upcoming-smoke-a-turn: 5deg;
+    --campaign-upcoming-smoke-a-grow: 1.12;
+    --campaign-upcoming-smoke-a-pulse: 0.75;
+    --campaign-upcoming-smoke-a-sway-time: 37s;
+    --campaign-upcoming-smoke-a-turn-time: 29s;
+    --campaign-upcoming-smoke-a-grow-time: 43s;
+    --campaign-upcoming-smoke-a-pulse-time: 11s;
+    --campaign-upcoming-smoke-b-tile: 520px;
+    --campaign-upcoming-smoke-b-blend: screen;
+    --campaign-upcoming-smoke-b-opacity: 0.7;
+    --campaign-upcoming-smoke-b-sway: -120px -60px;
+    --campaign-upcoming-smoke-b-turn: -7deg;
+    --campaign-upcoming-smoke-b-grow: 1.18;
+    --campaign-upcoming-smoke-b-pulse: 0.5;
+    --campaign-upcoming-smoke-b-sway-time: 31s;
+    --campaign-upcoming-smoke-b-turn-time: 41s;
+    --campaign-upcoming-smoke-b-grow-time: 23s;
+    --campaign-upcoming-smoke-b-pulse-time: 7s;
+    --campaign-upcoming-smoke-c-tile: 980px;
+    --campaign-upcoming-smoke-c-blend: screen;
+    --campaign-upcoming-smoke-c-opacity: 0.55;
+    --campaign-upcoming-smoke-c-sway: 70px 110px;
+    --campaign-upcoming-smoke-c-turn: 4deg;
+    --campaign-upcoming-smoke-c-grow: 0.9;
+    --campaign-upcoming-smoke-c-pulse: 0.6;
+    --campaign-upcoming-smoke-c-sway-time: 47s;
+    --campaign-upcoming-smoke-c-turn-time: 53s;
+    --campaign-upcoming-smoke-c-grow-time: 35s;
+    --campaign-upcoming-smoke-c-pulse-time: 13s;
+    --campaign-upcoming-smoke-d-tile: 640px;
+    --campaign-upcoming-smoke-d-blend: multiply;
+    --campaign-upcoming-smoke-d-opacity: 0.6;
+    --campaign-upcoming-smoke-d-sway: -60px 150px;
+    --campaign-upcoming-smoke-d-turn: -6deg;
+    --campaign-upcoming-smoke-d-grow: 1.1;
+    --campaign-upcoming-smoke-d-pulse: 0.8;
+    --campaign-upcoming-smoke-d-sway-time: 41s;
+    --campaign-upcoming-smoke-d-turn-time: 37s;
+    --campaign-upcoming-smoke-d-grow-time: 29s;
+    --campaign-upcoming-smoke-d-pulse-time: 17s;
+    --campaign-upcoming-hush: rgb(0 0 0 / 0.45);
+    --campaign-upcoming-hush-size: 520px 340px;
+    --campaign-upcoming-hush-lift: 110px;
+    --campaign-upcoming-picture-fit: cover;
+    --campaign-upcoming-picture-position: center;
+    --campaign-upcoming-right: 120px;
+    --campaign-upcoming-bottom: 200px;
+    // Narrower than the campaign's block on the left, as its part of the screen is.
+    --campaign-upcoming-width: 400px;
+    // Room kept between the dividing line and the block when the window is too narrow for its whole width.
+    --campaign-upcoming-clearance: 48px;
+    --campaign-upcoming-gap: 12px;
+    --campaign-upcoming-mark-size: var(--campaign-select-mark-size);
+    --campaign-upcoming-kicker-size: var(--campaign-select-kicker-size);
+    --campaign-upcoming-kicker-weight: var(--campaign-select-kicker-weight);
+    --campaign-upcoming-kicker: var(--campaign-kicker);
+    --campaign-upcoming-title-font: var(--campaign-select-name-font);
+    --campaign-upcoming-title-size: 48px;
+    --campaign-upcoming-title-line: 58px;
+    --campaign-upcoming-title-lines: 2;
+    --campaign-upcoming-title: var(--text-muted);
+    --campaign-upcoming-pitch-line: 20px;
+    --campaign-upcoming-pitch-lines: 3;
+    --campaign-upcoming-pitch: var(--text-muted);
+    --campaign-upcoming-pitch-opacity: 0.7;
+    --campaign-upcoming-status-gap: 6px;
+    --campaign-upcoming-status-lock-size: var(--font-size-14);
+    --campaign-upcoming-status-weight: var(--font-weight-medium);
+    --campaign-upcoming-status: var(--campaign-warning);
+    --campaign-upcoming-button-pad-x: 28px;
+    --campaign-upcoming-button-gap: 8px;
+    --campaign-upcoming-button-lock-size: var(--font-size-16);
+    --campaign-upcoming-button-size: var(--font-size-18);
+    --campaign-upcoming-button-tracking: 0.02em;
+    --campaign-upcoming-button-fill: linear-gradient(157deg, var(--surface-4), var(--surface-2));
+    --campaign-upcoming-button-edge: var(--line-strong);
+    --campaign-upcoming-button-label: var(--text-primary);
+    --campaign-upcoming-button-opacity: 0.35;
+    --campaign-upcoming-badge-size: 40px;
+    --campaign-upcoming-badge-top: 280px;
+    --campaign-upcoming-badge-height: 800px;
+    --campaign-upcoming-badge: var(--text-muted);
+    --campaign-upcoming-enter: var(--campaign-slide-in);
+    --campaign-upcoming-leave: 0.6s;
+    // How long the layer takes to come up where it stands, and how over-bright its threads are as they first show.
+    --campaign-upcoming-arrive: 2.6s;
+    --campaign-upcoming-arrive-easing: cubic-bezier(0.3, 0.1, 0.35, 1);
+    --campaign-upcoming-smoke-heat: 1.1;
+    --tutorial-modal-width: 600px;
+    --tutorial-modal-pad-x: var(--space-5xl);
+    --tutorial-modal-pad-y: var(--space-4xl);
+    --tutorial-modal-fill: var(--bg-2);
+    --tutorial-modal-lean: 52px;
+    --callout-gap: var(--space-5xl);
+    --callout-inner-gap: var(--space-md);
+    --callout-text-gap: var(--space-xs);
+    --callout-label: var(--text-secondary);
+    --callout-name-size: var(--font-size-20);
+    --callout-ring-size: var(--space-4xl);
+    --callout-ring-width: 2px;
+    --callout-ring: var(--line-bright);
+    --callout-halo-width: var(--space-sm);
+    --callout-halo: var(--surface-1);
+    --callout-ring-next: var(--accent-primary);
+    --callout-ring-next-fill: transparent;
+    --callout-ring-done-fill: var(--surface-3);
+    --necklace-gap: var(--space-md);
+    --necklace-pearl-gap: 84px;
+    --necklace-pad-x: var(--space-xl);
+    --necklace-pearl-inner-gap: var(--space-xs);
+    --necklace-track: var(--line-strong);
+    --necklace-label: var(--text-secondary);
+    --necklace-next-label: var(--accent-primary);
+    --necklace-back-size: var(--font-size-24);
+    --necklace-number-font: var(--font-display);
+    --necklace-number-size: var(--font-size-12);
+    --necklace-pearl-size: 28px;
+    --necklace-next-size: 40px;
+    --necklace-pearl-fill: var(--surface-3);
+    --necklace-pearl-edge: var(--line-emphasis);
+    --necklace-pearl-edge-width: 1px;
+    --necklace-on-show-edge: var(--text-primary);
+    --necklace-next-edge: var(--accent-primary);
+    --necklace-rank-size: 8px;
+    --necklace-rank-edge: var(--accent-primary);
+    --necklace-rank-fill: var(--accent-primary);
+
+    // The least height a battle's map preview keeps where a short window makes it give way: the offline battle in the
+    // drawer, and the lobby.
+    --map-preview-min-height: 160px;
+
+    --headlines-gap: 8px;
+    --headlines-right: 48px;
+    --headlines-bottom: 136px;
+    --headlines-font: var(--font-display);
+    --headlines-kicker-size: 11px;
+    --headlines-kicker-weight: var(--font-weight-semibold);
+    --headlines-kicker-tracking: var(--letter-spacing-wide);
+    --headlines-kicker-case: uppercase;
+    --headlines-kicker: var(--text-muted);
+    --headlines-item-size: 14px;
+    --headlines-item-weight: var(--font-weight-medium);
+    --headlines-item: var(--text-secondary);
+    --headlines-item-hover: var(--text-primary);
+}

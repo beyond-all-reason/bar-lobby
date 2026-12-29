@@ -34,11 +34,6 @@ export default defineConfig({
     },
     css: {
         modules: false,
-        preprocessorOptions: {
-            scss: {
-                additionalData: `@use "@renderer/styles/_utils.scss";`,
-            },
-        },
     },
     plugins: [
         vueDevTools(),

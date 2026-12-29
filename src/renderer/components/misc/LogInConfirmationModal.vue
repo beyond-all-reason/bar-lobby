@@ -81,18 +81,18 @@ function onCancel() {
 <style lang="scss" scoped>
 .container {
     width: 352px;
-    gap: 20px;
+    gap: var(--space-xl);
 }
 
 .quick-download-button {
     align-self: center;
-    font-family: Rajdhani;
-    font-weight: bold;
-    font-size: 1.4rem;
-    padding: 10px 40px;
-    color: #fff;
+    font-family: var(--font-display);
+    font-weight: var(--font-weight-bold);
+    font-size: var(--font-size-24);
+    padding: var(--space-md) var(--space-4xl);
+    color: var(--text-primary);
     border: none;
-    border-radius: 2px;
+    border-radius: var(--radius-sm);
     text-align: center;
     cursor: pointer;
     position: relative;
@@ -104,15 +104,15 @@ function onCancel() {
 
 .quick-play-button {
     align-self: center;
-    font-family: Rajdhani;
-    font-weight: bold;
-    font-size: 1.4rem;
-    padding: 10px 40px;
-    color: #fff;
-    background: linear-gradient(90deg, #22c55e, #16a34a);
+    font-family: var(--font-display);
+    font-weight: var(--font-weight-bold);
+    font-size: var(--font-size-24);
+    padding: var(--space-md) var(--space-4xl);
+    color: var(--text-primary);
+    background: linear-gradient(90deg, var(--accent-confirm), var(--accent-confirm-strong));
     border: none;
-    border-radius: 2px;
-    box-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 0 15px color-mix(in srgb, var(--accent-confirm) 40%, transparent);
     text-align: center;
     cursor: pointer;
     position: relative;
@@ -123,7 +123,7 @@ function onCancel() {
 }
 
 .quick-play-button:hover {
-    box-shadow: 0 0 25px rgba(34, 197, 94, 0.6);
+    box-shadow: 0 0 25px color-mix(in srgb, var(--accent-confirm) 60%, transparent);
 }
 
 .quick-play-button::before {
@@ -132,13 +132,13 @@ function onCancel() {
     left: 50%;
     width: 200%;
     height: 200%;
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--surface-4);
     transform: translate(-50%, -50%) scale(0);
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     transition: transform 0.4s ease;
 }
 
 .quick-play-button:hover::before {
-    box-shadow: 0 8px 15px rgba(34, 197, 94, 0.4);
+    box-shadow: 0 8px 15px color-mix(in srgb, var(--accent-confirm) 40%, transparent);
 }
 </style>

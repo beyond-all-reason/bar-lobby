@@ -50,6 +50,14 @@ describe("OAuth2 redirect handler", () => {
         expect((await handler.waitForCallback()).searchParams.get("code")).toBe("first");
     });
 
+    it("ends the wait when it is closed", async () => {
+        const waiting = handler.waitForCallback();
+
+        handler.close();
+
+        await expect(waiting).rejects.toThrow("Server closed before callback");
+    });
+
     it("passes an error callback through when it carries the expected state", async () => {
         expect((await callback(`error=access_denied&state=${STATE}`)).status).toBe(200);
         expect((await handler.waitForCallback()).searchParams.get("error")).toBe("access_denied");

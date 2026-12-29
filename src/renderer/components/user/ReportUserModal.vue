@@ -548,9 +548,9 @@ async function submit() {
 .container {
     width: min(860px, 78vw);
     max-height: min(720px, 78vh);
-    gap: 20px;
+    gap: var(--space-xl);
     overflow-y: auto;
-    padding: 10px;
+    padding: var(--space-md);
 }
 // Matching side tracks keep the title centred whether or not the back button is there, and a fixed
 // height stops the wizard shifting what sits below it.
@@ -566,30 +566,30 @@ async function submit() {
 }
 .step-title {
     grid-column: 2;
-    font-size: 20px;
+    font-size: var(--font-size-20);
 }
 .cards {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    gap: var(--space-md);
 }
 .card-title {
-    font-weight: 600;
-    font-size: 17px;
+    font-weight: var(--font-weight-semibold);
+    font-size: var(--font-size-16);
 }
 .card {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: var(--space-sm);
     min-height: 160px;
-    padding: 20px 15px;
+    padding: var(--space-xl) var(--space-lg);
     text-align: center;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--surface-2);
+    border: 1px solid var(--line-subtle);
     &:hover {
-        background: rgba(255, 255, 255, 0.2);
+        background: var(--surface-4);
     }
 }
 .match-list {
@@ -597,19 +597,19 @@ async function submit() {
     flex: 1;
     flex-direction: column;
     overflow-y: auto;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: var(--scrim-2);
+    border: 1px solid var(--line-strong);
 }
 .match-row {
     display: grid;
     grid-template-columns: 80px 1fr 110px 70px;
-    gap: 10px;
-    padding: 5px 10px;
+    gap: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
 }
 .match-list-header {
-    background: rgba(255, 255, 255, 0.1);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-    font-weight: 600;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line-strong);
+    font-weight: var(--font-weight-semibold);
 }
 .match-list-message {
     display: flex;
@@ -617,28 +617,28 @@ async function submit() {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    padding: 20px;
+    gap: var(--space-sm);
+    padding: var(--space-xl);
     text-align: center;
 }
 .match {
     &:hover {
-        background: rgba(255, 255, 255, 0.15);
+        background: var(--surface-3);
     }
 }
 .match-details {
-    padding: 10px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: var(--space-md);
+    background: var(--surface-1);
+    border: 1px solid var(--line-subtle);
 }
 .match-title {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
 }
 .teams {
     display: flex;
     flex-direction: row;
-    gap: 15px;
-    margin-top: 10px;
+    gap: var(--space-lg);
+    margin-top: var(--space-md);
 }
 .team {
     flex: 1;
@@ -646,35 +646,35 @@ async function submit() {
 .players {
     display: flex;
     flex-direction: column;
-    font-size: 14px;
+    font-size: var(--font-size-14);
     .reported {
-        color: rgb(243, 213, 79);
-        font-weight: 600;
+        color: var(--accent-primary);
+        font-weight: var(--font-weight-semibold);
     }
 }
 ul {
-    padding-left: 20px;
+    padding-left: var(--space-xl);
     list-style: disc;
 }
 .note {
-    font-size: 14px;
-    color: rgba(255, 255, 255, 0.6);
+    font-size: var(--font-size-14);
+    color: var(--text-secondary);
 }
 .evidence {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--space-sm);
 }
 .evidence > .evidence-picker {
     align-self: flex-start;
     :deep(.p-button) {
-        padding: 7px 14px;
+        padding: var(--space-sm) var(--space-lg);
     }
 }
 .evidence-file {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-sm);
 }
 .evidence-name {
     overflow: hidden;
@@ -686,15 +686,15 @@ ul {
     flex: 1;
     flex-direction: column;
     overflow-y: auto;
-    background: rgba(0, 0, 0, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: var(--scrim-2);
+    border: 1px solid var(--line-strong);
 }
 .chat-list-message {
     display: flex;
     flex: 1;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: var(--space-xl);
     text-align: center;
 }
 // One grid per conversation so the time column settles at the same width for every row in it,
@@ -712,19 +712,19 @@ ul {
     align-items: center;
     cursor: pointer;
     user-select: none;
-    gap: 8px;
-    padding: 5px 10px;
-    background: rgb(38, 38, 38);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    gap: var(--space-md);
+    padding: var(--space-sm) var(--space-md);
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--line-strong);
     text-transform: uppercase;
-    font-weight: 600;
-    font-size: 13px;
+    font-weight: var(--font-weight-semibold);
+    font-size: var(--font-size-13);
 }
 .collapse-toggle {
     margin-left: auto;
 }
 .conversation.origin .conversation-label {
-    color: rgb(243, 213, 79);
+    color: var(--accent-primary);
 }
 .chat-time {
     justify-self: end;
@@ -735,12 +735,12 @@ ul {
     display: grid;
     grid-template-columns: subgrid;
     align-items: center;
-    gap: 10px;
-    padding: 3px 10px;
+    gap: var(--space-md);
+    padding: var(--space-xs) var(--space-md);
     cursor: pointer;
     user-select: none;
     &:hover {
-        background: rgba(255, 255, 255, 0.15);
+        background: var(--surface-3);
     }
     :deep(.check-wrapper) {
         min-height: 20px;
@@ -750,7 +750,7 @@ ul {
     }
 }
 .chat-author {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     flex: 0 0 auto;
 }
 .chat-text {
@@ -764,14 +764,14 @@ ul {
     position: sticky;
     bottom: 0;
     margin-top: auto;
-    padding-top: 10px;
-    background: rgb(23, 23, 23);
+    padding-top: var(--space-md);
+    background: var(--bg);
 }
 .success {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-md);
     margin: auto 0;
     text-align: center;
 }

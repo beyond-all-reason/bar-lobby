@@ -59,46 +59,54 @@ if (props.alert.timeoutMs) {
 .alert {
     display: flex;
     align-self: center;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     pointer-events: auto;
     text-align: center;
     flex-direction: row;
-    gap: 10px;
+    gap: var(--space-md);
     align-items: center;
     justify-content: space-between;
-    font-size: 16px;
-    box-shadow: 1px 1px 5px rgba(0, 0, 0, 0.5);
+    font-size: var(--font-size-16);
+    box-shadow: 1px 1px 5px var(--shadow-3);
     height: 30px;
     overflow: hidden;
-    margin-bottom: 5px;
-    border-top: 1px solid rgba(255, 255, 255, 0.3);
-    background: linear-gradient(to bottom, rgb(84, 94, 110), rgb(63, 69, 99));
+    margin-bottom: var(--space-sm);
+    border-top: 1px solid var(--line-emphasis);
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--accent-info) 30%, var(--bg-3)),
+        color-mix(in srgb, var(--accent-info) 30%, var(--bg-2))
+    );
     max-width: fit-content;
     &.error {
-        border-top: 1px solid rgba(255, 255, 255, 0.5);
-        background: linear-gradient(to bottom, rgb(204, 22, 22), rgb(155, 0, 0));
+        border-top: 1px solid var(--line-bright);
+        background: linear-gradient(to bottom, var(--accent-danger), color-mix(in srgb, var(--accent-danger) 75%, var(--bg)));
     }
     &.warning {
-        border-top: 1px solid rgba(255, 255, 255, 0.7);
-        background: linear-gradient(to bottom, rgb(216, 168, 11), rgb(167, 124, 6));
+        border-top: 1px solid var(--line-bright);
+        background: linear-gradient(
+            to bottom,
+            color-mix(in srgb, var(--accent-primary) 80%, var(--bg)),
+            color-mix(in srgb, var(--accent-primary) 60%, var(--bg))
+        );
     }
 }
 .icon {
     display: flex;
-    padding-left: 10px;
+    padding-left: var(--space-md);
 }
 .text {
     white-space: nowrap;
 }
 .close {
-    color: rgba(255, 255, 255, 0.7);
-    padding-right: 10px;
+    color: var(--text-secondary);
+    padding-right: var(--space-md);
     height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
     &:hover {
-        color: #fff;
+        color: var(--text-primary);
     }
 }
 </style>

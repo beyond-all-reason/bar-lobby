@@ -62,5 +62,3 @@ async function go() {
     console.log(data);
 }
 </script>
-
-<style lang="scss" scoped></style>

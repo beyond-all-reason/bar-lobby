@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-    <div class="map-container">
+    <div class="map-container" :class="{ shrinkable: props.shrinkable }">
         <div v-if="props.map" class="map" :style="aspectRatioDrivenStyle">
             <img loading="lazy" :src="mapTextureUrl" />
             <!--
@@ -34,8 +34,6 @@ SPDX-License-Identifier: MIT
                     v-for="shape in polygonOverlays"
                     :key="`poly${shape.index}`"
                     :d="shape.path"
-                    fill="rgba(255, 255, 255, 0.08)"
-                    stroke="rgba(255, 255, 255, 0.9)"
                     stroke-dasharray="6, 6"
                     stroke-width="1.5"
                     vector-effect="non-scaling-stroke"
@@ -102,6 +100,8 @@ const props = defineProps<{
     map?: MapData;
     mapOptions: BattleOptions["mapOptions"];
     arrangement?: StartboxArrangement;
+    // The preview may be given less height than width, and the map then fits whichever side is the shorter.
+    shrinkable?: boolean;
 }>();
 
 const mapTextureUrl = computed(() => {
@@ -144,6 +144,8 @@ const aspectRatioDrivenStyle = computed(() => {
         return;
     }
     const aspectRatio = `${props.map.mapWidth} / ${props.map.mapHeight}`;
+    // The stylesheet sizes it from the map's shape, its width over its height.
+    if (props.shrinkable) return { "--map-shape": String(props.map.mapWidth / props.map.mapHeight), aspectRatio };
     return props.map.mapWidth / props.map.mapHeight > 1
         ? { width: "100%", height: "auto", maxHeight: "100%", aspectRatio }
         : { width: "auto", height: "100%", maxWidth: "100%", aspectRatio };
@@ -167,8 +169,18 @@ const rgbColors = [
     display: grid;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background-color: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--line-subtle);
+    background-color: var(--scrim-2);
+    // Square while there is room. Where the layout around it gives it less height, it is measured as it stands, so
+    // that the map inside can be sized against both its sides.
+    &.shrinkable {
+        container-type: size;
+        // As wide as the preview, or as wide as its height allows the map's shape, whichever is the less.
+        .map {
+            width: min(100cqw, 100cqh * var(--map-shape));
+            height: auto;
+        }
+    }
 }
 
 .map {
@@ -203,17 +215,19 @@ const rgbColors = [
     height: 100%;
 }
 
+// A start box or polygon is a tint of its outline colour over the map. The tint is mixed with transparent here because
+// a theme may make the surface tokens opaque, and the map has to show through whatever a theme sets.
 .box {
     position: absolute;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px dashed rgba(255, 255, 255, 0.8);
-    background-color: rgba(255, 255, 255, 0.12);
+    border: 2px dashed var(--text-primary);
+    background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
     pointer-events: none;
-    color: white;
-    font-size: 1.5rem;
+    color: var(--text-primary);
+    font-size: var(--font-size-24);
 }
 
 .polygon-overlay {
@@ -224,6 +238,10 @@ const rgbColors = [
     height: 100%;
     z-index: 1;
     pointer-events: none;
+    path {
+        fill: color-mix(in srgb, var(--text-primary) 10%, transparent);
+        stroke: var(--text-primary);
+    }
 }
 
 .polygon-labels {
@@ -235,8 +253,8 @@ const rgbColors = [
     span {
         position: absolute;
         transform: translate(-50%, -50%);
-        color: white;
-        font-size: 1.5rem;
+        color: var(--text-primary);
+        font-size: var(--font-size-24);
     }
 }
 
@@ -251,9 +269,9 @@ const rgbColors = [
     position: absolute;
     width: 14px;
     height: 14px;
-    border-radius: 14px;
-    border: 1px solid hsl(0deg 0% 0% / 53%);
-    box-shadow: 1px 1px rgb(0 0 0 / 43%);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--shadow-3);
+    box-shadow: 1px 1px var(--shadow-3);
     transform: translateX(-6px) translateY(-6px);
     &-tooltip {
         display: flex;
@@ -262,13 +280,13 @@ const rgbColors = [
         transform: translateX(-50%);
         left: 6px;
         bottom: 13px;
-        font-size: 12px;
+        font-size: var(--font-size-12);
         width: max-content;
-        color: white;
+        color: var(--text-primary);
         box-shadow:
-            0 0 15px rgba(200, 200, 200, 0.5),
-            0 0 25px rgba(200, 200, 200, 0.4);
-        background-color: rgba(200, 200, 200, 0.15);
+            0 0 15px var(--highlight-3),
+            0 0 25px var(--highlight-3);
+        background-color: var(--surface-2);
         .left &,
         .right & {
             bottom: -2px;

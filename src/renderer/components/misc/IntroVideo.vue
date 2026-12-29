@@ -72,7 +72,7 @@ onUnmounted(() => window.clearTimeout(fadeTimer));
 
 <style lang="scss" scoped>
 .intro {
-    background: #000;
+    background: var(--bg);
     z-index: 1000;
 }
 video {

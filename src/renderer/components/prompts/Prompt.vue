@@ -35,5 +35,3 @@ function submit() {
     promptRef.value?.submit();
 }
 </script>
-
-<style lang="scss" scoped></style>

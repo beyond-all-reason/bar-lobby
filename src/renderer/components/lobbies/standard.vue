@@ -46,7 +46,7 @@ SPDX-License-Identifier: MIT
     flex-direction: row;
     justify-content: space-between;
     flex: 1 1 auto;
-    gap: 10px;
+    gap: var(--space-md);
     min-height: 0;
 }
 .player-list {
@@ -59,7 +59,7 @@ SPDX-License-Identifier: MIT
     display: flex;
     flex-direction: column;
     flex-grow: 2;
-    gap: 10px;
+    gap: var(--space-md);
     min-height: 0;
     position: relative;
 }

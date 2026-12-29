@@ -166,7 +166,7 @@ function close() {
 .container {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(260px, 0.6fr);
-    gap: 20px;
+    gap: var(--space-xl);
     width: min(80vw, 1000px);
     height: min(70vh, 700px);
 }
@@ -190,7 +190,7 @@ function close() {
 .box-buttons {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--space-sm);
 }
 
 .box-buttons img {

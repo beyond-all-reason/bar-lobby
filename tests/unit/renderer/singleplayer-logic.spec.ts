@@ -4,6 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applyResult, countPlay } from "@shared/content/campaign-progress";
+import type { MissionEnded } from "@shared/content/mission-result";
 import { saveKey, type SaveChange, type ReportedResult, type SingleplayerSave, type SingleplayerSaves } from "@shared/content/save";
 import type { CampaignConfig } from "@shared/content/schema/campaign-config";
 import type { SingleplayerCampaign, SingleplayerContent, SingleplayerItemRef, SingleplayerKind, SingleplayerScenario } from "@shared/content/singleplayer";
@@ -23,6 +24,7 @@ const api = vi.hoisted(() => ({
     continueMission: vi.fn(),
     deleteSuspended: vi.fn(),
     onSuspendedChanged: vi.fn(),
+    onMissionEnded: vi.fn(),
 }));
 vi.mock("@renderer/api/singleplayer", () => ({ singleplayerApi: api }));
 
@@ -372,6 +374,33 @@ describe("singleplayer logic", () => {
         });
     });
 
+    describe("loadWhatFailed", () => {
+        it("reads the saves again when they couldn't be, and the content again when it couldn't be", async () => {
+            api.getSaves.mockResolvedValueOnce({ status: "failed", reason: "load_failed" });
+            await singleplayerLogic.loadContent();
+            expect(singleplayerLogic.savesLoadErrorOf()).toBeDefined();
+
+            await singleplayerLogic.loadWhatFailed();
+            expect(singleplayerLogic.savesLoadErrorOf()).toBeUndefined();
+            expect(api.list).toHaveBeenCalledTimes(1);
+
+            api.list.mockResolvedValueOnce({ status: "failed", reason: "load_failed" });
+            await singleplayerLogic.loadContent();
+            expect(singleplayerLogic.loadErrorOf()).toBeDefined();
+            await singleplayerLogic.loadWhatFailed();
+            expect(singleplayerLogic.loadErrorOf()).toBeUndefined();
+            expect(api.list).toHaveBeenCalledTimes(3);
+        });
+
+        it("leaves a load under way to it", async () => {
+            const loading = singleplayerLogic.loadContent();
+            await singleplayerLogic.loadWhatFailed();
+            await loading;
+
+            expect(api.list).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe("unusable saves", () => {
         it("marks the saves main couldn't use, until one is deleted", async () => {
             api.getSaves.mockResolvedValueOnce(succeeded({ saves: [], unusable: [officialItem] }));
@@ -382,6 +411,21 @@ describe("singleplayer logic", () => {
 
             await singleplayerLogic.deleteSave("campaign", official);
             expect(singleplayerLogic.campaignSaveStatus(official)).toBe("compatible");
+        });
+
+        it("are read again with the next load, as a file may only have been held by another program", async () => {
+            api.getSaves.mockResolvedValueOnce(succeeded({ saves: [], unusable: [officialItem] }));
+            await singleplayerLogic.loadContent();
+            expect(singleplayerLogic.campaignSaveStatus(official)).toBe("unusable");
+
+            await singleplayerLogic.loadWhatFailed();
+            expect(singleplayerLogic.campaignSaveStatus(official)).toBe("compatible");
+            expect(api.list).toHaveBeenCalledTimes(1);
+
+            // All of it is loaded now.
+            await singleplayerLogic.loadWhatFailed();
+            expect(api.getSaves).toHaveBeenCalledTimes(2);
+            expect(api.list).toHaveBeenCalledTimes(1);
         });
 
         it("marks a save main refused a result for as unusable, rather than as a failed save", async () => {
@@ -531,11 +575,82 @@ describe("singleplayer logic", () => {
         // Gives the change's turn in the queue of changes to the saves, so a test can wait for it.
         let reportChange: (change: SaveChange) => unknown;
         let reportSuspended: (change: SuspendedChange) => unknown;
+        // Gives a promise that settles once the game's result, if it has one, is recorded.
+        let reportEnded: (ended: MissionEnded) => unknown;
 
         beforeEach(() => {
             api.onSaveChanged.mockImplementation((handler) => (reportChange = handler));
             api.onSuspendedChanged.mockImplementation((handler) => (reportSuspended = handler));
+            api.onMissionEnded.mockImplementation((handler) => (reportEnded = handler));
             initSingleplayerLogic();
+        });
+
+        describe("a mission's game that has closed", () => {
+            const won: MissionEnded = { item: officialItem, missionId: "mission01", result: { outcome: "victory", durationMs: 615_500 } };
+
+            it("has its result recorded once, as one reported by hand is", async () => {
+                await reportEnded(won);
+
+                expect(api.recordResult).toHaveBeenCalledExactlyOnceWith("campaign", officialItem, { missionId: "mission01", outcome: "victory" });
+                expect(singleplayerLogic.campaignState(official).completed).toEqual(["mission01"]);
+            });
+
+            it("counts a lost scenario or tutorial under its own id", async () => {
+                const tutorial = makeTutorial("basics");
+                await reportEnded({ item: { kind: "tutorial", source: "official", rootId: "official", id: "basics" }, missionId: "basics", result: { outcome: "failure" } });
+
+                expect(api.recordResult).toHaveBeenCalledExactlyOnceWith("tutorial", expect.objectContaining({ id: "basics" }), { missionId: "basics", outcome: "failure" });
+                expect(singleplayerLogic.itemCompleted(tutorial)).toBe(false);
+                expect(playsOf("tutorial", tutorial)).toBe(1);
+            });
+
+            it("records the variables a campaign's mission reported, and none for a scenario or tutorial", async () => {
+                await reportEnded({ item: officialItem, missionId: "mission01", result: { outcome: "failure", variables: { lives: 2, hero: "alice" } } });
+                expect(api.recordResult).toHaveBeenLastCalledWith("campaign", officialItem, { missionId: "mission01", outcome: "failure", variables: { lives: 2, hero: "alice" } });
+                expect(singleplayerLogic.variablesOf(official)).toEqual({ lives: 2, hero: "alice" });
+
+                const basics = { kind: "tutorial", source: "official", rootId: "official", id: "basics" } as const;
+                await reportEnded({ item: basics, missionId: "basics", result: { outcome: "victory", variables: { lives: 2 } } });
+                expect(api.recordResult).toHaveBeenLastCalledWith("tutorial", basics, { missionId: "basics", outcome: "victory" });
+            });
+
+            it("records nothing when the game closed with the mission neither won nor lost", async () => {
+                await reportEnded({ item: officialItem, missionId: "mission01" });
+
+                expect(api.recordResult).not.toHaveBeenCalled();
+                expect(playsOf("campaign", official)).toBe(0);
+            });
+
+            it("tells a listener before the result is recorded, and calls what it gives back once it is", async () => {
+                const seen: string[][] = [];
+                const completed = () => singleplayerLogic.campaignState(official).completed;
+                const stop = singleplayerLogic.onMissionEnded((ended) => {
+                    expect(ended).toEqual(won);
+                    seen.push(completed());
+                    return () => seen.push(completed());
+                });
+                try {
+                    await reportEnded(won);
+                    expect(seen).toEqual([[], ["mission01"]]);
+
+                    stop();
+                    await reportEnded(won);
+                    expect(seen).toHaveLength(2);
+                } finally {
+                    stop();
+                }
+            });
+
+            it("tells a listener of a game with no result too", async () => {
+                const told = vi.fn();
+                const stop = singleplayerLogic.onMissionEnded(() => told);
+                try {
+                    await reportEnded({ item: officialItem, missionId: "mission01" });
+                    expect(told).toHaveBeenCalledOnce();
+                } finally {
+                    stop();
+                }
+            });
         });
 
         it("shows a mission main kept when a game closed, and drops one main discarded", () => {

@@ -13,6 +13,7 @@ import { createWindow, windowIcon } from "@main/main-window";
 import { installAppImageDesktopEntry } from "@main/desktop-integration";
 import { installApplicationMenu } from "@main/browser-behaviours";
 import { settingsService } from "./services/settings.service";
+import { legalService } from "./services/legal.service";
 import { customLobbiesService } from "./services/custom-lobbies.service";
 import { infoService } from "./services/info.service";
 import { logService } from "@main/services/log.service";
@@ -22,7 +23,8 @@ import engineService from "./services/engine.service";
 import mapsService from "./services/maps.service";
 import gameService from "./services/game.service";
 import { logger } from "./utils/logger";
-import { APP_NAME, LEGACY_SAVES_PATH, SAVES_PATH, SCENARIO_IMAGE_PATH, getContentRoots, setAssetsPath } from "./config/app";
+import { APP_NAME, LEGACY_SAVES_PATH, LOCAL_PROFILE_ID, SCENARIO_IMAGE_PATH, getContentRoots, getSavesPath, setAssetsPath } from "./config/app";
+import { initProfile } from "./config/profile";
 import { moveLegacySaves } from "@main/content/singleplayer/saves";
 import { engineConfig } from "@main/game/engine-config/engine-config";
 import { shellService } from "@main/services/shell.service";
@@ -30,6 +32,7 @@ import replaysService from "@main/services/replays.service";
 import { miscService } from "@main/services/news.service";
 import autoUpdaterService from "@main/services/auto-updater.service";
 import { authService } from "@main/services/auth.service";
+import { accountLinkService } from "@main/services/account-link.service";
 import { tachyonService } from "@main/services/tachyon.service";
 import { typedWebContents } from "@main/typed-ipc";
 import { navigationService } from "@main/services/navigation.service";
@@ -37,6 +40,7 @@ import { pathsService } from "./services/paths.service";
 import { singleplayerService } from "@main/services/singleplayer.service";
 import { engineSettingsService } from "@main/services/engine-settings.service";
 import { steamService } from "@main/services/steam.service";
+import { teamGameService } from "@main/services/team-game.service";
 import { configService } from "./services/config.service";
 import { EDITION_FEATURES } from "@main/config/edition";
 import { reconcileCustomServers } from "@shared/lobby-server";
@@ -75,15 +79,24 @@ protocol.registerSchemesAsPrivileged([
             bypassCSP: true,
             // Lets <video> and <audio> stream and seek in the branding pack's intros.
             stream: true,
+            // The planet scene reads the pack's planets with fetch(), and draws their textures with WebGL, which
+            // refuses an image from another origin unless the response allows it.
+            supportFetchAPI: true,
+            corsEnabled: true,
         },
     },
 ]);
 
 function registerBarFileProtocol() {
-    protocol.handle("bar", (request) => {
+    protocol.handle("bar", async (request) => {
         try {
             const decodedUrl = decodeURIComponent(request.url);
             const filePath = decodedUrl.slice("bar://".length);
+            // A URL can have a relative path added to it (the planet scene does), so a step up is refused outright.
+            if (filePath.split(/[\\/]/).includes("..")) {
+                log.error(`Attempt to access a file through "..": ${filePath}`);
+                return new Response();
+            }
             // Security Check: Ensure the file is within the content folder
             const resolvedFilePath = path.resolve(filePath);
             const whitelistedPaths = [SCENARIO_IMAGE_PATH, getBrandingPath(), ...getContentRoots().map((root) => root.path)];
@@ -91,7 +104,11 @@ function registerBarFileProtocol() {
                 log.error(`Attempt to access file outside whitelisted paths: ${resolvedFilePath}`);
                 return new Response();
             }
-            return net.fetch(url.pathToFileURL(resolvedFilePath).toString());
+            const file = await net.fetch(url.pathToFileURL(resolvedFilePath).toString());
+            // Readable by the app's own pages whatever their origin, so fetch() and WebGL can use it.
+            const headers = new Headers(file.headers);
+            headers.set("Access-Control-Allow-Origin", "*");
+            return new Response(file.body, { status: file.status, statusText: file.statusText, headers });
         } catch (err) {
             log.error(err);
             return new Response();
@@ -165,7 +182,22 @@ app.whenReady().then(async () => {
     // Initialize services
     // Config is fetched first because it contains URLs and other values that other services may depend on.
     await configService.init();
+    // Before the profile, which is the Steam account's when there is one.
+    steamService.init();
+    // Into the local profile, before a first Steam profile copies it.
+    const localSaves = getSavesPath(LOCAL_PROFILE_ID);
+    const savesMove = await moveLegacySaves(LEGACY_SAVES_PATH, localSaves);
+    if (savesMove === "moved") {
+        log.info(`Moved singleplayer saves from ${LEGACY_SAVES_PATH} to ${localSaves}`);
+    } else if (savesMove === "both-present") {
+        log.warn(`Singleplayer saves exist in both ${LEGACY_SAVES_PATH} and ${localSaves}; using ${localSaves} and leaving the other alone`);
+    } else if (typeof savesMove === "object") {
+        log.error(`Could not move singleplayer saves from ${LEGACY_SAVES_PATH} to ${localSaves}: ${savesMove.failed}`);
+    }
+    const steam = steamService.getStatus();
+    await initProfile({ steamEdition: EDITION_FEATURES.steamApi, steamId: steam.available ? steam.steamId : undefined });
     await settingsService.init();
+    await legalService.init();
     const { lobbyServerOverride, customServerList } = settingsService.getSettings();
     const reconciledServers = reconcileCustomServers(lobbyServerOverride, customServerList, configService.getConfig().defaultServers);
     if (reconciledServers.join("\n") !== customServerList.join("\n")) {
@@ -178,14 +210,6 @@ app.whenReady().then(async () => {
     if (savedAssetsPath && !process.env.BAR_ASSETS_PATH && EDITION_FEATURES.changeAssetsPath) {
         setAssetsPath(savedAssetsPath);
     }
-    const savesMove = await moveLegacySaves(LEGACY_SAVES_PATH, SAVES_PATH);
-    if (savesMove === "moved") {
-        log.info(`Moved singleplayer saves from ${LEGACY_SAVES_PATH} to ${SAVES_PATH}`);
-    } else if (savesMove === "both-present") {
-        log.warn(`Singleplayer saves exist in both ${LEGACY_SAVES_PATH} and ${SAVES_PATH}; using ${SAVES_PATH} and leaving the other alone`);
-    } else if (typeof savesMove === "object") {
-        log.error(`Could not move singleplayer saves from ${LEGACY_SAVES_PATH} to ${SAVES_PATH}: ${savesMove.failed}`);
-    }
     // A saved assets path can point somewhere unavailable, and the screen that lets the user repoint it
     // cannot appear if this throws on the way to creating the window.
     try {
@@ -195,7 +219,6 @@ app.whenReady().then(async () => {
     }
     // After content, which lists the installed engines. Not awaited: launches and the settings view wait for it.
     void engineConfig.init();
-    steamService.init();
     await Promise.all([authService.init(), replaysService.init(), autoUpdaterService.init()]);
 
     // Before the window maps, so the desktop can find its icon on native Wayland.
@@ -207,8 +230,10 @@ app.whenReady().then(async () => {
     logService.registerIpcHandlers();
     infoService.registerIpcHandlers();
     settingsService.registerIpcHandlers();
+    legalService.registerIpcHandlers();
     customLobbiesService.registerIpcHandlers();
     authService.registerIpcHandlers(webContents);
+    accountLinkService.registerIpcHandlers();
     tachyonService.registerIpcHandlers(webContents);
     replaysService.registerIpcHandlers(webContents);
     contentService.registerIpcHandlers(webContents);
@@ -223,4 +248,5 @@ app.whenReady().then(async () => {
     singleplayerService.registerIpcHandlers(webContents);
     engineSettingsService.registerIpcHandlers(webContents);
     steamService.registerIpcHandlers();
+    teamGameService.registerIpcHandlers(webContents);
 });

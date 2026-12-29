@@ -47,32 +47,32 @@ if (props.event.timeoutMs) {
     height: 75px;
     position: relative;
     pointer-events: auto;
-    border: 1px solid rgb(15, 15, 15);
+    border: 1px solid var(--line-subtle);
     box-shadow:
-        1px 1px 3px rgba(0, 0, 0, 0.4),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.11);
-    background: linear-gradient(to bottom, rgba(31, 31, 31, 0.295), rgba(15, 15, 15, 0.616));
+        1px 1px 3px var(--shadow-3),
+        inset 0 0 0 1px var(--highlight-2);
+    background: linear-gradient(to bottom, var(--scrim-2), var(--scrim-4));
     backdrop-filter: blur(4px);
     &:hover {
-        background: linear-gradient(to bottom, rgba(88, 88, 88, 0.295), rgba(53, 53, 53, 0.616));
+        background: linear-gradient(to bottom, var(--surface-2), var(--scrim-3));
     }
 }
 .text {
     text-align: center;
-    font-size: 18px;
-    padding: 6px 10px;
-    padding-right: 20px;
+    font-size: var(--font-size-18);
+    padding: var(--space-sm) var(--space-md);
+    padding-right: var(--space-xl);
 }
 .close {
     display: flex;
     position: absolute;
     top: 0;
     right: 0;
-    padding: 5px;
-    color: rgba(255, 255, 255, 0.3);
+    padding: var(--space-sm);
+    color: var(--text-disabled);
     margin-left: auto;
     &:hover {
-        color: #fff;
+        color: var(--text-primary);
     }
 }
 </style>

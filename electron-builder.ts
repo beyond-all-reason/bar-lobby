@@ -7,6 +7,9 @@ import path from "path";
 // unpacked with it.
 const steamworksModules = ["node_modules/steamworks-ffi-node", "node_modules/koffi", "node_modules/@koromix"];
 
+// Set in the release workflow; local builds stay unsigned.
+const { WIN_CODESIGN_ENDPOINT, WIN_CODESIGN_ACCOUNT, WIN_CODESIGN_PROFILE, WIN_FORCE_CODESIGN } = process.env;
+
 /**
  * @see https://www.electron.build/configuration
  */
@@ -18,14 +21,19 @@ const config: Configuration = {
 
     asar: true,
     disableDefaultIgnoredFiles: true,
-    files: ["./.vite/**", "!node_modules", "./node_modules/7zip-bin/**", ...steamworksModules.map((dir) => `./${dir}/**`)],
+    // Only ship this platform's Steam prebuilds (foreign binaries fail Windows code signing).
+    files: ["./.vite/**", "!node_modules", "./node_modules/7zip-bin/**", ...steamworksModules.map((dir) => `./${dir}/**`), "!node_modules/steamworks-ffi-node/prebuilds/!(${os}*)/**"],
     directories: { buildResources: "buildResources" },
     asarUnpack: ["resources/**", "node_modules/7zip-bin/**", ...steamworksModules.map((dir) => `${dir}/**`)],
-    // electron-builder unpacks the 7za binary from the asar but doesn't preserve its executable bit on Linux, so restore it here.
     afterPack: async ({ electronPlatformName, appOutDir }) => {
-        if (electronPlatformName !== "linux") {
+        if (electronPlatformName === "win32") {
             return;
         }
+        if (electronPlatformName !== "linux") {
+            // ${os} above might need adjustment for any other future platform.
+            throw new Error(`Unsupported platform: ${electronPlatformName}`);
+        }
+        // electron-builder unpacks the 7za binary from the asar but doesn't preserve its executable bit on Linux, so restore it here.
         const binDir = path.join(appOutDir, "resources", "app.asar.unpacked", "node_modules", "7zip-bin", "linux");
         for (const arch of await readdir(binDir)) {
             await chmod(path.join(binDir, arch, "7za"), 0o755);
@@ -52,6 +60,22 @@ const config: Configuration = {
                 to: "cacert.pem",
             },
         ],
+        // Fails the build if any file isn't signed, e.g. when the WIN_CODESIGN_* variables are missing.
+        forceCodeSigning: WIN_FORCE_CODESIGN === "true",
+        azureSignOptions:
+            WIN_CODESIGN_ENDPOINT && WIN_CODESIGN_ACCOUNT && WIN_CODESIGN_PROFILE
+                ? {
+                      endpoint: WIN_CODESIGN_ENDPOINT,
+                      codeSigningAccountName: WIN_CODESIGN_ACCOUNT,
+                      certificateProfileName: WIN_CODESIGN_PROFILE,
+                      publisherName: "", // Required by the schema, unused: see verifyUpdateCodeSignature.
+                  }
+                : null,
+        // .exe files are signed by default.
+        signExts: [".dll", ".node"],
+        // TODO: Enable with publisherName once the production cert is final, as changing certs breaks auto-updates.
+        // https://www.electron.build/docs/features/code-signing/code-signing-win#publisher-name-and-update-verification
+        verifyUpdateCodeSignature: false,
     },
     nsis: {
         artifactName: "${productName}-${version}-setup.${ext}",

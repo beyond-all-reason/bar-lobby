@@ -30,5 +30,3 @@ function openGameModeSelector() {
 
 onActivated(openGameModeSelector);
 </script>
-
-<style lang="scss" scoped></style>

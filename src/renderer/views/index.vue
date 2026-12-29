@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 -->
 
 <route lang="json5">
-{ meta: { empty: true, blurBg: true, transition: { name: "fade" } } }
+{ meta: { empty: true, blurBg: true, scene: "home", transition: { name: "fade" } } }
 </route>
 
 <template>
@@ -30,12 +30,14 @@ SPDX-License-Identifier: MIT
 </template>
 
 <script lang="ts" setup>
-import { onActivated, ref } from "vue";
-import { useTypedI18n } from "@renderer/i18n";
+import { onActivated, ref, watch } from "vue";
+import { type TranslationKey, useTypedI18n } from "@renderer/i18n";
+import type { AuthLossReason } from "@shared/auth";
 
 import Loader from "@renderer/components/common/Loader.vue";
 import { useRouter } from "vue-router";
 import { connectionLogic } from "@renderer/logic/connection";
+import { OnlineDocumentsDeclinedError } from "@renderer/logic/legal";
 import { connectionStore } from "@renderer/store/connection.store";
 import { brandingLogic } from "@renderer/logic/branding";
 
@@ -43,15 +45,38 @@ const { t } = useTypedI18n();
 
 const router = useRouter();
 
+// Worded here, since the error that reaches the renderer is only main's message.
+const lossReasonKeys = {
+    "steam-unavailable": "lobby.views.index.steamUnavailable",
+    "steam-disabled": "lobby.views.index.steamDisabled",
+    "steam-rejected": "lobby.views.index.steamRejected",
+    "steam-banned": "lobby.views.index.steamBanned",
+    "steam-not-owned": "lobby.views.index.steamNotOwned",
+    "steam-api-unavailable": "lobby.views.index.steamApiUnavailable",
+} as const satisfies Partial<Record<AuthLossReason, TranslationKey>>;
+
 const connecting = ref(false);
 const error = ref<string>();
 
+async function enter() {
+    const redirect = router.currentRoute.value.query.redirect as string | undefined;
+    await router.replace(redirect || "/play");
+}
+
+// The session being restored can also arrive while this is on screen. A login from here moves on by itself, and
+// this view is kept alive behind the others.
+watch(
+    () => connectionStore.isAuthenticated,
+    (authenticated) => {
+        if (authenticated && !connecting.value && router.currentRoute.value.path === "/") void enter();
+    }
+);
+
 onActivated(async () => {
-    // The store restores a previous session before the UI mounts, so there is
-    // nothing to log in to here.
+    // A previous session has usually been restored by now, so there is nothing to
+    // log in to here.
     if (connectionStore.isAuthenticated) {
-        const redirect = router.currentRoute.value.query.redirect as string | undefined;
-        await router.replace(redirect || "/play");
+        await enter();
 
         return;
     }
@@ -73,8 +98,13 @@ async function login() {
         const redirect = router.currentRoute.value.query.redirect as string | undefined;
         router.push(redirect || "/play");
     } catch (e) {
+        if (e instanceof OnlineDocumentsDeclinedError) {
+            error.value = t("lobby.views.index.documentsDeclined");
+            return;
+        }
         console.error(e);
-        error.value = (e as Error).message;
+        const reason = connectionStore.authLossReason;
+        error.value = reason && reason in lossReasonKeys ? t(lossReasonKeys[reason as keyof typeof lossReasonKeys]) : (e as Error).message;
     } finally {
         // Removes the stutter when transitioning to the next page
         setTimeout(() => {
@@ -111,15 +141,15 @@ function playOffline() {
 }
 
 .logo {
-    filter: drop-shadow(3px 3px 5px rgba(0, 0, 0, 0.8));
+    filter: drop-shadow(3px 3px 5px var(--shadow-4));
     margin-bottom: 80px;
 }
 
 .play-offline {
     display: flex;
     align-self: center;
-    margin-top: 20px;
-    font-size: 32px;
+    margin-top: var(--space-xl);
+    font-size: var(--font-size-32);
     opacity: 0.3;
     &:hover {
         opacity: 1;
@@ -129,8 +159,8 @@ function playOffline() {
 .go-back-button {
     display: flex;
     align-self: center;
-    margin-top: 42px;
-    font-size: 32px;
+    margin-top: var(--space-4xl);
+    font-size: var(--font-size-32);
     opacity: 0.3;
     &:hover {
         opacity: 1;
@@ -141,15 +171,15 @@ function playOffline() {
     align-self: center;
     width: 500px;
     text-transform: uppercase;
-    font-family: Rajdhani;
-    font-weight: bold;
-    font-size: 2rem;
-    padding: 20px 40px;
-    color: #fff;
-    background: linear-gradient(90deg, #22c55e, #16a34a);
+    font-family: var(--font-display);
+    font-weight: var(--font-weight-bold);
+    font-size: var(--font-size-32);
+    padding: var(--space-xl) var(--space-4xl);
+    color: var(--text-primary);
+    background: linear-gradient(90deg, var(--accent-confirm), var(--accent-confirm-strong));
     border: none;
-    border-radius: 2px;
-    box-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 0 15px color-mix(in srgb, var(--accent-confirm) 40%, transparent);
     text-align: center;
     cursor: pointer;
     position: relative;
@@ -160,7 +190,7 @@ function playOffline() {
 }
 
 .login-button:hover {
-    box-shadow: 0 0 25px rgba(34, 197, 94, 0.6);
+    box-shadow: 0 0 25px color-mix(in srgb, var(--accent-confirm) 60%, transparent);
 }
 
 .login-button::before {
@@ -169,19 +199,19 @@ function playOffline() {
     left: 50%;
     width: 200%;
     height: 200%;
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--surface-4);
     transform: translate(-50%, -50%) scale(0);
-    border-radius: 50%;
+    border-radius: var(--radius-round);
     transition: transform 0.4s ease;
 }
 
 .login-button:hover::before {
-    box-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
+    box-shadow: 0 0 15px color-mix(in srgb, var(--accent-confirm) 40%, transparent);
 }
 
 .buttons-container {
     display: flex;
-    gap: 20px;
+    gap: var(--space-xl);
     flex-direction: column;
     align-items: center;
 }

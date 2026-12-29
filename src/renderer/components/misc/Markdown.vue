@@ -42,18 +42,18 @@ const processedText = computedAsync(async () => {
 .text {
     width: 100%;
     word-break: break-word;
-    padding: 4px 8px;
+    padding: var(--space-sm) var(--space-md);
     user-select: text;
     .system & {
-        color: rgb(82, 215, 255);
-        font-weight: 600;
+        color: var(--accent-info);
+        font-weight: var(--font-weight-semibold);
     }
 
     :deep(code) {
-        border-radius: 5px;
-        border: 1px solid #bcbec0;
-        padding: 1px;
-        background-color: #272822;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--text-primary);
+        padding: var(--space-xxs);
+        background-color: var(--bg-2);
         font-family: monospace;
     }
 }

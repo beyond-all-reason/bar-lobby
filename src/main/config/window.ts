@@ -2,6 +2,10 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { UI_SCALE_MAX, UI_SCALE_MIN } from "@shared/ui-scale";
+
+export { UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_STEP } from "@shared/ui-scale";
+
 // Device independent pixels throughout. Chromium and the OS translate to physical pixels,
 // so a size given here is the same physical size on any display and needs no conversion.
 
@@ -17,10 +21,5 @@ export const SUPPORTED_ASPECT_RATIOS = [
 ];
 
 export const WINDOW_HEIGHT_STEPS = [720, 900, 1080, 1200, 1440];
-
-// Absolute interface scale, in the same units the OS calls its scaling percentage.
-export const UI_SCALE_MIN = 0.75;
-export const UI_SCALE_MAX = 2.5;
-export const UI_SCALE_STEP = 0.05;
 
 export const clampUiScale = (scale: number) => Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, scale));

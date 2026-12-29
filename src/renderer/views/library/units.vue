@@ -30,5 +30,3 @@ import Markdown from "@renderer/components/misc/Markdown.vue";
 const router = useRouter();
 const route = router.currentRoute.value;
 </script>
-
-<style lang="scss" scoped></style>

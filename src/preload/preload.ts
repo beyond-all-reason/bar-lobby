@@ -23,10 +23,14 @@ import { logLevels } from "@shared/log-levels";
 import { Config } from "@main/services/config.service";
 import { AuthState } from "@main/services/auth.service";
 import { StoredIdentity } from "@main/model/user";
+import type { MissionEnded } from "@shared/content/mission-result";
 import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } from "@shared/content/save";
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
 import type { EngineSettingsView } from "@shared/engine-settings/view";
+import type { LegalDocument, LegalDocumentId } from "@shared/legal";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
+import type { LinkCandidates, LinkStatus, SignInResult } from "@shared/auth";
+import type { TeamGameEditor, TeamGameProgress, TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
 import type { InsufficientSpace } from "@shared/disk-space";
 import type { ChosenVersions, ContentSource, SingleplayerContent, SingleplayerKind } from "@shared/content/singleplayer";
 
@@ -116,6 +120,7 @@ contextBridge.exposeInMainWorld("replays", replaysApi);
 const settingsApi = {
     getSettings: (): Promise<Settings> => ipcRenderer.invoke("settings:get"),
     updateSettings: (settings: Partial<Settings>): Promise<Partial<Settings>> => ipcRenderer.invoke("settings:update", settings),
+    resetSettings: (): Promise<IpcResult<Settings>> => ipcRenderer.invoke("settings:reset"),
 };
 export type SettingsApi = typeof settingsApi;
 contextBridge.exposeInMainWorld("settings", settingsApi);
@@ -135,11 +140,16 @@ export type ConfigApi = typeof configApi;
 contextBridge.exposeInMainWorld("config", configApi);
 
 const authApi = {
-    login: (interactive?: boolean): Promise<void> => ipcRenderer.invoke("auth:login", interactive),
+    login: (interactive?: boolean): Promise<SignInResult> => ipcRenderer.invoke("auth:login", interactive),
     logout: (): Promise<void> => ipcRenderer.invoke("auth:logout"),
     hasCredentials: (): Promise<boolean> => ipcRenderer.invoke("auth:hasCredentials"),
     getState: (): Promise<AuthState> => ipcRenderer.invoke("auth:state"),
     getIdentity: (): Promise<StoredIdentity | undefined> => ipcRenderer.invoke("auth:identity"),
+    getLinkStatus: (): Promise<IpcResult<LinkStatus>> => ipcRenderer.invoke("auth:link:status"),
+    beginLink: (): Promise<IpcResult<LinkCandidates>> => ipcRenderer.invoke("auth:link:begin"),
+    confirmLink: (): Promise<IpcResult> => ipcRenderer.invoke("auth:link:confirm"),
+    cancelLink: (): Promise<IpcResult> => ipcRenderer.invoke("auth:link:cancel"),
+    dismissLinkPrompt: (): Promise<IpcResult> => ipcRenderer.invoke("auth:link:dismissPrompt"),
 
     onChanged: (callback: (state: AuthState) => void) => subscribe("auth:changed", callback),
 };
@@ -214,6 +224,8 @@ const singleplayerApi = {
     // Rescans the content roots.
     list: (): Promise<IpcResult<SingleplayerContent>> => ipcRenderer.invoke("singleplayer:list"),
     getSaves: (): Promise<IpcResult<SingleplayerSaves>> => ipcRenderer.invoke("singleplayer:getSaves"),
+    startSave: (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string): Promise<IpcResult<SingleplayerSave>> =>
+        ipcRenderer.invoke("singleplayer:startSave", kind, source, rootId, id),
     recordResult: (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, result: ReportedResult): Promise<IpcResult<SingleplayerSave>> =>
         ipcRenderer.invoke("singleplayer:recordResult", kind, source, rootId, id, result),
     setDifficulty: (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, difficulty: string): Promise<IpcResult<SingleplayerSave>> =>
@@ -229,6 +241,8 @@ const singleplayerApi = {
     deleteSuspended: (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string): Promise<IpcResult> => ipcRenderer.invoke("singleplayer:deleteSuspended", kind, source, rootId, id),
     // Every change to a suspended mission, such as one kept when a game closes.
     onSuspendedChanged: (callback: (change: SuspendedChange) => void) => subscribe("singleplayer:suspendedChanged", callback),
+    // Every mission's game once it has closed, with its result if the mission was won or lost.
+    onMissionEnded: (callback: (ended: MissionEnded) => void) => subscribe("singleplayer:missionEnded", callback),
 };
 export type SingleplayerApi = typeof singleplayerApi;
 contextBridge.exposeInMainWorld("singleplayer", singleplayerApi);
@@ -243,6 +257,15 @@ const engineSettingsApi = {
 export type EngineSettingsApi = typeof engineSettingsApi;
 contextBridge.exposeInMainWorld("engineSettings", engineSettingsApi);
 
+// Each answers with every document as main kept it.
+const legalApi = {
+    getDocuments: (): Promise<IpcResult<LegalDocument[]>> => ipcRenderer.invoke("legal:getDocuments"),
+    accept: (id: LegalDocumentId, version: string, locale: string): Promise<IpcResult<LegalDocument[]>> => ipcRenderer.invoke("legal:accept", id, version, locale),
+    postpone: (id: LegalDocumentId, version: string): Promise<IpcResult<LegalDocument[]>> => ipcRenderer.invoke("legal:postpone", id, version),
+};
+export type LegalApi = typeof legalApi;
+contextBridge.exposeInMainWorld("legal", legalApi);
+
 const steamApi = {
     getStatus: (): Promise<SteamStatus> => ipcRenderer.invoke("steam:getStatus"),
     // Dev mode only. Reports the ticket's length and first characters, never the ticket.
@@ -250,6 +273,16 @@ const steamApi = {
 };
 export type SteamApi = typeof steamApi;
 contextBridge.exposeInMainWorld("steam", steamApi);
+
+// Dev mode only.
+const teamGameApi = {
+    getStatus: (): Promise<IpcResult<TeamGameStatus>> => ipcRenderer.invoke("teamGame:getStatus"),
+    update: (): Promise<IpcResult<TeamGameUpdate>> => ipcRenderer.invoke("teamGame:update"),
+    launchEditor: (editor: TeamGameEditor): Promise<IpcResult<void>> => ipcRenderer.invoke("teamGame:launchEditor", editor),
+    onProgress: (callback: (progress: TeamGameProgress) => void) => subscribe("teamGame:progress", callback),
+};
+export type TeamGameApi = typeof teamGameApi;
+contextBridge.exposeInMainWorld("teamGame", teamGameApi);
 
 const miscApi = {
     getNewsRssFeed: (numberOfNews: number) => ipcRenderer.invoke("misc:getNewsRssFeed", numberOfNews),

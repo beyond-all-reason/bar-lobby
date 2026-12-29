@@ -104,6 +104,7 @@ function onInput(input: number | number[]) {
 </script>
 
 <style lang="scss" scoped>
+@use "@renderer/styles/_mixins.scss" as *;
 .range {
     width: 100%;
     align-self: center;
@@ -113,28 +114,28 @@ function onInput(input: number | number[]) {
 }
 :deep(.p-slider) {
     width: 100%;
-    margin: 0 15px;
+    margin: 0 var(--space-lg);
     &:before {
-        @extend .fullsize;
+        @include fullsize;
         left: 0;
         top: 0;
-        background: #111;
-        border-radius: 5px;
+        background: var(--bg);
+        border-radius: var(--radius-md);
         overflow: hidden;
     }
     &.p-slider-horizontal {
         height: 0.286rem;
     }
     .p-slider-range {
-        background: #ddd;
-        border-radius: 5px;
+        background: var(--surface-inverse);
+        border-radius: var(--radius-md);
     }
     .p-slider-handle {
         top: 50%;
         height: 15px;
         width: 15px;
-        background: #eee;
-        border-radius: 50%;
+        background: var(--surface-inverse);
+        border-radius: var(--radius-round);
         transform: translateX(-50%) translateY(-50%);
         transition:
             background-color 0.2s,
@@ -144,7 +145,7 @@ function onInput(input: number | number[]) {
     }
     .p-slider-sliding .p-slider-handle,
     .p-slider-handle:hover {
-        background-color: #fff;
+        background-color: var(--text-primary);
     }
 }
 .min :deep(.p-inputtext),
@@ -155,7 +156,7 @@ function onInput(input: number | number[]) {
 .p-inputwrapper {
     position: relative;
     height: 100%;
-    padding: 5px;
+    padding: var(--space-sm);
     // Sized by its input, so the slider gets the rest of the row rather than sharing it.
     flex: 0 0 auto;
     &:before {
@@ -165,7 +166,7 @@ function onInput(input: number | number[]) {
         left: 0;
         content: "";
         top: 0;
-        background: rgba(255, 255, 255, 0.1);
+        background: var(--line-subtle);
     }
     &.min:before {
         left: unset;

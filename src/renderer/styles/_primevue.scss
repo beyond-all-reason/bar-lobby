@@ -12,21 +12,21 @@
 
 .p-paginator {
     display: inline-flex !important;
-    background-color: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background-color: var(--surface-2);
+    border: 1px solid var(--line-subtle);
     align-self: center;
     .p-link {
         min-height: 35px;
-        padding: 0 10px;
+        padding: 0 var(--space-md);
         &:hover:not(.p-highlight) {
-            background-color: rgba(255, 255, 255, 0.1);
+            background-color: var(--surface-2);
         }
         &.p-disabled {
             opacity: 0.4;
         }
         &.p-highlight {
-            background-color: rgba(255, 255, 255, 0.2);
-            color: #fff;
+            background-color: var(--surface-4);
+            color: var(--text-primary);
         }
     }
     &-page-options {
@@ -41,14 +41,14 @@
 .p-datatable {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-md);
     &-wrapper {
-        border: 1px solid rgba(255, 255, 255, 0.2);
+        border: 1px solid var(--line-strong);
     }
     tr {
         th,
         td {
-            padding: 5px 10px;
+            padding: var(--space-sm) var(--space-md);
             vertical-align: middle;
             & > * {
                 height: 100%;
@@ -56,26 +56,26 @@
         }
     }
     th {
-        background: rgba(255, 255, 255, 0.1);
+        background: var(--surface-2);
     }
     :not(.p-datatable-thead) > tr {
-        background: rgba(255, 255, 255, 0.1);
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        background: var(--surface-2);
+        border-top: 1px solid var(--line-subtle);
         &:hover:not(.p-highlight) {
-            border-top: 1px solid rgba(255, 255, 255, 0.2);
-            background: rgba(255, 255, 255, 0.2);
+            border-top: 1px solid var(--line-strong);
+            background: var(--surface-4);
         }
         &.p-highlight {
-            background: rgba(255, 255, 255, 0.3);
-            border-top: 1px solid rgba(255, 255, 255, 0.3);
+            background: var(--surface-5);
+            border-top: 1px solid var(--line-emphasis);
         }
     }
     .p-column-header-content {
-        gap: 3px;
+        gap: var(--space-xs);
     }
     .p-sortable-column {
         &:hover {
-            background: rgba(255, 255, 255, 0.2);
+            background: var(--surface-4);
         }
     }
 }

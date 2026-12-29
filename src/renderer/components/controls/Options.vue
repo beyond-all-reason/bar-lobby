@@ -26,33 +26,33 @@ import Control from "@renderer/components/controls/Control.vue";
 .options {
     align-items: unset;
     &:hover {
-        background-color: rgba(255, 255, 255, 0.1);
-        border-color: rgba(255, 255, 255, 0.1);
+        background-color: var(--surface-2);
+        border-color: var(--line-subtle);
     }
 }
 :deep(.p-selectbutton) {
     display: flex;
     flex-direction: row;
-    gap: 1px;
+    gap: var(--space-xxs);
     .p-button {
         height: 100%;
-        padding: 0 7px;
+        padding: 0 var(--space-sm);
         position: relative;
         flex-grow: 1;
         &:not(:last-child) {
-            box-shadow: 1px 0 0 0 rgba(255, 255, 255, 0.1);
+            box-shadow: 1px 0 0 0 var(--highlight-2);
             z-index: 2;
         }
         &:not(.p-highlight) {
-            background: rgba(0, 0, 0, 0.2);
-            color: rgba(255, 255, 255, 0.6);
+            background: var(--scrim-1);
+            color: var(--text-secondary);
         }
     }
     .p-highlight,
     .p-button:hover {
-        background: rgba(255, 255, 255, 0.05);
-        color: #fff;
-        text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
+        background: var(--surface-1);
+        color: var(--text-primary);
+        text-shadow: 1px 1px 0 var(--shadow-3);
     }
 }
 </style>

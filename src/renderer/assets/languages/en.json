@@ -1832,6 +1832,27 @@
     },
     "lobby": {
         "logic": {
+            "legal": {
+                "failures": {
+                    "loadFailed": "The documents you need to accept couldn't be loaded.",
+                    "invalidDocument": "This document has changed. Restart the client to see the current version.",
+                    "saveFailed": "Your answer couldn't be saved. Try again."
+                }
+            },
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": "Dev mode only.",
+                    "busy": "An update is already running.",
+                    "gameRunning": "Close the game first.",
+                    "invalidRepository": "The repository must be an https URL without a sign-in in it.",
+                    "invalidBranch": "That is not a branch name.",
+                    "gitMissing": "Git is not installed. Install Git, then restart the client.",
+                    "gitFailed": "Git failed: {details}",
+                    "updateFailed": "Update failed: {details}",
+                    "notInstalled": "Download the campaign team game first: Campaign Team Game, Update.",
+                    "launchFailed": "Could not start it: {details}"
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": "In-game settings can't be changed: a settings file can't be read. The log has the details.",
@@ -2012,7 +2033,14 @@
                 "changeAccount": "Change account",
                 "playOffline": "Play Offline",
                 "needToLogIn": "log in?",
-                "needToLogInToAccess": "You need to log in to access online features."
+                "needToLogInToAccess": "You need to log in to access online features.",
+                "steamUnavailable": "Steam isn't running or is offline, so you can't go online. Start Steam and sign in to it, then restart the client. You can still play offline.",
+                "steamDisabled": "Signing in with Steam is turned off on this server for now. You can still play offline.",
+                "steamRejected": "The server didn't accept your Steam sign-in. You can still play offline.",
+                "steamBanned": "This Steam account can't sign in to this server. You can still play offline.",
+                "steamNotOwned": "This Steam account doesn't own the game, so it can't sign in. You can still play offline.",
+                "steamApiUnavailable": "The server can't reach Steam right now. Try again in a few minutes. You can still play offline.",
+                "documentsDeclined": "You need to accept the Terms of Service and Code of Conduct to go online. You can still play offline."
             }
         },
         "library": {
@@ -2260,14 +2288,15 @@
                 "difficulty": "Difficulty",
                 "difficulties": {
                     "story": "Story",
-                    "easy": "Easy",
-                    "medium": "Medium",
-                    "hard": "Hard"
+                    "easy": "Balanced",
+                    "medium": "Challenging",
+                    "hard": "Hardcore"
                 },
                 "saveFromOlderVersion": "Your saved progress was made with an older version of this campaign, which isn't compatible with the version you have now. To play it, delete your save and start over.",
                 "saveFromNewerVersion": "Your saved progress was made with a newer version of this campaign than the one you have now. Update the campaign to continue, or delete your save to start over with this version.",
                 "campaignSaveUnusable": "Your saved progress for this campaign can't be read. It may be damaged, or saved by a newer version of the lobby. To play it, delete your save and start over.",
                 "scenarioSaveUnusable": "Your saved progress for this scenario can't be read. It may be damaged, or saved by a newer version of the lobby. To play it, delete your save and start over.",
+                "tutorialSaveUnusable": "Your saved progress for this tutorial can't be read. It may be damaged, or saved by a newer version of the lobby. To play it, delete your save and start over.",
                 "tutorialSavesUnusable": "Your saved progress for some of these tutorials can't be read. It may be damaged, or saved by a newer version of the lobby. Those tutorials can't be played until their saves are deleted.",
                 "deleteUnusableSaves": "Delete unreadable saves",
                 "startOver": "Delete save and start over",
@@ -2432,6 +2461,13 @@
                 "deleteSingleplayerSavesBody": "This deletes your progress and saved values in every campaign, scenario and tutorial, official and custom. It cannot be undone.",
                 "deleteSingleplayerSavesConfirm": "Delete all",
                 "singleplayerSavesDeleted": "Singleplayer saved data deleted.",
+                "resetSettingsLabel": "Client settings",
+                "resetSettings": "Reset all settings to default",
+                "resetSettingsTitle": "Reset all settings to default?",
+                "resetSettingsBody": "This puts every setting on this tab, such as display and sound, back to its default. Your language, where game content is installed and your favorite maps are kept. Game settings have their own reset.",
+                "resetSettingsConfirm": "Reset all",
+                "resetSettingsDone": "Settings reset to default.",
+                "resetSettingsFailed": "Could not reset the settings.",
                 "cancel": "Cancel",
                 "tabClient": "Client settings",
                 "tabGame": "Game settings",
@@ -2692,7 +2728,11 @@
                         "snd_volui": "Volume for \"ui\" sound channel.",
                         "snd_volunitreply": "Volume for \"unit reply\" sound channel."
                     }
-                }
+                },
+                "sectionAccount": "Account",
+                "linkAccountLabel": "BAR account",
+                "linkAccount": "Link an existing BAR account",
+                "accountLinked": "Your Steam account is linked to your BAR account."
             },
             "friends": {
                 "unknownUser": "Unknown User",
@@ -2752,7 +2792,36 @@
                     "view": "View",
                     "lobbyServerSettings": "Lobby Server Settings",
                     "createParty": "Create Party",
-                    "nextBackground": "Next Background"
+                    "nextBackground": "Next Background",
+                    "teamGame": "Campaign Team Game",
+                    "mapEditor": "Map Editor",
+                    "missionEditor": "Mission Editor",
+                    "brandedOn": "Branded: On",
+                    "brandedOff": "Branded: Off",
+                    "officialContentOn": "Official content: On",
+                    "officialContentOff": "Official content: Off",
+                    "campaignMission": "Mission",
+                    "campaignMissionPick": "Open a mission",
+                    "passMission": "Pass mission",
+                    "failMission": "Fail mission"
+                },
+                "devFlags": {
+                    "edition": "Edition: {edition}",
+                    "officialContentOn": "Official content: on",
+                    "officialContentOff": "Official content: switched off",
+                    "officialContentNone": "Official content: not in this edition",
+                    "branded": "Branded",
+                    "unbranded": "Unbranded, pack installed",
+                    "noPack": "Unbranded, no pack",
+                    "content": "{campaigns} campaigns, {scenarios} scenarios, {tutorials} tutorials",
+                    "contentNotLoaded": "Content not loaded yet",
+                    "engine": "Engine: {engine}",
+                    "game": "Game: {game}",
+                    "route": "Route: {route}",
+                    "step": "Step: {step}",
+                    "track": "Track: {track}",
+                    "mission": "Mission: {mission}",
+                    "none": "none"
                 },
                 "scenarioTile": {
                     "title": "Scenario Title"
@@ -2801,6 +2870,28 @@
                     "title": "Devlog Title",
                     "description": "Devlog Description"
                 },
+                "firstLaunch": {
+                    "progress": "Step {step} of {total}",
+                    "back": "Back",
+                    "menuSound": "Sound in the menus",
+                    "gameSound": "Sound in the game",
+                    "signingIn": "Signing in through Steam…",
+                    "linkTitle": "Your Account",
+                    "linkBody": "Already have a BAR account? Link it to your Steam account, so that both are one account. You can also do this later in the settings.",
+                    "link": "Link a BAR Account"
+                },
+                "legal": {
+                    "titles": {
+                        "eula": "End User License Agreement",
+                        "tos": "Terms of Service",
+                        "coc": "Code of Conduct"
+                    },
+                    "accept": "I Accept",
+                    "notNow": "Not Now",
+                    "updated": "This document has changed since you last accepted it.",
+                    "otherLanguage": "This document isn't available in your language yet.",
+                    "neededOnline": "You need to accept this to go online. You can still play offline without it."
+                },
                 "initialSetup": {
                     "title": "Initial Setup",
                     "downloadingEngine": "Downloading engine",
@@ -2824,6 +2915,23 @@
                     "pathUnusable": "That folder cannot be used for game files. Pick a different one.",
                     "installationIncomplete": "Installation incomplete — verify integrity of game files in Steam.",
                     "quitToDesktop": "Quit to Desktop"
+                },
+                "teamGameDialog": {
+                    "title": "Team game",
+                    "repository": "Repository",
+                    "branch": "Branch",
+                    "update": "Update",
+                    "updating": "Updating...",
+                    "notInstalled": "Not downloaded yet",
+                    "replacesEdits": "Update replaces any local changes in {folder}. Pick it in Skirmish's Game select.",
+                    "tilesetMissing": "Tileset textures not added: {details}. The game still runs.",
+                    "steps": {
+                        "clone": "Downloading",
+                        "fetch": "Fetching",
+                        "reset": "Updating files",
+                        "tileset": "Tileset textures",
+                        "rescan": "Rescanning games"
+                    }
                 }
             },
             "battle": {
@@ -3103,7 +3211,100 @@
                     "noChatAvailable": "This session is not holding any chat from this player.",
                     "attachEvidence": "Attach up to {max} images"
                 }
+            },
+            "accountLink": {
+                "signingInTitle": "Sign in to your BAR account",
+                "signingInBody": "Sign in to the BAR account you want to link in the browser window that just opened.",
+                "confirmTitle": "Link these two accounts?",
+                "confirmBody": "They become one account. This can't be undone from the client.",
+                "otherAccount": "Your other account",
+                "steamTag": "Steam account",
+                "barTag": "BAR account",
+                "confirm": "Link accounts",
+                "cancel": "Cancel",
+                "close": "Close",
+                "linkingTitle": "Linking accounts",
+                "linkingBody": "Linking the accounts and signing in again…",
+                "doneTitle": "Accounts linked",
+                "doneBody": "Your Steam and BAR accounts are now one account.",
+                "failedTitle": "Accounts not linked",
+                "notSupported": "This server doesn't offer account linking.",
+                "sameAccount": "These are already the same account.",
+                "invalidLinkToken": "Your BAR sign-in has expired. Start again and sign in to your BAR account.",
+                "alreadyLinked": "That BAR account is already linked to another Steam account.",
+                "refused": "The server didn't allow these accounts to be linked.",
+                "unavailable": "The server can't be reached right now. Try again later.",
+                "cancelled": "The BAR sign-in was cancelled.",
+                "error": "The accounts couldn't be linked."
             }
+        },
+        "campaignFlow": {
+            "selectKicker": "Campaign",
+            "selectTitle": "Start your experience",
+            "startCampaign": "Start campaign",
+            "continueCampaign": "Continue campaign",
+            "nextMission": "In progress · next: {mission}",
+            "tutorialKicker": "Tutorial",
+            "tutorialTitle": "Learn the basics",
+            "openTutorial": "Start training",
+            "mainMenu": "Main menu",
+            "leaveCampaign": "Leave campaign",
+            "firstDeployment": "First deployment · {number}",
+            "nextDeployment": "Next deployment · {number}",
+            "playedDeployment": "Mission {number}",
+            "startBriefing": "Start briefing",
+            "replayBriefing": "Replay briefing",
+            "continueMission": "Continue mission",
+            "briefingKicker": "Briefing",
+            "mission": "Mission",
+            "intel": "Intel",
+            "startMission": "Start mission",
+            "backToOverview": "Back to the mission overview",
+            "loadingMission": "Loading mission",
+            "missionInProgress": "Mission in progress",
+            "victory": "Victory",
+            "defeat": "Defeat",
+            "difficultyPlayed": "Difficulty: {difficulty}",
+            "noRank": "Complete the mission to earn a rank.",
+            "nextMissionButton": "Next mission",
+            "replayMission": "Replay mission",
+            "restartMission": "Restart mission",
+            "backToCampaign": "Back to campaign",
+            "campaignComplete": "Campaign complete",
+            "tutorialPitch": "Short training missions that teach the game one part at a time.",
+            "skipTutorial": "Skip tutorial",
+            "steamKicker": "Campaign",
+            "steamTitle": "Coming soon to Steam",
+            "steamPitch": "The campaign and its training missions are coming to Beyond All Reason on Steam.",
+            "leaveTutorial": "Leave tutorial",
+            "backToPlanet": "Back to the planet",
+            "back": "Back",
+            "completed": "Completed",
+            "next": "Next",
+            "keyEsc": "Esc",
+            "keySpace": "Space",
+            "keyB": "B",
+            "keyL": "L",
+            "changeDifficulty": "Change the difficulty",
+            "siteLabel": "{number}. {name}",
+            "nextLine": "Next line",
+            "skipBriefing": "Skip briefing",
+            "skipToResults": "Skip to results",
+            "log": "Log",
+            "closeLog": "Close",
+            "objectives": "Objectives",
+            "newArsenal": "New arsenal",
+            "debriefKicker": "Debrief",
+            "battleReport": "Battle report",
+            "resultsMeta": "{difficulty} · {time}",
+            "missionTime": "Mission time {time}",
+            "missionRank": "Mission rank",
+            "rewards": "Rewards",
+            "noRankTitle": "No rank earned",
+            "codex": "Codex",
+            "battleStats": "Battle stats",
+            "toCampaignSelect": "To campaign select",
+            "trySavingAgain": "Try saving again"
         }
     },
     "tips": {

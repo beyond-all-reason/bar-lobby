@@ -2,26 +2,30 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { CONFIG_PATH } from "@main/config/app";
+import { getProfileConfigPath } from "@main/config/app";
 import { FileStore } from "@main/json/file-store";
 import { accountSchema } from "@main/json/model/account";
 import { logger } from "@main/utils/logger";
 import { safeStorage } from "electron";
 import path from "path";
+import type { Static } from "@sinclair/typebox";
 import type { StoredIdentity } from "@main/model/user";
 
 const log = logger("account-service");
 
-const accountStore = new FileStore<typeof accountSchema>(path.join(CONFIG_PATH, "account.json"), accountSchema);
+// Opened once the profile is known.
+let accountStore: FileStore<typeof accountSchema>;
 
 export interface StoredTokens {
     token: string;
     refreshToken: string;
     expiresAt: number;
+    scope: string;
     server: string;
 }
 
 async function init() {
+    accountStore = new FileStore<typeof accountSchema>(path.join(getProfileConfigPath(), "account.json"), accountSchema);
     await accountStore.init();
 }
 
@@ -54,7 +58,7 @@ async function readStoredValue(value: string, label: string): Promise<string> {
 
 // The server drops the old refresh token as soon as a renewal succeeds, so the
 // pair is written in a single update. Half-applied state locks the user out.
-async function saveTokens({ token, refreshToken, expiresAt, server }: StoredTokens) {
+async function saveTokens({ token, refreshToken, expiresAt, scope, server }: StoredTokens) {
     const encrypted = await safeStorage.isAsyncEncryptionAvailable();
     if (!encrypted) {
         log.warn("Encryption is not available, storing tokens in plain text");
@@ -67,6 +71,7 @@ async function saveTokens({ token, refreshToken, expiresAt, server }: StoredToke
         refreshToken: await encode(refreshToken),
         expiresAt,
         encrypted,
+        scope,
         server,
     });
 }
@@ -83,16 +88,40 @@ function getExpiresAt(): number {
     return accountStore.model.expiresAt;
 }
 
+function getScope(): string | undefined {
+    return accountStore.model.scope;
+}
+
 function getServer(): string | undefined {
     return accountStore.model.server;
 }
 
-async function saveIdentity(identity: StoredIdentity) {
-    await accountStore.update({ identity });
+async function saveIdentity(identity: StoredIdentity, server: string) {
+    await accountStore.update({ identity, identityServer: server });
 }
 
 function getIdentity(): StoredIdentity | undefined {
     return accountStore.model.identity;
+}
+
+function getIdentityServer(): string | undefined {
+    return accountStore.model.identityServer;
+}
+
+function isLinked(server: string): boolean {
+    return accountStore.model.linkedServers?.includes(server) ?? false;
+}
+
+function wasLinkPromptShown(): boolean {
+    return accountStore.model.linkPromptShown === true;
+}
+
+async function markLinked(server: string) {
+    await accountStore.update({ linkedServers: [...new Set([...(accountStore.model.linkedServers ?? []), server])], linkPromptShown: true });
+}
+
+async function markLinkPromptShown() {
+    await accountStore.update({ linkPromptShown: true });
 }
 
 // Signing out takes the identity with the credentials, so the next sign in
@@ -102,20 +131,28 @@ async function wipe() {
         token: "",
         refreshToken: "",
         expiresAt: 0,
+        scope: undefined,
         server: undefined,
         identity: undefined,
+        identityServer: undefined,
     });
 }
 
-export type Account = typeof accountStore.model;
+export type Account = Static<typeof accountSchema>;
 export const accountService = {
     init,
     saveTokens,
     getToken,
     getRefreshToken,
     getExpiresAt,
+    getScope,
     getServer,
     saveIdentity,
     getIdentity,
+    getIdentityServer,
+    isLinked,
+    wasLinkPromptShown,
+    markLinked,
+    markLinkPromptShown,
     wipe,
 };

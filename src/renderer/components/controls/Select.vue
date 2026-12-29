@@ -51,39 +51,39 @@ function handleEvent(value: any) {
     display: inline-flex;
     flex-direction: row;
     align-items: center;
-    padding: 5px 10px;
+    padding: var(--space-sm) var(--space-md);
     width: 100%;
     overflow: hidden;
     &-panel {
-        background: #111;
-        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: var(--bg);
+        border: 1px solid var(--line-strong);
         transform: translateX(-1px);
         box-sizing: content-box;
         z-index: 15;
         .p-inputtext {
             border: none;
-            border-bottom: 1px solid #333;
-            background: #222;
-            padding: 5px 10px;
+            border-bottom: 1px solid var(--line-strong);
+            background: var(--bg-2);
+            padding: var(--space-sm) var(--space-md);
         }
     }
     &-empty-message,
     &-item {
-        color: #eee;
-        padding: 5px 10px;
+        color: var(--text-primary);
+        padding: var(--space-sm) var(--space-md);
     }
     &-item:hover,
     &-item.p-highlight,
     &-item.p-focus {
-        color: #000;
-        background: #eee;
+        color: var(--text-inverse);
+        background: var(--surface-inverse);
         text-shadow: none;
     }
     &-filter-icon {
         right: 10px;
     }
     &.p-inputwrapper {
-        gap: 10px;
+        gap: var(--space-md);
     }
 }
 </style>

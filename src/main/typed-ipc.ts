@@ -4,6 +4,7 @@
 
 import type { AuthState } from "@main/services/auth.service";
 import type { StoredIdentity } from "@main/model/user";
+import type { LinkCandidates, LinkStatus, SignInResult } from "@shared/auth";
 import type { BattleWithMetadata } from "@main/game/battle/battle-types";
 import type { BattleStartRequestData } from "tachyon-protocol/types";
 import type { ContentRef } from "@main/content/content-ref";
@@ -21,6 +22,7 @@ import type { OnlineReplayDetails, OnlineReplayOverview } from "@main/replays/on
 import type { Replay } from "@main/replays/replay";
 import type { Scenario } from "@main/content/game/scenario";
 import type { Settings } from "@main/services/settings.service";
+import type { MissionEnded } from "@shared/content/mission-result";
 import type { SaveChange, ReportedResult, SingleplayerSave, SingleplayerSaves } from "@shared/content/save";
 import type { SuspendedChange, SuspendedMission } from "@shared/content/suspended-mission";
 import type { EngineSettingsView } from "@shared/engine-settings/view";
@@ -30,7 +32,9 @@ import type { TachyonEvent, TachyonResponse } from "tachyon-protocol";
 import { ipcRenderer as electronIpcRenderer, ipcMain as electronIpcMain } from "electron";
 import { Config } from "@main/services/config.service";
 import type { IpcResult } from "@shared/ipc-result";
+import type { LegalDocument, LegalDocumentId } from "@shared/legal";
 import type { SteamStatus, SteamTicketCheck } from "@shared/steam";
+import type { TeamGameEditor, TeamGameProgress, TeamGameStatus, TeamGameUpdate } from "@shared/team-game";
 import type { InsufficientSpace } from "@shared/disk-space";
 
 export type { IpcResult };
@@ -63,15 +67,22 @@ export type IPCEvents = {
     "auth:changed": (state: AuthState) => void;
     "singleplayer:saveChanged": (change: SaveChange) => void;
     "singleplayer:suspendedChanged": (change: SuspendedChange) => void;
+    "singleplayer:missionEnded": (ended: MissionEnded) => void;
     "engineSettings:changed": (view: EngineSettingsView) => void;
+    "teamGame:progress": (progress: TeamGameProgress) => void;
 };
 
 export type IPCCommands = {
     "auth:hasCredentials": () => boolean;
     "auth:identity": () => StoredIdentity | undefined;
-    "auth:login": (interactive?: boolean) => void;
+    "auth:login": (interactive?: boolean) => SignInResult;
     "auth:logout": () => void;
     "auth:state": () => AuthState;
+    "auth:link:status": () => IpcResult<LinkStatus>;
+    "auth:link:begin": () => IpcResult<LinkCandidates>;
+    "auth:link:confirm": () => IpcResult;
+    "auth:link:cancel": () => IpcResult;
+    "auth:link:dismissPrompt": () => IpcResult;
     "autoUpdater:checkForUpdates": () => boolean;
     "autoUpdater:downloadUpdate": () => void;
     "autoUpdater:installUpdates": () => void;
@@ -95,6 +106,9 @@ export type IPCCommands = {
     "game:launchScript": (script: string, gameVersion: string, engineVersion: string) => void;
     "game:uninstallVersion": (version: string) => void;
     "info:get": () => Info;
+    "legal:getDocuments": () => IpcResult<LegalDocument[]>;
+    "legal:accept": (id: LegalDocumentId, version: string, locale: string) => IpcResult<LegalDocument[]>;
+    "legal:postpone": (id: LegalDocumentId, version: string) => IpcResult<LegalDocument[]>;
     "log:log": (fileName: string, level: logLevels, msg: string) => void;
     "log:pack": () => string;
     "log:purge": () => string[];
@@ -139,6 +153,7 @@ export type IPCCommands = {
     "settings:get": () => Settings;
     "singleplayer:list": () => IpcResult<SingleplayerContent>;
     "singleplayer:getSaves": () => IpcResult<SingleplayerSaves>;
+    "singleplayer:startSave": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string) => IpcResult<SingleplayerSave>;
     "singleplayer:recordResult": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, result: ReportedResult) => IpcResult<SingleplayerSave>;
     "singleplayer:setDifficulty": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string, difficulty: string) => IpcResult<SingleplayerSave>;
     "singleplayer:deleteSave": (kind: SingleplayerKind, source: ContentSource, rootId: string, id: string) => IpcResult;
@@ -151,6 +166,7 @@ export type IPCCommands = {
     "engineSettings:set": (key: string, value: string) => IpcResult<EngineSettingsView>;
     "engineSettings:reset": (key: string) => IpcResult<EngineSettingsView>;
     "settings:update": (settings: Partial<Settings>) => Partial<Settings>;
+    "settings:reset": () => IpcResult<Settings>;
     "customLobbies:get": () => CustomLobbiesPreferences;
     "customLobbies:update": (data: Partial<CustomLobbiesPreferences>) => Partial<CustomLobbiesPreferences>;
     "config:get": () => Config;
@@ -172,6 +188,9 @@ export type IPCCommands = {
     "tachyon:sendEvent": (event: TachyonEvent) => void;
     "tachyon:request": (...args: unknown[]) => Promise<TachyonResponse>;
     "tachyon:requestStructured": (...args: unknown[]) => Promise<TachyonResponse>;
+    "teamGame:getStatus": () => IpcResult<TeamGameStatus>;
+    "teamGame:update": () => IpcResult<TeamGameUpdate>;
+    "teamGame:launchEditor": (editor: TeamGameEditor) => IpcResult<void>;
 };
 
 type Awaitable<T> = T | Promise<T>;

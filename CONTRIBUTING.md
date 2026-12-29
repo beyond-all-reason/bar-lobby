@@ -48,7 +48,11 @@ That said:
 
 ## AI-Assisted Contributions
 
-If you use AI tools to assist with code or text contributions, you must follow our [AI Usage Policy](AI_POLICY.md). This includes clear disclosure of AI involvement in pull requests, human verification of all AI-generated code, and other important requirements. Please review the policy before submitting AI-assisted work.
+If you use AI tools to assist with code or text contributions, you must follow our [AI Usage Policy](AI_POLICY.md). This includes clear disclosure of AI involvement in pull requests, human verification of all AI-generated code, and other important requirements. Please review the policy before submitting AI-assisted work. AI-generated media is not accepted.
+
+## Purchased Assets
+
+Purchased or stock assets (asset stores, marketplaces, sound libraries) may not be contributed, even if you bought them yourself. Buying an asset gives you a licence to use it, not the right to license it to BAR, so the project cannot accept it. BAR Team B.V. buys such assets directly and keeps them in a separate repository. If you want to recommend adding an asset pack, contact the directors of BAR Team B.V. to coordinate.
 
 ## Other Ways to Contribute
 

@@ -58,8 +58,9 @@ export async function readEngineSaveHeader(filePath: string): Promise<EngineSave
     }
 }
 
-// A key's value in a start script, wherever it is. The keys read here appear only once in a mission's script.
-function scriptValue(script: string, key: string): string | undefined {
+// A key's value in a start script, or in one section of it, wherever it is. The keys read here appear only once in
+// a mission's script, or once in the section.
+export function scriptValue(script: string, key: string): string | undefined {
     return new RegExp(`^\\s*${key}\\s*=\\s*([^;\\r\\n]*);`, "im").exec(script)?.[1].trim();
 }
 
@@ -73,7 +74,12 @@ export type SavedMission = {
 };
 
 // Undefined for a save that isn't of a mission the client launched, such as a skirmish.
-export async function savedMission({ script }: EngineSaveHeader): Promise<SavedMission | undefined> {
+export function savedMission({ script }: EngineSaveHeader): Promise<SavedMission | undefined> {
+    return scriptMission(script);
+}
+
+// The same of a start script wherever the engine kept it, such as in a replay.
+export async function scriptMission(script: string): Promise<SavedMission | undefined> {
     const archiveName = scriptValue(script, "gametype");
     const playerName = scriptValue(script, "myplayername");
     const options = (await decodeModoptionValue(scriptValue(script, MISSION_OPTIONS_KEY))) as { entryPoint?: unknown; difficulty?: unknown } | undefined;

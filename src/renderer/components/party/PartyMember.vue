@@ -27,6 +27,7 @@ import { computed } from "vue";
 import { partyLogic } from "@renderer/logic/party";
 import { alertRequestFailure } from "@renderer/utils/alert-request-failure";
 import { db } from "@renderer/store/db";
+import { useDexieLiveQueryWithDeps } from "@renderer/composables/useDexieLiveQuery";
 import Button from "@renderer/components/controls/Button.vue";
 import { Icon } from "@iconify/vue";
 import accountOff from "@iconify-icons/mdi/account-off";
@@ -42,12 +43,15 @@ const props = defineProps<{
     userId: string;
 }>();
 
-const user = await db.users.get(props.userId);
+// Looked up live, not awaited in setup: the id stands in until the name is known. A member that waits makes the whole
+// party view wait inside the Suspense the views are shown through (App.vue), and a wait that ended while the view
+// before was still leaving left the party view off the page for good.
+const user = useDexieLiveQueryWithDeps([() => props.userId], () => db.users.get(props.userId));
 
 function reportUser() {
-    if (!user) return;
+    if (!user.value) return;
 
-    openReportUser(user);
+    openReportUser(user.value);
 }
 
 async function kickUser() {
@@ -63,8 +67,8 @@ const showKickButton = computed(() => me.userId !== props.userId);
 
 <style lang="scss" scoped>
 .party-member {
-    padding: 10px;
-    font-size: 24px;
-    outline: solid 1px #ccc;
+    padding: var(--space-md);
+    font-size: var(--font-size-24);
+    outline: solid 1px var(--text-primary);
 }
 </style>

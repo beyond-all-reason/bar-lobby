@@ -20,7 +20,7 @@ defineProps<Props>();
 .p-divider {
     &:before {
         border-left-width: 1px;
-        border-left-color: rgba(255, 255, 255, 0.1);
+        border-left-color: var(--line-subtle);
     }
 }
 </style>

@@ -228,25 +228,25 @@ async function removeFriend() {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    gap: 10px;
-    background: rgba(0, 0, 0, 0.3);
-    padding: 5px 8px;
-    border-radius: 3px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    gap: var(--space-md);
+    background: var(--scrim-2);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line-subtle);
 }
 
 .square {
     :deep(.p-button) {
-        padding: 2px;
-        font-size: 17px;
+        padding: var(--space-xs);
+        font-size: var(--font-size-16);
     }
 }
 
 .online-dot {
-    font-size: 12px;
-    color: rgb(121, 226, 0);
+    font-size: var(--font-size-12);
+    color: var(--data-positive);
     &.offline {
-        color: rgb(216, 46, 46);
+        color: var(--accent-danger-text);
     }
 }
 </style>

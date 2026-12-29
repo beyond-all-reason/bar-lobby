@@ -46,7 +46,7 @@ async function playOffline() {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--scrim-4);
     backdrop-filter: blur(2px);
 }
 
@@ -54,29 +54,29 @@ async function playOffline() {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
-    padding: 30px 40px;
-    border-radius: 4px;
-    background: rgba(20, 20, 20, 0.95);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    gap: var(--space-lg);
+    padding: var(--space-3xl) var(--space-4xl);
+    border-radius: var(--radius-sm);
+    background: var(--scrim-6);
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 4px 16px var(--shadow-3);
 }
 
 .status {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-md);
 }
 
 .text {
-    font-size: 18px;
+    font-size: var(--font-size-18);
 }
 
 // Loader sizes itself with padding because its spinner is absolutely positioned
 // off a zero-height box, so this has to stay large enough to contain the 32px
 // ball rather than being zeroed out.
 :deep(.loader) {
-    padding: 16px;
+    padding: var(--space-lg);
 }
 </style>

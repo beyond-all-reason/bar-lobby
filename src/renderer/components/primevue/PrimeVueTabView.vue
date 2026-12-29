@@ -456,7 +456,7 @@ export default {
 }
 
 .p-tabview-title {
-    line-height: 1;
+    line-height: var(--line-height-none);
     white-space: nowrap;
 }
 

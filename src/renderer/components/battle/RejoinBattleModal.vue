@@ -53,5 +53,3 @@ function onCancel() {
     isOpen.value = false;
 }
 </script>
-
-<style lang="scss" scoped></style>

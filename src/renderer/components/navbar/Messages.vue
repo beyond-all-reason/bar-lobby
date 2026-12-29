@@ -169,8 +169,8 @@ function hasUnseenMessage(messages: Message[]) {
     overflow: unset;
 }
 .reply-container {
-    padding: 10px;
-    padding-right: 20px;
+    padding: var(--space-md);
+    padding-right: var(--space-xl);
 }
 .reply {
     width: 100%;
@@ -185,7 +185,7 @@ function hasUnseenMessage(messages: Message[]) {
     background: none;
     border: none;
     opacity: 0.5;
-    padding: 10px;
+    padding: var(--space-md);
     &:hover {
         opacity: 1;
     }
@@ -195,6 +195,6 @@ function hasUnseenMessage(messages: Message[]) {
     align-items: center;
 }
 .icon-alert {
-    color: red;
+    color: var(--accent-danger-text);
 }
 </style>

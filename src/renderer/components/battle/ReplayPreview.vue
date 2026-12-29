@@ -5,8 +5,10 @@ SPDX-License-Identifier: MIT
 -->
 
 <template>
-    <div class="flex-col gap-md fullheight">
-        <TabView>
+    <!-- The actions keep their place at the bottom. The tabs take the height that leaves, and what a tab holds scrolls
+    inside it when the window is short. -->
+    <div class="replay-preview flex-col gap-md fullheight">
+        <TabView class="tabs">
             <TabPanel header="Map">
                 <ReplayPreviewMap :replay="replay" />
             </TabPanel>
@@ -76,7 +78,7 @@ SPDX-License-Identifier: MIT
                 </div>
             </TabPanel>
         </TabView>
-        <div class="flex-bottom gap-md padding-left-md padding-right-md">
+        <div class="actions flex-bottom gap-md padding-left-md padding-right-md">
             <slot name="actions" :replay="replay"></slot>
         </div>
     </div>
@@ -134,37 +136,59 @@ function getStripeResult(index: number) {
 </script>
 
 <style lang="scss" scoped>
+// The tabs had the whole height of the panel as their limit, with the actions after them: in a short window the
+// actions were pushed out of the panel, behind the bottom bar. Now the tabs shrink to what the actions leave, and
+// what a tab holds shrinks with them: the map gets smaller, and the details scroll in their own list.
+.replay-preview {
+    min-height: 0;
+    > .tabs {
+        display: flex;
+        flex-direction: column;
+        flex: 0 1 auto;
+        min-height: 0;
+        :deep(.p-tabview-panels) {
+            flex: 1 1 auto;
+            min-height: 0;
+            // Not a scroller itself. One that scrolls when it has to is measured with its scrollbar while the tabs'
+            // own height is worked out, which made the map smaller by the scrollbar's width even with room to spare.
+            overflow-y: hidden;
+        }
+    }
+    > .actions {
+        flex: none;
+    }
+}
 .teams {
-    gap: 5px;
+    gap: var(--space-sm);
     height: auto;
 }
 .team-title {
     display: flex;
     flex-direction: row;
-    gap: 10px;
-    font-weight: 500;
-    margin-bottom: 3px;
+    gap: var(--space-md);
+    font-weight: var(--font-weight-medium);
+    margin-bottom: var(--space-xs);
 }
 .contenders {
     display: flex;
     flex-direction: row;
-    gap: 4px;
+    gap: var(--space-sm);
     flex-wrap: wrap;
 }
 .inline-icon {
-    margin-top: 2px;
+    margin-top: var(--space-xs);
 }
 .trophy {
-    color: #ffbc00;
+    color: var(--accent-primary);
     display: flex;
     align-self: center;
-    margin-bottom: 1px;
+    margin-bottom: var(--space-xxs);
 }
 .check {
-    color: rgb(94, 230, 16);
+    color: var(--data-positive);
 }
 .cross {
-    color: rgb(223, 35, 35);
+    color: var(--accent-danger-text);
 }
 .datagrid {
     display: grid;
@@ -172,12 +196,12 @@ function getStripeResult(index: number) {
     height: auto;
 }
 .datagridstripe {
-    background-color: #00000033;
+    background-color: var(--scrim-1);
 }
 .autoheight {
     height: auto;
 }
 .divider {
-    background: rgba(255, 255, 255, 0.3);
+    background: var(--surface-5);
 }
 </style>

@@ -1,0 +1,7 @@
+{
+    "version": 1,
+    "notes": "A mission with one part only, and no place of its own.",
+    "briefing": {
+        "objectives": ["Reach the far shore"]
+    }
+}

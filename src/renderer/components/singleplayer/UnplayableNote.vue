@@ -25,6 +25,6 @@ const text = computed(() => singleplayerLogic.unplayableText(props.reason));
 
 <style lang="scss" scoped>
 .unplayable-note {
-    font-weight: bold;
+    font-weight: var(--font-weight-bold);
 }
 </style>

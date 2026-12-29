@@ -2,16 +2,19 @@
 //
 // SPDX-License-Identifier: MIT
 
-import { CONFIG_PATH } from "@main/config/app";
+import { getProfileConfigPath } from "@main/config/app";
 import { FileStore } from "@main/json/file-store";
 import { customLobbiesSchema } from "@main/json/model/custom-lobbies";
 
 import { ipcMain } from "@main/typed-ipc";
 import path from "path";
+import type { Static } from "@sinclair/typebox";
 
-const customLobbiesStore = new FileStore<typeof customLobbiesSchema>(path.join(CONFIG_PATH, "custom-lobbies.json"), customLobbiesSchema);
+// Opened once the profile is known.
+let customLobbiesStore: FileStore<typeof customLobbiesSchema>;
 
 async function init() {
+    customLobbiesStore = new FileStore<typeof customLobbiesSchema>(path.join(getProfileConfigPath(), "custom-lobbies.json"), customLobbiesSchema);
     await customLobbiesStore.init();
 }
 
@@ -28,7 +31,7 @@ function registerIpcHandlers() {
     ipcMain.handle("customLobbies:update", (_, data: Partial<CustomLobbiesPreferences>) => updateCustomLobbies(data));
 }
 
-export type CustomLobbiesPreferences = typeof customLobbiesStore.model;
+export type CustomLobbiesPreferences = Static<typeof customLobbiesSchema>;
 export const customLobbiesService = {
     init,
     registerIpcHandlers,

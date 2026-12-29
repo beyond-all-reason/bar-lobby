@@ -9,6 +9,7 @@ export type MapData = MapMetadata &
         imagesBlob?: {
             preview?: Blob;
         };
+        // Only read to fill the favoriteMaps setting, which replaced it.
         isFavorite?: boolean;
     };
 

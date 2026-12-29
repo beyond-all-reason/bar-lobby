@@ -20,5 +20,3 @@ import { useRouter } from "vue-router";
 const router = useRouter();
 const route = router.currentRoute.value;
 </script>
-
-<style lang="scss" scoped></style>

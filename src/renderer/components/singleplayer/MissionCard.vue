@@ -233,11 +233,11 @@ const devStatus = computed(() => {
 }
 
 .completed {
-    font-weight: bold;
+    font-weight: var(--font-weight-bold);
 }
 
 .launch-error {
-    font-weight: bold;
+    font-weight: var(--font-weight-bold);
 }
 
 .suspended {

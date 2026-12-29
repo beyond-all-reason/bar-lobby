@@ -148,22 +148,22 @@ function reset() {
 .actions {
     display: flex;
     flex-direction: row;
-    padding: 10px;
-    gap: 10px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding: var(--space-md);
+    gap: var(--space-md);
+    border-top: 1px solid var(--line-subtle);
 }
 
 .gridform {
-    padding-bottom: 25px;
+    padding-bottom: var(--space-xxl);
 }
 
 .overridden {
-    color: #ffcc00;
+    color: var(--accent-primary);
     :deep(.p-slider-handle) {
-        background-color: #ffcc00;
+        background-color: var(--accent-primary);
     }
     :deep(.p-slider-range) {
-        background-color: #ffcc00;
+        background-color: var(--accent-primary);
     }
 }
 </style>

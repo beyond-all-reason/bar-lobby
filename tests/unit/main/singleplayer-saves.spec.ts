@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { deleteAllSaves, deleteSave, moveLegacySaves, readSave, readSaves, recordResult as recordWith, saveFileName, setDifficulty } from "@main/content/singleplayer/saves";
+import { deleteAllSaves, deleteSave, moveLegacySaves, readSave, readSaves, recordResult as recordWith, saveFileName, setDifficulty, startSave } from "@main/content/singleplayer/saves";
 import { applyResult } from "@shared/content/campaign-progress";
 import { type ReportedResult, SAVE_LIMITS, type SingleplayerSave } from "@shared/content/save";
 import type { CampaignConfig } from "@shared/content/schema/campaign-config";
@@ -208,6 +208,42 @@ describe("singleplayer saves", () => {
             await fs.writeFile(file, JSON.stringify({ ...JSON.parse(await fs.readFile(file, "utf8")), difficulty: "nightmare" }));
 
             expect(await readSave(dir, "scenario", official)).toMatchObject({ difficulty: "nightmare" });
+        });
+    });
+
+    it("gives no saves for a folder that isn't there, but throws for one that can't be listed", async () => {
+        expect(await readSaves(path.join(dir, "none"))).toEqual({ saves: [], problems: [] });
+
+        await fs.mkdir(dir, { recursive: true });
+        const file = path.join(dir, "a-file");
+        await fs.writeFile(file, "");
+        await expect(readSaves(file)).rejects.toThrow(expect.objectContaining({ code: "ENOTDIR" }));
+    });
+
+    describe("startSave", () => {
+        it("creates a save with nothing played, for the content's save version", async () => {
+            const save = await startSave(dir, "campaign", official, 2);
+
+            expect(save).toEqual({ formatVersion: 1, saveVersion: 2, item: { kind: "campaign", ...official }, plays: {}, recent: [] });
+            expect(await readSave(dir, "campaign", official)).toEqual(save);
+        });
+
+        it("gives the save there already is, and leaves it alone", async () => {
+            await setDifficulty(dir, "campaign", official, "Hard");
+            const played = await recordResult(dir, "campaign", official, { missionId: "mission01", outcome: "victory" });
+
+            expect(await startSave(dir, "campaign", official)).toEqual(played);
+            expect(await readSave(dir, "campaign", official)).toEqual(played);
+        });
+
+        it("refuses for a save started under another version or that it can't use, and leaves it alone", async () => {
+            await startSave(dir, "campaign", official, 1);
+            await expect(startSave(dir, "campaign", official, 2)).rejects.toThrow(expect.objectContaining({ reason: "save_version_older" }));
+
+            const file = fileOf(saveFileName("campaign", official));
+            await fs.writeFile(file, "{ half");
+            await expect(startSave(dir, "campaign", official)).rejects.toThrow(expect.objectContaining({ reason: "save_unusable" }));
+            expect(await fs.readFile(file, "utf8")).toBe("{ half");
         });
     });
 

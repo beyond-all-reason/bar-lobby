@@ -80,6 +80,6 @@ function update(changes: Partial<MapFilterState>) {
 
 <style lang="scss" scoped>
 .filters {
-    padding-right: 10px;
+    padding-right: var(--space-md);
 }
 </style>

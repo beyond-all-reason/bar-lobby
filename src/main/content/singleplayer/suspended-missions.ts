@@ -18,7 +18,7 @@ import { logger } from "../../utils/logger";
 const log = logger("suspended-missions.ts");
 
 // File times can trail Date.now(): Linux stamps them from a coarser clock, and FAT keeps them to 2 seconds.
-const MTIME_SLACK_MS = 5_000;
+export const MTIME_SLACK_MS = 5_000;
 
 const ajv = new Ajv2020({ strict: true, allErrors: true, verbose: true });
 const validateFile = ajv.compile(SuspendedMissionFile);

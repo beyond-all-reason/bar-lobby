@@ -91,9 +91,9 @@ function onPicked(names: string[]) {
     height: 48px;
     background-size: cover;
     background-position: center;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid var(--line-strong);
     &:hover {
-        border-color: black;
+        border-color: var(--shadow-4);
         .remove {
             opacity: 1;
         }
@@ -108,6 +108,6 @@ function onPicked(names: string[]) {
     justify-content: center;
     cursor: pointer;
     opacity: 0;
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--scrim-4);
 }
 </style>

@@ -55,7 +55,7 @@ async function go() {
 <style lang="scss" scoped>
 .dialog {
     position: fixed;
-    background: rgba(0, 0, 0, 0.5);
+    background: var(--scrim-3);
     z-index: 99;
     top: 0;
     left: 0;

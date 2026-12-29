@@ -104,21 +104,21 @@ onMounted(() => engineSettingsLogic.load());
 
 <style lang="scss" scoped>
 .group-header {
-    font-size: 11px;
+    font-size: var(--font-size-11);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--letter-spacing-wide);
     opacity: 0.5;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line-strong);
+    padding-bottom: var(--space-sm);
 }
 
 .loading {
-    padding: 40px 0;
+    padding: var(--space-4xl) 0;
     opacity: 0.8;
 }
 
 .error {
-    color: #ff6b6b;
-    font-size: 11px;
+    color: var(--accent-danger-text);
+    font-size: var(--font-size-11);
 }
 </style>

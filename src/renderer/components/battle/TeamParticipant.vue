@@ -22,19 +22,19 @@ function onMouseEnter() {
 .participant {
     display: flex;
     align-items: center;
-    gap: 5px;
-    padding: 3px 8px;
-    border-radius: 3px;
-    background: rgba(0, 0, 0, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    font-size: 20px;
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-md);
+    border-radius: var(--radius-sm);
+    background: var(--scrim-1);
+    border: 1px solid var(--line-subtle);
+    font-size: var(--font-size-20);
     backdrop-filter: blur(5px);
-    filter: drop-shadow(2px 2px 2px rgba(0, 0, 0, 0.8));
+    filter: drop-shadow(2px 2px 2px var(--shadow-4));
     &.dragging {
         pointer-events: auto;
     }
     &:hover {
-        background: rgba(255, 255, 255, 0.1);
+        background: var(--surface-2);
     }
 }
 </style>

@@ -3806,6 +3806,27 @@
     },
     "lobby": {
         "logic": {
+            "legal": {
+                "failures": {
+                    "loadFailed": null,
+                    "invalidDocument": null,
+                    "saveFailed": null
+                }
+            },
+            "teamGame": {
+                "failures": {
+                    "devModeOnly": null,
+                    "busy": null,
+                    "gameRunning": null,
+                    "invalidRepository": null,
+                    "invalidBranch": null,
+                    "gitMissing": null,
+                    "gitFailed": null,
+                    "updateFailed": null,
+                    "notInstalled": null,
+                    "launchFailed": null
+                }
+            },
             "engineSettings": {
                 "failures": {
                     "settingsUnusable": null,
@@ -3986,7 +4007,14 @@
                 "changeAccount": null,
                 "playOffline": null,
                 "needToLogIn": null,
-                "needToLogInToAccess": null
+                "needToLogInToAccess": null,
+                "steamUnavailable": null,
+                "steamDisabled": null,
+                "steamRejected": null,
+                "steamBanned": null,
+                "steamNotOwned": null,
+                "steamApiUnavailable": null,
+                "documentsDeclined": null
             }
         },
         "library": {
@@ -4242,6 +4270,7 @@
                 "saveFromNewerVersion": null,
                 "campaignSaveUnusable": null,
                 "scenarioSaveUnusable": null,
+                "tutorialSaveUnusable": null,
                 "tutorialSavesUnusable": null,
                 "deleteUnusableSaves": null,
                 "startOver": null,
@@ -4406,6 +4435,13 @@
                 "deleteSingleplayerSavesBody": null,
                 "deleteSingleplayerSavesConfirm": null,
                 "singleplayerSavesDeleted": null,
+                "resetSettingsLabel": null,
+                "resetSettings": null,
+                "resetSettingsTitle": null,
+                "resetSettingsBody": null,
+                "resetSettingsConfirm": null,
+                "resetSettingsDone": null,
+                "resetSettingsFailed": null,
                 "cancel": null,
                 "tabClient": null,
                 "tabGame": null,
@@ -4666,7 +4702,11 @@
                         "snd_volui": null,
                         "snd_volunitreply": null
                     }
-                }
+                },
+                "sectionAccount": null,
+                "linkAccountLabel": null,
+                "linkAccount": null,
+                "accountLinked": null
             },
             "friends": {
                 "unknownUser": null,
@@ -4726,7 +4766,36 @@
                     "view": null,
                     "lobbyServerSettings": null,
                     "createParty": null,
-                    "nextBackground": null
+                    "nextBackground": null,
+                    "teamGame": null,
+                    "mapEditor": null,
+                    "missionEditor": null,
+                    "brandedOn": null,
+                    "brandedOff": null,
+                    "officialContentOn": null,
+                    "officialContentOff": null,
+                    "campaignMission": null,
+                    "campaignMissionPick": null,
+                    "passMission": null,
+                    "failMission": null
+                },
+                "devFlags": {
+                    "edition": null,
+                    "officialContentOn": null,
+                    "officialContentOff": null,
+                    "officialContentNone": null,
+                    "branded": null,
+                    "unbranded": null,
+                    "noPack": null,
+                    "content": null,
+                    "contentNotLoaded": null,
+                    "engine": null,
+                    "game": null,
+                    "route": null,
+                    "step": null,
+                    "track": null,
+                    "mission": null,
+                    "none": null
                 },
                 "scenarioTile": {
                     "title": null
@@ -4775,6 +4844,28 @@
                     "title": null,
                     "description": null
                 },
+                "firstLaunch": {
+                    "progress": null,
+                    "back": null,
+                    "menuSound": null,
+                    "gameSound": null,
+                    "signingIn": null,
+                    "linkTitle": null,
+                    "linkBody": null,
+                    "link": null
+                },
+                "legal": {
+                    "titles": {
+                        "eula": null,
+                        "tos": null,
+                        "coc": null
+                    },
+                    "accept": null,
+                    "notNow": null,
+                    "updated": null,
+                    "otherLanguage": null,
+                    "neededOnline": null
+                },
                 "initialSetup": {
                     "title": null,
                     "downloadingEngine": null,
@@ -4798,6 +4889,23 @@
                     "pathUnusable": null,
                     "installationIncomplete": null,
                     "quitToDesktop": null
+                },
+                "teamGameDialog": {
+                    "title": null,
+                    "repository": null,
+                    "branch": null,
+                    "update": null,
+                    "updating": null,
+                    "notInstalled": null,
+                    "replacesEdits": null,
+                    "tilesetMissing": null,
+                    "steps": {
+                        "clone": null,
+                        "fetch": null,
+                        "reset": null,
+                        "tileset": null,
+                        "rescan": null
+                    }
                 }
             },
             "battle": {
@@ -5077,7 +5185,100 @@
                     "noChatAvailable": null,
                     "attachEvidence": null
                 }
+            },
+            "accountLink": {
+                "signingInTitle": null,
+                "signingInBody": null,
+                "confirmTitle": null,
+                "confirmBody": null,
+                "otherAccount": null,
+                "steamTag": null,
+                "barTag": null,
+                "confirm": null,
+                "cancel": null,
+                "close": null,
+                "linkingTitle": null,
+                "linkingBody": null,
+                "doneTitle": null,
+                "doneBody": null,
+                "failedTitle": null,
+                "notSupported": null,
+                "sameAccount": null,
+                "invalidLinkToken": null,
+                "alreadyLinked": null,
+                "refused": null,
+                "unavailable": null,
+                "cancelled": null,
+                "error": null
             }
+        },
+        "campaignFlow": {
+            "selectKicker": null,
+            "selectTitle": null,
+            "startCampaign": null,
+            "continueCampaign": null,
+            "nextMission": null,
+            "tutorialKicker": null,
+            "tutorialTitle": null,
+            "openTutorial": null,
+            "mainMenu": null,
+            "leaveCampaign": null,
+            "firstDeployment": null,
+            "nextDeployment": null,
+            "playedDeployment": null,
+            "startBriefing": null,
+            "replayBriefing": null,
+            "continueMission": null,
+            "briefingKicker": null,
+            "mission": null,
+            "intel": null,
+            "startMission": null,
+            "backToOverview": null,
+            "loadingMission": null,
+            "missionInProgress": null,
+            "victory": null,
+            "defeat": null,
+            "difficultyPlayed": null,
+            "noRank": null,
+            "nextMissionButton": null,
+            "replayMission": null,
+            "restartMission": null,
+            "backToCampaign": null,
+            "campaignComplete": null,
+            "tutorialPitch": null,
+            "skipTutorial": null,
+            "steamKicker": null,
+            "steamTitle": null,
+            "steamPitch": null,
+            "leaveTutorial": null,
+            "backToPlanet": null,
+            "back": null,
+            "completed": null,
+            "next": null,
+            "keyEsc": null,
+            "keySpace": null,
+            "keyB": null,
+            "keyL": null,
+            "changeDifficulty": null,
+            "siteLabel": null,
+            "nextLine": null,
+            "skipBriefing": null,
+            "skipToResults": null,
+            "log": null,
+            "closeLog": null,
+            "objectives": null,
+            "newArsenal": null,
+            "debriefKicker": null,
+            "battleReport": null,
+            "resultsMeta": null,
+            "missionTime": null,
+            "missionRank": null,
+            "rewards": null,
+            "noRankTitle": null,
+            "codex": null,
+            "battleStats": null,
+            "toCampaignSelect": null,
+            "trySavingAgain": null
         }
     }
 }

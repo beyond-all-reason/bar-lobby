@@ -66,7 +66,7 @@ onMounted(() => {
     position: fixed;
     right: -2px;
     bottom: -2px;
-    gap: 3px;
+    gap: var(--space-xs);
     display: flex;
     flex-direction: column-reverse;
     pointer-events: auto;

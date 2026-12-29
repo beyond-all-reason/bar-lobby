@@ -15,5 +15,3 @@ const { t } = useTypedI18n();
 
 const checked = defineModel<boolean>({ required: true });
 </script>
-
-<style lang="scss" scoped></style>

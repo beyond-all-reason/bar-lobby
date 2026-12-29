@@ -1,0 +1,27 @@
+{
+    "version": 1,
+    "notes": "Everything a mission file can have. line-01.ogg is deliberately not here: a sound that has not been delivered.",
+    "place": { "planet": "sample-planet", "site": "site-01" },
+    "briefing": {
+        "actors": [{ "id": "engineer", "name": "Sample Engineer", "portrait": "engineer.svg" }],
+        "runSheet": [
+            { "actor": "commander", "text": "briefing.line01", "sound": "line-01.ogg" },
+            { "actor": "scout", "text": "The ridge is clear.", "picture": "ridge.svg" },
+            { "actor": "engineer", "text": "Then we hold it." }
+        ],
+        "objectives": ["briefing.objective01", "Hold it until relieved"],
+        "intel": { "picture": "intel.svg", "caption": "Sample ridge, north face" },
+        "arsenal": [{ "name": "Sample Tank", "icon": "pack:missions/_shared/unit.svg" }, { "name": "Sample Scout Car" }]
+    },
+    "debrief": {
+        "runSheet": [
+            { "actor": "commander", "text": "The ridge is ours." },
+            { "actor": "scout", "text": "No one followed us." }
+        ],
+        "battleReport": { "picture": "report.svg", "caption": "After the assault" }
+    },
+    "results": {
+        "codex": [{ "kind": "Unit", "name": "Sample Tank", "icon": "pack:missions/_shared/unit.svg" }, { "name": "Sample ridge" }],
+        "defeatTip": "Build radar before you advance."
+    }
+}

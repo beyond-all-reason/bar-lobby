@@ -22,6 +22,7 @@ const log = logger("redirect-handler");
 export default class RedirectHandler {
     private server: http.Server | null = null;
     private callbackUrl?: URL;
+    private abandonWait?: (reason: Error) => void;
 
     // Only callbacks carrying this state are accepted (CSRF protection),
     // https://www.rfc-editor.org/rfc/rfc6749#section-10.12
@@ -33,6 +34,8 @@ export default class RedirectHandler {
         this.server.closeAllConnections();
         this.server.removeAllListeners();
         this.server = null;
+        // The server's own close event comes later, when nothing listens to it any more.
+        this.abandonWait?.(new Error("Server closed before callback"));
     }
 
     public async start(): Promise<string> {
@@ -99,7 +102,7 @@ export default class RedirectHandler {
                 };
                 this.server.on("request", handler);
                 this.server.once("error", reject);
-                this.server.once("close", () => reject(new Error("Server closed before callback")));
+                this.abandonWait = reject;
             });
         }
         if (!this.callbackUrl) {

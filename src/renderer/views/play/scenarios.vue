@@ -31,28 +31,32 @@ SPDX-License-Identifier: MIT
                     </div>
                 </div>
                 <div v-if="selectedScenario" class="scenario-preview flex-col gap-md">
-                    <h4>{{ selectedScenario.title }}</h4>
-                    <div class="scroll-container flex-grow">
-                        <Markdown :source="selectedScenario.summary" />
-                        <Markdown :source="selectedScenario.briefing" />
-                    </div>
-                    <div class="gridform">
-                        <div>{{ t("lobby.singleplayer.scenarios.victoryCondition") }}</div>
-                        <div>{{ selectedScenario.victorycondition }}</div>
+                    <!-- What gives way in a short window: the briefing first, and then this part scrolls. The launch button
+                    stands outside it, so it is always in view. -->
+                    <div class="scenario-details flex-col gap-md">
+                        <h4>{{ selectedScenario.title }}</h4>
+                        <div class="scroll-container flex-grow">
+                            <Markdown :source="selectedScenario.summary" />
+                            <Markdown :source="selectedScenario.briefing" />
+                        </div>
+                        <div class="gridform">
+                            <div>{{ t("lobby.singleplayer.scenarios.victoryCondition") }}</div>
+                            <div>{{ selectedScenario.victorycondition }}</div>
 
-                        <div>{{ t("lobby.singleplayer.scenarios.loseCondition") }}</div>
-                        <div>{{ selectedScenario.losscondition }}</div>
-                    </div>
-                    <div>
-                        <Select v-model="selectedFaction" :label="t('lobby.singleplayer.scenarios.faction')" :options="factions" />
-                    </div>
-                    <div>
-                        <Select
-                            v-model="selectedDifficulty"
-                            :label="t('lobby.singleplayer.scenarios.difficulty')"
-                            :options="difficulties"
-                            optionLabel="name"
-                        />
+                            <div>{{ t("lobby.singleplayer.scenarios.loseCondition") }}</div>
+                            <div>{{ selectedScenario.losscondition }}</div>
+                        </div>
+                        <div>
+                            <Select v-model="selectedFaction" :label="t('lobby.singleplayer.scenarios.faction')" :options="factions" />
+                        </div>
+                        <div>
+                            <Select
+                                v-model="selectedDifficulty"
+                                :label="t('lobby.singleplayer.scenarios.difficulty')"
+                                :options="difficulties"
+                                optionLabel="name"
+                            />
+                        </div>
                     </div>
                     <DownloadContentButton
                         v-if="map"
@@ -209,30 +213,37 @@ async function launch() {
 }
 
 .scenarios-main-panel {
-    padding: 30px;
+    padding: var(--space-3xl);
     padding-left: 0;
     padding-bottom: 0;
     height: 100%;
 }
 
 .scenarios {
-    padding-left: 30px;
-    padding-bottom: 30px;
-    margin-bottom: 30px;
+    padding-left: var(--space-3xl);
+    padding-bottom: var(--space-3xl);
+    margin-bottom: var(--space-3xl);
     width: 100%;
     display: grid;
-    grid-gap: 15px;
+    grid-gap: var(--space-lg);
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    padding-right: 10px;
+    padding-right: var(--space-md);
 }
 
 .scenario-preview {
     width: 600px;
     height: 100%;
-    padding-bottom: 30px;
+    padding-bottom: var(--space-3xl);
 }
 
-.launch-button {
-    flex-grow: 0;
+// Everything in the preview above the launch button. It takes the height the button leaves and never more, so the
+// button cannot be pushed down behind the bottom bar; what does not fit scrolls here.
+.scenario-details {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    ~ * {
+        flex: none;
+    }
 }
 </style>

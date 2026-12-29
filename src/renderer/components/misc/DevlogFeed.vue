@@ -25,15 +25,15 @@ const devlogRssFeed = await miscApi.getDevlogRssFeed(20);
 
 <style lang="scss" scoped>
 .devlog-title {
-    margin-top: 30px;
-    margin-bottom: 15px;
+    margin-top: var(--space-3xl);
+    margin-bottom: var(--space-lg);
     align-self: center;
-    filter: drop-shadow(3px 3px 5px rgba(0, 0, 0, 0.8));
+    filter: drop-shadow(3px 3px 5px var(--shadow-4));
     text-transform: uppercase;
 }
 
 .devlog-entries {
-    background-color: black;
-    background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 70%);
+    background-color: var(--bg);
+    background: radial-gradient(ellipse at center, var(--surface-2) 0%, transparent 70%);
 }
 </style>

@@ -99,24 +99,24 @@ function onOptionsChanged(options: Record<string, boolean | string | number>) {
     flex-direction: column;
 }
 .custom-game-options {
-    padding: 10px;
+    padding: var(--space-md);
     display: flex;
     flex-direction: column;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background-color: rgba(0, 0, 0, 0.3);
-    gap: 2px;
+    border: 1px solid var(--line-subtle);
+    background-color: var(--scrim-2);
+    gap: var(--space-xs);
     font-size: smaller;
-    color: #ffcc00;
+    color: var(--accent-primary);
 }
 .overriden-section {
-    color: rgba(255, 255, 255, 0.5);
-    font-weight: bold;
-    padding: 5px;
+    color: var(--text-muted);
+    font-weight: var(--font-weight-bold);
+    padding: var(--space-sm);
 }
 .overriden-game-option {
     display: flex;
     justify-content: space-between;
-    gap: 20px;
+    gap: var(--space-xl);
 }
 .value {
     overflow-x: hidden;

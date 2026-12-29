@@ -1,0 +1,9 @@
+{
+    "version": 1,
+    "notes": "The sample campaign's cast, and the planet its missions are on unless they say otherwise.",
+    "place": { "planet": "sample-planet" },
+    "actors": [
+        { "id": "commander", "name": "cast.commander", "portrait": "pack:missions/_shared/portrait-commander.svg" },
+        { "id": "scout", "name": "Sample Scout", "portrait": "portraits/scout.svg" }
+    ]
+}

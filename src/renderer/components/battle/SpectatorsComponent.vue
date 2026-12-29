@@ -159,36 +159,37 @@ function isBoss(member: Member): boolean {
 </script>
 
 <style lang="scss" scoped>
+@use "@renderer/styles/_mixins.scss" as *;
 .group {
-    border: 1px inset rgba(255, 255, 255, 0.1);
-    background: radial-gradient(circle, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.8));
-    box-shadow: inset 0 0 10px rgba(0, 0, 0, 1);
+    border: 1px inset var(--line-subtle);
+    background: radial-gradient(circle, var(--scrim-3), var(--scrim-5));
+    box-shadow: inset 0 0 10px var(--shadow-4);
     // min-height: 100px;
-    padding: 10px;
+    padding: var(--space-md);
     position: relative;
     &.highlight {
         &:before {
-            @extend .fullsize;
+            @include fullsize;
             width: calc(100% + 10px);
             height: calc(100%);
             left: -5px;
             top: -5px;
-            background: rgba(255, 255, 255, 0.1);
+            background: var(--surface-2);
         }
     }
     &.highlight-error {
         &:before {
-            @extend .fullsize;
+            @include fullsize;
             width: calc(100% + 10px);
             height: calc(100%);
             left: -5px;
             top: -5px;
-            background: rgba(255, 100, 100, 0.1);
+            background: color-mix(in srgb, var(--accent-danger) 10%, transparent);
         }
     }
 }
 .title {
-    font-size: 20px;
+    font-size: var(--font-size-20);
 }
 .member-count {
     display: inline-block;
@@ -198,9 +199,9 @@ function isBoss(member: Member): boolean {
 .participants {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: var(--space-xs);
     flex-wrap: wrap;
-    margin-top: 5px;
+    margin-top: var(--space-sm);
 }
 .collapse-team {
     display: flex;

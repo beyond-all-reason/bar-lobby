@@ -25,5 +25,3 @@ const colors = ref(["red", "green", "blue"]);
 
 await delay(1000);
 </script>
-
-<style lang="scss" scoped></style>

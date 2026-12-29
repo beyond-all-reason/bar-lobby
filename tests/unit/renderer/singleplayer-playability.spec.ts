@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
     deleteAllSaves: vi.fn(),
     onSaveChanged: vi.fn(),
     onSuspendedChanged: vi.fn(),
+    onMissionEnded: vi.fn(),
 }));
 vi.mock("@renderer/api/singleplayer", () => ({ singleplayerApi: api }));
 

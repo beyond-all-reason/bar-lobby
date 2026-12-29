@@ -167,11 +167,11 @@ const position = computed(() => {
     z-index: 10;
     width: 440px;
     pointer-events: none;
-    font-family: Rajdhani, sans-serif;
-    background: linear-gradient(rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.9));
+    font-family: var(--font-display);
+    background: linear-gradient(var(--scrim-5), var(--scrim-6));
     backdrop-filter: blur(5px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 3px 12px var(--shadow-3);
     &:before {
         position: absolute;
         inset: 0;
@@ -181,15 +181,15 @@ const position = computed(() => {
         background-image: url("/src/renderer/assets/images/squares.png");
     }
     &.active {
-        border-color: gold;
+        border-color: var(--accent-primary);
         box-shadow:
-            0 3px 12px rgba(0, 0, 0, 0.6),
-            0 0 8px rgba(255, 215, 0, 0.35);
+            0 3px 12px var(--shadow-3),
+            0 0 8px color-mix(in srgb, var(--accent-primary) 35%, transparent);
     }
 }
 .content {
     position: relative;
-    padding: 10px 12px;
+    padding: var(--space-md) var(--space-md);
 }
 
 .map-column {
@@ -215,7 +215,7 @@ const position = computed(() => {
     filter: brightness(0.3);
 }
 .map-name {
-    font-size: 16px;
+    font-size: var(--font-size-16);
     text-align: center;
     opacity: 0.8;
     overflow: hidden;
@@ -228,17 +228,17 @@ const position = computed(() => {
     flex-grow: 1;
 }
 .full-title {
-    font-size: 21px;
-    font-weight: 600;
+    font-size: var(--font-size-20);
+    font-weight: var(--font-weight-semibold);
     overflow-wrap: anywhere;
 }
 .info-line {
-    font-size: 17px;
+    font-size: var(--font-size-16);
     opacity: 0.9;
 }
 .membership {
-    color: gold;
-    font-weight: 600;
+    color: var(--accent-primary);
+    font-weight: var(--font-weight-semibold);
     opacity: 1;
 }
 .line-icon {
@@ -249,15 +249,15 @@ const position = computed(() => {
 }
 .tags {
     flex-wrap: wrap;
-    font-size: 14px;
+    font-size: var(--font-size-14);
 }
 .tag {
-    padding: 0 6px;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.15);
+    padding: 0 var(--space-sm);
+    border-radius: var(--radius-sm);
+    background: var(--surface-3);
 }
 .versions {
-    font-size: 14px;
+    font-size: var(--font-size-14);
     opacity: 0.6;
     overflow-wrap: anywhere;
 }

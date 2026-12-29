@@ -24,7 +24,7 @@ vi.mock("@main/utils/logger", () => ({
     logger: () => ({ debug: vi.fn(), info: (text: string) => logged.info.push(text), warn: vi.fn(), error: (text: string) => logged.error.push(text) }),
 }));
 vi.mock("@main/config/app", () => ({
-    PROFILE_ID: "local",
+    getProfileId: () => "local",
     get WRITE_DATA_PATH() {
         return path.join(state.dir, "data");
     },

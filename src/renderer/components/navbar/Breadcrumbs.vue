@@ -43,28 +43,28 @@ function onBack() {
     display: flex;
     flex-direction: row;
     align-items: center;
-    padding-right: 10px;
-    padding-bottom: 3px;
+    padding-right: var(--space-md);
+    padding-bottom: var(--space-xs);
     transition: 0.4s opacity;
     &.hidden {
         opacity: 0;
     }
 }
 .item {
-    padding: 5px 10px;
-    color: rgba(255, 255, 255, 0.5);
+    padding: var(--space-sm) var(--space-md);
+    color: var(--text-muted);
     display: flex;
     align-items: center;
-    font-size: 16px;
+    font-size: var(--font-size-16);
     &:hover,
     &.active {
-        color: #fff;
+        color: var(--text-primary);
     }
 }
 .back {
-    padding: 5px 5px;
+    padding: var(--space-sm) var(--space-sm);
 }
 .separator {
-    color: rgba(255, 255, 255, 0.5);
+    color: var(--text-muted);
 }
 </style>

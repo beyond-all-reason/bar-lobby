@@ -14,6 +14,6 @@ import { reportUserIconClass } from "@renderer/composables/useReportUser";
 
 <style lang="scss">
 .report-user-icon {
-    color: rgb(243, 213, 79);
+    color: var(--accent-primary);
 }
 </style>

@@ -70,12 +70,12 @@ const color = computed(() => {
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 5px;
-    padding: 2px 6px;
-    border-radius: 3px;
-    background: rgba(0, 0, 0, 0.3);
-    font-size: 14px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    gap: var(--space-sm);
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-sm);
+    background: var(--scrim-2);
+    font-size: var(--font-size-14);
+    border: 1px solid var(--line-subtle);
     overflow: hidden;
     // &.color { // disabled for now because colors need to be parsed from packet stream (because of colour gadget), and we want to skip packet parsing to speed things up
     //     padding-left: 10px;

@@ -9,6 +9,13 @@ import { mapsStore } from "@renderer/store/maps.store";
 import { installedEngineVersions } from "@renderer/store/engine.store";
 import { gameStore } from "@renderer/store/game.store";
 import { canAcquireInEdition, EditionRefusal } from "@shared/edition";
+import { computed, readonly, ref } from "vue";
+
+// Whether the client shows official singleplayer content: campaigns, and the tutorial that is part of them. It
+// follows the edition. A development switch turns it off, to see what an edition without that content shows while
+// the content is still loaded.
+const officialContentShown = ref(true);
+const officialContent = computed(() => infosStore.features.officialContent && officialContentShown.value);
 
 // Keyed on every code main can refuse with, so a new one does not compile until it has wording. Each
 // message takes the refused names as {content} and is pluralised on how many there are.
@@ -63,6 +70,10 @@ function refusalMessageKey(refusal: EditionRefusal) {
 }
 
 export const editionLogic = {
+    officialContent: readonly(officialContent),
+    toggleOfficialContent: () => {
+        officialContentShown.value = !officialContentShown.value;
+    },
     canAcquire,
     isInstallationIncomplete,
     isUnavailable,

@@ -126,11 +126,10 @@ export default defineComponent({
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
-$input-color: #ccc;
-$input-background: #ffffff11;
+$input-color: var(--text-secondary);
+$input-background: var(--surface-1);
 $icon-color: $input-color;
-$active-color: #ccc;
+$active-color: var(--text-primary);
 .search-input-wrapper {
     position: relative;
     flex-shrink: 0;
@@ -138,16 +137,16 @@ $active-color: #ccc;
     input[data-search-input="true"] {
         display: block;
         width: 100%;
-        padding: 6px 20px 6px 35px;
-        font-size: 20px;
+        padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-4xl);
+        font-size: var(--font-size-20);
         color: $input-color;
         background-color: $input-background;
-        border: 1px solid rgba(255, 255, 255, 0.2);
+        border: 1px solid var(--line-strong);
         transition-property: border-color, padding, max-width;
         transition-duration: 0.25s;
         transition-timing-function: ease-in-out;
         &:focus {
-            background-color: color.adjust($input-background, $lightness: 25%);
+            background-color: var(--surface-1);
             border-color: $active-color;
             box-shadow: none;
         }
@@ -164,17 +163,17 @@ $active-color: #ccc;
             width: 16px;
             height: 16px;
             border: 2px solid;
-            border-radius: 100%;
-            margin-left: -4px;
-            margin-top: -4px;
+            border-radius: var(--radius-round);
+            margin-left: calc(-1 * var(--space-sm));
+            margin-top: calc(-1 * var(--space-sm));
         }
         &.search::after {
-            color: color.adjust($icon-color, $lightness: -30%);
+            color: var(--text-muted);
             content: "";
             display: block;
             box-sizing: border-box;
             position: absolute;
-            border-radius: 3px;
+            border-radius: var(--radius-sm);
             width: 2px;
             height: 7px;
             background: $icon-color;
@@ -192,12 +191,12 @@ $active-color: #ccc;
             width: 24px;
             height: 24px;
             border: 2px solid transparent;
-            border-radius: 40px;
+            border-radius: var(--radius-pill);
             background: none;
-            padding: 0px;
+            padding: 0;
             outline: none;
             &:focus {
-                background: color.adjust($input-background, $lightness: -4%);
+                background: var(--surface-1);
             }
         }
         &.clear::after,
@@ -210,7 +209,7 @@ $active-color: #ccc;
             height: 2px;
             background: $icon-color;
             transform: rotate(45deg);
-            border-radius: 5px;
+            border-radius: var(--radius-md);
             top: 9px;
             left: 2px;
         }
