@@ -14,7 +14,8 @@ import { Edition, editionFeatures } from "@shared/edition";
 
 // The bar's neighbours are not what is tested: the campaign it continues, and the battle the skirmish tab sets up.
 vi.mock("@renderer/logic/campaign-flow", () => ({ campaignFlowLogic: { open: vi.fn() }, campaignUnderWay: { value: undefined } }));
-vi.mock("@renderer/store/battle.store", () => ({ battleStore: { isSelectingGameMode: false } }));
+const { setSelectingGameMode } = vi.hoisted(() => ({ setSelectingGameMode: vi.fn() }));
+vi.mock("@renderer/logic/battle", () => ({ battleLogic: { setSelectingGameMode } }));
 
 const { infosActions } = await import("@renderer/store/infos.store");
 const { settingsActions } = await import("@renderer/store/settings.store");
@@ -55,6 +56,15 @@ describe.each<Edition>(["steam", "standalone"])("the Play tabs in the %s edition
         await flushPromises();
 
         expect(router.currentRoute.value.path).toBe("/play/campaign");
+    });
+
+    it("open the game mode selector from the skirmish tab", async () => {
+        setSelectingGameMode.mockClear();
+        const { tabs } = await showPlay(edition, false);
+
+        await tabs.find((tab) => tab.text() === "Skirmish")?.trigger("click");
+
+        expect(setSelectingGameMode).toHaveBeenCalledExactlyOnceWith(true);
     });
 
     it("leave the development tabs out with dev mode off", async () => {

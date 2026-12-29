@@ -63,9 +63,9 @@ SPDX-License-Identifier: MIT
                             :map="battleStore.battleOptions.map"
                             :map-options="battleStore.battleOptions.mapOptions"
                             :teams="battleStore.teams"
-                            @update:map-options="battleStore.battleOptions.mapOptions = $event"
-                            @add-team="battleActions.addTeam"
-                            @remove-team="battleActions.removeTeam"
+                            @update:map-options="battleLogic.setMapOptions($event)"
+                            @add-team="battleLogic.addTeam"
+                            @remove-team="battleLogic.removeTeam"
                         />
                     </div>
                     <GameModeComponent class="game-mode" />
@@ -107,7 +107,7 @@ SPDX-License-Identifier: MIT
                             :maps="[map.springName]"
                             :engines="battleStore.battleOptions.engineVersion ? [battleStore.battleOptions.engineVersion] : []"
                             :games="battleStore.battleOptions.gameVersion ? [battleStore.battleOptions.gameVersion] : []"
-                            @click="battleActions.startBattle"
+                            @click="battleLogic.startBattle"
                             >{{ t("lobby.components.battle.offlineBattleComponent.startTheGame") }}</DownloadContentButton
                         >
                     </div>
@@ -128,7 +128,8 @@ import Select from "@renderer/components/controls/Select.vue";
 import { Icon } from "@iconify/vue";
 import MapListModal from "@renderer/components/battle/MapListModal.vue";
 import MapOptionsModal from "@renderer/components/battle/MapOptionsModal.vue";
-import { battleActions, battleStore } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
+import { battleStore } from "@renderer/store/battle.store";
 import Button from "@renderer/components/controls/Button.vue";
 
 const { t } = useTypedI18n();
@@ -178,7 +179,7 @@ function onGameSelected(gameVersion: string) {
 }
 
 function onMapSelected(map: MapData) {
-    battleStore.battleOptions.map = map;
+    battleLogic.setMap(map);
     mapListOpen.value = false;
 }
 </script>

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { notificationsApi } from "@renderer/api/notifications";
+import { t } from "@renderer/i18n";
 import { alertQueueListFailed } from "@renderer/composables/useMatchmakingActions";
 import type { GameLaunchAction, Ui } from "@renderer/logic/ui";
 import { router } from "@renderer/router";
@@ -46,5 +47,11 @@ export const appUi: Ui = {
     },
     mapDownloadFailed() {
         notificationsApi.alert({ text: "Map download failed.", severity: "error" });
+    },
+    botOptionsNotApplied() {
+        notificationsApi.alert({ text: t("lobby.components.battle.botParticipant.optionsNotApplied"), severity: "warning" });
+    },
+    battleContentRequired() {
+        notificationsApi.alert({ text: t("lobby.components.misc.initialSetup.contentRequired"), severity: "error" });
     },
 };

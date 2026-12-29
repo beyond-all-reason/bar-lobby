@@ -22,7 +22,7 @@ SPDX-License-Identifier: MIT
                 <div class="new-lobby-alpha">{{ t("lobby.overview.newLobbyAlpha") }}</div>
                 <div class="new-lobby-subtext txt-multiline">{{ t("lobby.overview.newLobbySubtext") }}</div>
                 <div class="button-container">
-                    <button class="quick-play-button" @click="battleStore.isSelectingGameMode = true">
+                    <button class="quick-play-button" @click="battleLogic.setSelectingGameMode(true)">
                         {{ t("lobby.buttons.quickPlay") }}
                     </button>
                 </div>
@@ -42,7 +42,7 @@ import Loader from "@renderer/components/common/Loader.vue";
 import DevlogFeed from "@renderer/components/misc/DevlogFeed.vue";
 import NewsFeed from "@renderer/components/misc/NewsFeed.vue";
 import { useTypedI18n } from "@renderer/i18n";
-import { battleStore } from "@renderer/store/battle.store";
+import { battleLogic } from "@renderer/logic/battle";
 import { brandingLogic } from "@renderer/logic/branding";
 
 const { t } = useTypedI18n();

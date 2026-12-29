@@ -41,6 +41,8 @@ const ui = {
     gameDownloadFailed: vi.fn(),
     gameLaunchFailed: vi.fn(),
     mapDownloadFailed: vi.fn(),
+    botOptionsNotApplied: vi.fn(),
+    battleContentRequired: vi.fn(),
 };
 
 function emitUserSelf(matchmaking: PrivateUser["matchmaking"]) {

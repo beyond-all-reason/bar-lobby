@@ -15,35 +15,42 @@ vi.mock("@renderer/store/me.store", () => ({
     me: reactive({ userId: "1", username: "Player", battleRoomState: {} }),
     meActions: { setBattleRoomState: vi.fn(), clearBattleTeam: vi.fn() },
 }));
-vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert: vi.fn() } }));
 
+import { battleLogic } from "@renderer/logic/battle";
 import { battleActions, battleStore } from "@renderer/store/battle.store";
 
 const ai = (shortName: string) => ({ name: shortName, shortName, description: "" });
 
 describe("battle bot actions", () => {
     beforeEach(() => {
-        battleStore.me = { id: "host" } as Player;
-        battleStore.teams = [{ participants: [] }, { participants: [] }];
+        battleActions.replaceBattle({
+            title: "Battle",
+            isOnline: false,
+            battleOptions: battleStore.battleOptions,
+            me: { id: "host" } as Player,
+            teams: [{ participants: [] }, { participants: [] }],
+            spectators: [],
+            started: false,
+        });
     });
 
     it("gives a new regular bot the Armada faction", () => {
-        battleActions.addBot(ai("BARb"), "0");
+        battleLogic.addBot(ai("BARb"), "0");
 
         expect((battleStore.teams[0].participants[0] as Bot).faction).toBe(Faction.Armada);
     });
 
     it("leaves the faction of a Raptors bot unset", () => {
-        battleActions.addBot(ai(RAPTORS_AI), "0");
+        battleLogic.addBot(ai(RAPTORS_AI), "0");
 
         expect((battleStore.teams[0].participants[0] as Bot).faction).toBeUndefined();
     });
 
     it("updates the faction of a bot on a later team", () => {
-        battleActions.addBot(ai("BARb"), "1");
+        battleLogic.addBot(ai("BARb"), "1");
         const bot = battleStore.teams[1].participants[0] as Bot;
 
-        battleActions.updateBotFaction({ ...bot }, Faction.Cortex);
+        battleLogic.updateBotFaction({ ...bot }, Faction.Cortex);
 
         expect(bot.faction).toBe(Faction.Cortex);
     });
