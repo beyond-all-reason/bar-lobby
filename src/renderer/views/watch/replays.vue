@@ -161,7 +161,8 @@ import { useDexieLiveQueryWithDeps } from "@renderer/composables/useDexieLiveQue
 import ReplayPreview from "@renderer/components/battle/ReplayPreview.vue";
 import DownloadContentButton from "@renderer/components/controls/DownloadContentButton.vue";
 import { GameStatus, gameStore, watchReplay } from "@renderer/store/game.store";
-import { replaysStore, acknowledgeReplay } from "@renderer/store/replays.store";
+import { acknowledgeReplay } from "@renderer/logic/replays";
+import { replaysStore } from "@renderer/store/replays.store";
 import { MapDownloadData } from "@main/content/maps/map-data";
 import { Icon } from "@iconify/vue";
 import folder from "@iconify-icons/mdi/folder";
