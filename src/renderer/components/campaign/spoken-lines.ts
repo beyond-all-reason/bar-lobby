@@ -61,6 +61,10 @@ export function useSpokenLines(lines: MaybeRefOrGetter<readonly SpokenLine[] | u
         heard,
         /** Which line is being said, from 0. */
         at,
+        /** To the next line, if there is one: the last line stays. */
+        nextUnlessLast() {
+            step.value = Math.min(at.value + 1, all.value.length - 1);
+        },
         /** The conversation has been said to its end, or skipped. */
         over: readonly(over),
         /** To the next line. Past the last line the conversation is over: false then, and nothing more is said. */
