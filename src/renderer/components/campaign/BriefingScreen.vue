@@ -165,12 +165,13 @@ watch(
     () => conversation.restart()
 );
 // The line's sound bite plays while the line is on show, and stops with it. Heard to its end, the next line
-// follows, unless the log is open.
+// follows, once the log is closed if it is open.
 const controls = ref<InstanceType<typeof ConversationControls>>();
 useSoundBite(
     () => spoken.value?.soundUrl,
     () => conversation.at.value,
-    () => !controls.value?.logOpen && conversation.nextUnlessLast()
+    () => conversation.nextUnlessLast(),
+    () => controls.value?.logOpen
 );
 
 const objectives = computed(() => (briefing.value?.objectives ?? []).map((text) => ({ text })));

@@ -174,7 +174,7 @@ describe("the briefing's conversation", () => {
         expect(screen.findAll(".ui-speaker .other").map((other) => other.classes().includes("is-speaking"))).toEqual([false, false, true]);
     });
 
-    it("shows the next line by itself a moment after a sound ends, but not with the log open or once the player has moved on", async () => {
+    it("shows the next line by itself a moment after a sound ends, waiting for an open log to close, but not once the player has moved on", async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         onTestFinished(() => void vi.useRealTimers());
         withPack((mission) => {
@@ -191,8 +191,9 @@ describe("the briefing's conversation", () => {
         await heardOut();
         expect(speaker(screen)).toEqual(COMMANDER);
 
+        // The sound ends once: closing the log is what lets the next line come.
         await press("L");
-        await heardOut();
+        await vi.runAllTimersAsync();
         expect(speaker(screen)).toEqual(SCOUT);
 
         // Moved on during the pause: the pause is over with the line.
@@ -457,6 +458,22 @@ describe("the debrief's conversation", () => {
 
         await press("Space");
         expect(campaignFlow.step).toBe("results");
+    });
+
+    it("shows the next line by itself after a sound that ended with the log open, once the log is closed", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        onTestFinished(() => void vi.useRealTimers());
+        onShow("mission01", "debrief", "victory");
+        const screen = show(DebriefScreen);
+
+        await press("L");
+        sound.play.mock.lastCall![1]();
+        await vi.runAllTimersAsync();
+        expect(speaker(screen)).toEqual(WON);
+
+        await press("L");
+        await vi.runAllTimersAsync();
+        expect(speaker(screen)).toEqual(CLEAR);
     });
 
     it("counts Space once when the click-anywhere button has the focus", async () => {

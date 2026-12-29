@@ -91,12 +91,13 @@ const debrief = computed(() => presentation.value?.debrief);
 const conversation = useSpokenLines(() => props.lines ?? debrief.value?.lines);
 const { said, spoken, heard } = conversation;
 // The line's sound bite plays while the line is on show, and stops with it. Heard to its end, the next line
-// follows, unless the log is open.
+// follows, once the log is closed if it is open.
 const controls = ref<InstanceType<typeof ConversationControls>>();
 useSoundBite(
     () => spoken.value?.soundUrl,
     () => conversation.at.value,
-    () => !controls.value?.logOpen && conversation.nextUnlessLast()
+    () => conversation.nextUnlessLast(),
+    () => controls.value?.logOpen
 );
 
 // The picture at the bottom left: the one that goes with the line being said, or else the pack's battle report
