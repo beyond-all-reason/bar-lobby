@@ -5,7 +5,8 @@
 import { teamGameApi } from "@renderer/api/team-game";
 import type { TranslationKey } from "@renderer/i18n";
 import { fromMain } from "@renderer/logic/from-main";
-import { gameStore, refreshGameStore } from "@renderer/store/game.store";
+import { refreshGame, selectGameVersion } from "@renderer/logic/game";
+import { gameStore } from "@renderer/store/game.store";
 import { teamGameActions, teamGameStore } from "@renderer/store/team-game.store";
 import type { TeamGameEditor, TeamGameFailure, TeamGameStep } from "@shared/team-game";
 
@@ -49,11 +50,11 @@ async function update() {
         // happened, so a failed refresh is only logged.
         const selected = gameStore.selectedGameVersion;
         try {
-            await refreshGameStore();
-            if (selected) gameStore.selectedGameVersion = gameStore.availableGameVersions.get(selected.gameVersion) ?? gameStore.selectedGameVersion;
+            await refreshGame();
+            if (selected) selectGameVersion(gameStore.availableGameVersions.get(selected.gameVersion) ?? gameStore.selectedGameVersion);
         } catch (err) {
             console.error("Failed to refresh games after the team game update:", err);
-            gameStore.selectedGameVersion = selected;
+            selectGameVersion(selected);
         }
     } finally {
         stopProgress();
