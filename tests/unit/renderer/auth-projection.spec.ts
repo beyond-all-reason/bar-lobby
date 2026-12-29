@@ -5,10 +5,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { LegalDocument } from "@shared/legal";
 
 const settings = vi.hoisted(() => ({ devMode: true, loginAutomatically: true }));
+const features = vi.hoisted(() => ({ steamApi: false }));
 
 vi.mock("@renderer/store/settings.store", () => ({ settingsStore: settings }));
+vi.mock("@renderer/store/infos.store", () => ({ infosStore: { features } }));
 vi.mock("@renderer/router", () => ({ router: { push: vi.fn() } }));
 
 vi.mock("@renderer/store/users.store", () => ({
@@ -43,6 +46,7 @@ beforeEach(() => {
     onAuthChanged = undefined;
     settings.devMode = true;
     settings.loginAutomatically = true;
+    features.steamApi = false;
 
     windowAuth.getState.mockResolvedValue({ authenticated: false });
     windowAuth.hasCredentials.mockResolvedValue(false);
@@ -65,8 +69,13 @@ beforeEach(() => {
     });
 });
 
-async function loadStores() {
+const unaccepted: LegalDocument = { id: "tos", version: "2", texts: { en: "Terms" } };
+
+async function loadStores(documents: LegalDocument[] = []) {
     vi.resetModules();
+
+    const { legalActions } = await import("@renderer/store/legal.store");
+    legalActions.loaded(documents);
 
     const { me } = await import("@renderer/store/me.store");
     const { initMeLogic } = await import("@renderer/logic/me");
@@ -144,6 +153,41 @@ describe("renderer auth projection", () => {
         expect(connectionStore.isAuthenticated).toBe(true);
     });
 
+    it("stays offline while a document is unaccepted, and restores the session once it is", async () => {
+        const session = { authenticated: false };
+        windowAuth.hasCredentials.mockResolvedValue(true);
+        windowAuth.getState.mockImplementation(async () => ({ authenticated: session.authenticated }));
+        windowAuth.login.mockImplementation(async () => {
+            session.authenticated = true;
+            return { steps: [] };
+        });
+
+        const { connectionLogic, start } = await loadStores([unaccepted]);
+        await start();
+        expect(windowAuth.login).not.toHaveBeenCalled();
+
+        const { legalActions } = await import("@renderer/store/legal.store");
+        legalActions.loaded([{ ...unaccepted, acceptedVersion: "2" }]);
+        await connectionLogic.restoreSkippedSession();
+
+        expect(windowAuth.login).toHaveBeenCalledWith(false);
+        expect(window.tachyon.connect).toHaveBeenCalled();
+    });
+
+    it.each(["login", "goOnline"] as const)("asks for what is unaccepted before %s reaches the server", async (action) => {
+        const { connectionLogic } = await loadStores([unaccepted]);
+        const { legalLogic, OnlineDocumentsDeclinedError } = await import("@renderer/logic/legal");
+        const { legalStore } = await import("@renderer/store/legal.store");
+
+        const online = connectionLogic[action]();
+        expect(legalStore.askingForOnline).toBe(true);
+        legalLogic.declineForOnline();
+
+        await expect(online).rejects.toBeInstanceOf(OnlineDocumentsDeclinedError);
+        expect(windowAuth.login).not.toHaveBeenCalled();
+        expect(window.tachyon.connect).not.toHaveBeenCalled();
+    });
+
     it("does not touch the session outside dev mode", async () => {
         settings.devMode = false;
         windowAuth.hasCredentials.mockResolvedValue(true);
@@ -153,6 +197,19 @@ describe("renderer auth projection", () => {
 
         expect(windowAuth.login).not.toHaveBeenCalled();
         expect(window.tachyon.connect).not.toHaveBeenCalled();
+    });
+
+    it("signs Steam players in outside dev mode too, once they have accepted the documents", async () => {
+        settings.devMode = false;
+        features.steamApi = true;
+        windowAuth.hasCredentials.mockResolvedValue(true);
+        windowAuth.login.mockResolvedValue({ steps: [] });
+
+        await (await loadStores([unaccepted])).start();
+        expect(windowAuth.login).not.toHaveBeenCalled();
+
+        await (await loadStores([{ ...unaccepted, acceptedVersion: "2" }])).start();
+        expect(windowAuth.login).toHaveBeenCalledWith(false);
     });
 
     it("honours the automatic login setting", async () => {

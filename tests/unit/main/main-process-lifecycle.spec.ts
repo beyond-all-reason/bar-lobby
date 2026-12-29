@@ -23,6 +23,7 @@ describe("Main Process Lifecycle", () => {
             getSettings: vi.fn().mockReturnValue({ assetsPath: "", lobbyServerOverride: "", customServerList: [] }),
             updateSettings: vi.fn().mockResolvedValue(undefined),
         },
+        legalService: { init: vi.fn().mockResolvedValue(undefined), registerIpcHandlers: vi.fn() },
         customLobbiesService: {
             init: vi.fn().mockResolvedValue(undefined),
             registerIpcHandlers: vi.fn(),
@@ -205,6 +206,7 @@ describe("Main Process Lifecycle", () => {
         vi.doMock("@main/content/content-api", () => ({ contentAPI: mockServices.contentAPI }));
         vi.doMock("@main/game/game", () => ({ gameAPI: {} }));
         vi.doMock("@main/services/settings.service", () => ({ settingsService: mockServices.settingsService }));
+        vi.doMock("@main/services/legal.service", () => ({ legalService: mockServices.legalService }));
         vi.doMock("@main/services/custom-lobbies.service", () => ({ customLobbiesService: mockServices.customLobbiesService }));
         vi.doMock("@main/services/info.service", () => ({ infoService: mockServices.infoService }));
         vi.doMock("@main/services/log.service", () => ({ logService: mockServices.logService }));
