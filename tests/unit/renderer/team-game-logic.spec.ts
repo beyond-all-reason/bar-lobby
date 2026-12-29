@@ -4,20 +4,24 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-const { api, gameStore, refreshGameStore } = vi.hoisted(() => {
+const { api, gameStore, refreshGame, selectGameVersion } = vi.hoisted(() => {
     const gameStore = { selectedGameVersion: undefined as { gameVersion: string } | undefined, availableGameVersions: new Map<string, { gameVersion: string }>() };
     return {
         api: { getStatus: vi.fn(), update: vi.fn(), onProgress: vi.fn(() => () => {}) },
         gameStore,
         // Like the real refresh: lists the games again and picks the default.
-        refreshGameStore: vi.fn(async () => {
+        refreshGame: vi.fn(async () => {
             for (const name of ["BAR-team.sdd", "Other.sdd"]) gameStore.availableGameVersions.set(name, { gameVersion: name });
             gameStore.selectedGameVersion = gameStore.availableGameVersions.get("BAR-team.sdd");
+        }),
+        selectGameVersion: vi.fn((version?: { gameVersion: string }) => {
+            gameStore.selectedGameVersion = version;
         }),
     };
 });
 vi.mock("@renderer/api/team-game", () => ({ teamGameApi: api }));
-vi.mock("@renderer/store/game.store", () => ({ gameStore, refreshGameStore }));
+vi.mock("@renderer/store/game.store", () => ({ gameStore }));
+vi.mock("@renderer/logic/game", () => ({ refreshGame, selectGameVersion }));
 
 const { teamGameLogic } = await import("@renderer/logic/team-game");
 const { teamGameStore } = await import("@renderer/store/team-game.store");
@@ -38,7 +42,7 @@ describe("teamGameLogic.update", () => {
         const other = { gameVersion: "Other.sdd" };
         gameStore.selectedGameVersion = other;
         api.update.mockResolvedValue({ status: "success", data: { status: { present: true } } });
-        refreshGameStore.mockImplementationOnce(async () => {
+        refreshGame.mockImplementationOnce(async () => {
             gameStore.availableGameVersions.clear();
             gameStore.selectedGameVersion = undefined;
             throw new Error("refresh failed");

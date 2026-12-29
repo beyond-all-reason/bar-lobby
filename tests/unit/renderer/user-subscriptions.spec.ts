@@ -29,6 +29,11 @@ const ui = {
     userSubscribeFailed: vi.fn(),
     userUnsubscribeFailed: vi.fn(),
     friendListFailed: vi.fn(),
+    contentDownloadFailed: vi.fn(),
+    contentRemovalFailed: vi.fn(),
+    gameDownloadFailed: vi.fn(),
+    gameLaunchFailed: vi.fn(),
+    mapDownloadFailed: vi.fn(),
 };
 const list = Symbol("test");
 

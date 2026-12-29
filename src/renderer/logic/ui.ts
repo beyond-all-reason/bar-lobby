@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: MIT
 
+export type GameLaunchAction = "startBattle" | "launchScript" | "watchReplay";
+
 // One-off moments logic reports to the screen, named for what happened. Presentation decides what each looks like.
 export interface Ui {
     matchWaiting(): void;
@@ -10,6 +12,11 @@ export interface Ui {
     userSubscribeFailed(): void;
     userUnsubscribeFailed(): void;
     friendListFailed(): void;
+    contentDownloadFailed(): void;
+    contentRemovalFailed(): void;
+    gameDownloadFailed(): void;
+    gameLaunchFailed(action: GameLaunchAction): void;
+    mapDownloadFailed(): void;
 }
 
 let implementation: Ui | undefined;
@@ -33,4 +40,9 @@ export const ui: Ui = {
     userSubscribeFailed: () => provided()?.userSubscribeFailed(),
     userUnsubscribeFailed: () => provided()?.userUnsubscribeFailed(),
     friendListFailed: () => provided()?.friendListFailed(),
+    contentDownloadFailed: () => provided()?.contentDownloadFailed(),
+    contentRemovalFailed: () => provided()?.contentRemovalFailed(),
+    gameDownloadFailed: () => provided()?.gameDownloadFailed(),
+    gameLaunchFailed: (action) => provided()?.gameLaunchFailed(action),
+    mapDownloadFailed: () => provided()?.mapDownloadFailed(),
 };

@@ -20,8 +20,6 @@ const { liveStore, nonLiveStore, liveBulkPut, nonLiveBulkPut, fetchAllMaps, tran
     return { liveStore, nonLiveStore, liveBulkPut, nonLiveBulkPut, fetchAllMaps, transaction };
 });
 
-vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert: vi.fn() } }));
-vi.mock("@renderer/store/contents.store", () => ({ onContentSettled: vi.fn() }));
 vi.mock("@renderer/store/db", () => ({
     db: {
         transaction,
@@ -47,7 +45,8 @@ vi.stubGlobal(
 );
 
 import { db } from "@renderer/store/db";
-import { mapsStore, syncMapsMetadata } from "@renderer/store/maps.store";
+import { syncMapsMetadata } from "@renderer/logic/maps";
+import { mapsActions, mapsStore } from "@renderer/store/maps.store";
 
 function makeMap(springName: string, overrides: Partial<MapData> = {}): MapData {
     return {
@@ -80,7 +79,7 @@ describe("syncMapsMetadata", () => {
         nonLiveBulkPut.mockClear();
         fetchAllMaps.mockReset();
         transaction.mockClear();
-        mapsStore.availableMapNames = new Set();
+        mapsActions.setAvailable(new Set());
     });
 
     it("writes both tables in one read-write transaction", async () => {

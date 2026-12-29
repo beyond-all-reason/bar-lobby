@@ -10,7 +10,6 @@ const { listAvailableVersions } = vi.hoisted(() => ({
 }));
 const infos = vi.hoisted(() => ({ current: undefined as { installDefaults: { engine?: string; game?: string } | undefined } | undefined }));
 
-vi.mock("@renderer/store/contents.store", () => ({ onContentSettled: vi.fn() }));
 vi.mock("@renderer/store/config.store", () => ({ configStore: { defaultEngineVersion: "2026.07.04" } }));
 vi.mock("@renderer/store/infos.store", async () => {
     const { reactive: vueReactive } = await import("vue");

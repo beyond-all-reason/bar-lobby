@@ -10,12 +10,11 @@ const { getInstalledVersions, infos } = vi.hoisted(() => ({
     infos: { installDefaults: undefined as { engine?: string; game?: string } | undefined },
 }));
 
-vi.mock("@renderer/api/notifications", () => ({ notificationsApi: { alert: vi.fn() } }));
-vi.mock("@renderer/store/contents.store", () => ({ onContentSettled: vi.fn() }));
 vi.mock("@renderer/store/infos.store", () => ({ infosStore: infos }));
 vi.stubGlobal("window", Object.assign(window, { game: { getInstalledVersions } }));
 
-import { gameStore, refreshGameStore } from "@renderer/store/game.store";
+import { refreshGame, selectGameVersion } from "@renderer/logic/game";
+import { gameStore } from "@renderer/store/game.store";
 
 const FIRST = "Beyond All Reason test-1-abc";
 const LAST = "Beyond All Reason test-2-def";
@@ -32,7 +31,7 @@ describe("game version selection", () => {
     it("selects the last installed version when the install names no default", async () => {
         installed(FIRST, LAST);
 
-        await refreshGameStore();
+        await refreshGame();
 
         expect(gameStore.selectedGameVersion?.gameVersion).toBe(LAST);
     });
@@ -41,7 +40,7 @@ describe("game version selection", () => {
         infos.installDefaults = { game: FIRST };
         installed(FIRST, LAST);
 
-        await refreshGameStore();
+        await refreshGame();
 
         expect(gameStore.selectedGameVersion?.gameVersion).toBe(FIRST);
     });
@@ -50,8 +49,31 @@ describe("game version selection", () => {
         infos.installDefaults = { game: "Beyond All Reason test-3-ghi" };
         installed(FIRST, LAST);
 
-        await refreshGameStore();
+        await refreshGame();
 
         expect(gameStore.selectedGameVersion?.gameVersion).toBe(LAST);
+    });
+
+    it("keeps the last entry when duplicate gameVersion ids are returned", async () => {
+        infos.installDefaults = { game: FIRST };
+        const older = { gameVersion: FIRST, luaOptionSections: [], gameMod: "older" } as unknown as GameVersion;
+        const newer = { gameVersion: FIRST, luaOptionSections: [], gameMod: "newer" } as unknown as GameVersion;
+        getInstalledVersions.mockResolvedValue([older, newer]);
+
+        await refreshGame();
+
+        expect(gameStore.selectedGameVersion).toStrictEqual(newer);
+    });
+
+    it("selects a version by name or GameVersion object", async () => {
+        installed(FIRST, LAST);
+        await refreshGame();
+
+        selectGameVersion(FIRST);
+        expect(gameStore.selectedGameVersion?.gameVersion).toBe(FIRST);
+
+        const lastObj = gameStore.availableGameVersions.get(LAST);
+        selectGameVersion(lastObj);
+        expect(gameStore.selectedGameVersion).toBe(lastObj);
     });
 });

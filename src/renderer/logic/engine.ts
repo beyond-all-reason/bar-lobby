@@ -4,7 +4,7 @@
 
 import type { EngineVersion } from "@main/content/engine/engine-version";
 import { engineApi } from "@renderer/api/engine";
-import { onContentSettled } from "@renderer/store/contents.store";
+import { contentApi } from "@renderer/api/content";
 import { defaultEngineInstalled, defaultEngineVersion, enginesActions, enginesStore, installedEngineVersions } from "@renderer/store/engine.store";
 
 let requestedEngineVersion: string | undefined;
@@ -36,7 +36,7 @@ export async function initEnginesLogic() {
         return;
     }
 
-    onContentSettled(async (refs) => {
+    contentApi.onSettled(async (refs) => {
         if (refs.some((ref) => ref.type === "engine")) {
             await refreshEngines().catch(() => {
                 // engineApi.listAvailableVersions already logs the IPC failure.

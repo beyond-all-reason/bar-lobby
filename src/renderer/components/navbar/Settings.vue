@@ -228,13 +228,14 @@ import { accountLinkLogic } from "@renderer/logic/account-link";
 import type { LinkStatus } from "@shared/auth";
 import { settingsStore } from "@renderer/store/settings.store";
 import { MIN_WINDOW_SIZE, SUPPORTED_ASPECT_RATIOS, WINDOW_HEIGHT_STEPS } from "@main/config/window";
+import { setPathChanging } from "@renderer/logic/contents";
 import { contentsStore } from "@renderer/store/contents.store";
 import { infosStore } from "@renderer/store/infos.store";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
 import { isUnsettled } from "@main/content/content-state";
 import { refreshEngines } from "@renderer/logic/engine";
-import { refreshGameStore } from "@renderer/store/game.store";
-import { refreshMapsStore } from "@renderer/store/maps.store";
+import { refreshGame } from "@renderer/logic/game";
+import { refreshMaps } from "@renderer/logic/maps";
 import { isUploadingLogs, uploadLogs } from "@renderer/utils/log";
 import { type TranslationKey, useTypedI18n } from "@renderer/i18n";
 import language from "@iconify-icons/mdi/language";
@@ -320,7 +321,7 @@ async function browseForNewAssetsPath() {
 async function applyPathChange() {
     if (!pendingAssetsPath.value) return;
     pathError.value = "";
-    contentsStore.isPathChanging = true;
+    setPathChanging(true);
     try {
         try {
             if (changeMode.value === "change-only") {
@@ -342,7 +343,7 @@ async function applyPathChange() {
         pendingAssetsPath.value = null;
         // The change has already happened, so a failed refresh must not be reported as a failed change.
         try {
-            await Promise.all([refreshEngines(), refreshGameStore(), refreshMapsStore()]);
+            await Promise.all([refreshEngines(), refreshGame(), refreshMaps()]);
         } catch (err) {
             console.error("Failed to refresh content after changing the assets path:", err);
         }
@@ -350,7 +351,7 @@ async function applyPathChange() {
     } finally {
         isTransferring.value = false;
         isChanging.value = false;
-        contentsStore.isPathChanging = false;
+        setPathChanging(false);
     }
 }
 

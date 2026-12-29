@@ -56,13 +56,14 @@ import { fontFiles } from "@renderer/assets/assetFiles";
 import { brandingLogic } from "@renderer/logic/branding";
 import { currentBackground } from "@renderer/logic/background";
 import { themeLogic } from "@renderer/logic/theme";
-import { fetchMissingMapImages, initMapsStore, syncMapsMetadata } from "@renderer/store/maps.store";
+import { fetchMissingMapImages, initMapsLogic, syncMapsMetadata } from "@renderer/logic/maps";
 import { initReplaysLogic } from "@renderer/logic/replays";
 import { db, initDb } from "@renderer/store/db";
 import { configStore } from "@renderer/store/config.store";
 import { initBattleStore } from "@renderer/store/battle.store";
 import { defaultEngineInstalled, installedEngineVersions } from "@renderer/store/engine.store";
-import { downloadGame, gameStore } from "@renderer/store/game.store";
+import { downloadGame } from "@renderer/logic/game";
+import { gameStore } from "@renderer/store/game.store";
 import { contentsStore } from "@renderer/store/contents.store";
 import { isInProgress } from "@main/content/content-state";
 import { useDownloadProgress } from "@renderer/composables/useDownloadProgress";
@@ -270,7 +271,7 @@ type PreloadStep = [TranslationKey, () => Promise<unknown>];
 const preloadFonts: PreloadStep = ["lobby.components.misc.preloader.loadingFonts", loadAllFonts];
 const preloadSteps: PreloadStep[] = [
     ["lobby.components.misc.preloader.initializingIndexDB", initDb],
-    ["lobby.components.misc.preloader.initializingMaps", initMapsStore],
+    ["lobby.components.misc.preloader.initializingMaps", initMapsLogic],
     ["lobby.components.misc.preloader.initializingReplays", initReplaysLogic],
 ];
 
