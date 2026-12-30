@@ -2459,6 +2459,7 @@
                 "deleteSingleplayerSaves": "Delete all singleplayer saved data",
                 "deleteSingleplayerSavesTitle": "Delete all singleplayer saved data?",
                 "deleteSingleplayerSavesBody": "This deletes your progress and saved values in every campaign, scenario and tutorial, official and custom. It cannot be undone.",
+                "deleteSingleplayerSavesCloud": "If Steam Cloud is on, this also deletes them from your other computers.",
                 "deleteSingleplayerSavesConfirm": "Delete all",
                 "singleplayerSavesDeleted": "Singleplayer saved data deleted.",
                 "resetSettingsLabel": "Client settings",

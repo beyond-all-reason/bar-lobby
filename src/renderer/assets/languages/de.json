@@ -2482,6 +2482,7 @@
                 "deleteSingleplayerSaves": null,
                 "deleteSingleplayerSavesTitle": null,
                 "deleteSingleplayerSavesBody": null,
+                "deleteSingleplayerSavesCloud": null,
                 "deleteSingleplayerSavesConfirm": null,
                 "singleplayerSavesDeleted": null,
                 "resetSettingsLabel": null,

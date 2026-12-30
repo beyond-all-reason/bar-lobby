@@ -187,6 +187,41 @@ describe("starting a profile", () => {
         expect(read(`saves/${STEAM_A}/settings/engine.json`)).toEqual({ values: { X: "1" } });
     });
 
+    describe("suspended missions", () => {
+        beforeEach(() => {
+            write("saves/local/missions/campaign.json", { from: "local" });
+            write("saves/local/missions/campaign.ssf", "local engine save");
+        });
+
+        const missionFiles = () => fs.readdirSync(file(`saves/${STEAM_A}/missions`)).sort();
+
+        it("copies one along with the progress it belongs to", async () => {
+            await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A });
+
+            expect(missionFiles()).toEqual(["campaign.json", "campaign.ssf"]);
+        });
+
+        it("leaves one behind when Steam Cloud delivered its item's progress, and copies the others", async () => {
+            write("saves/local/missions/scenario.json", { from: "local" });
+            write("saves/local/missions/scenario.ssf", "local engine save");
+            write(`saves/${STEAM_A}/singleplayer/campaign.json`, { progress: 5 });
+
+            await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A });
+
+            expect(missionFiles()).toEqual(["scenario.json", "scenario.ssf"]);
+            expect(fs.existsSync(file("saves/local/missions/campaign.ssf"))).toBe(true);
+        });
+
+        it("doesn't put its engine save beside a suspended mission Steam Cloud delivered", async () => {
+            write(`saves/${STEAM_A}/missions/campaign.json`, { from: "cloud" });
+
+            await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A });
+
+            expect(missionFiles()).toEqual(["campaign.json"]);
+            expect(read(`saves/${STEAM_A}/missions/campaign.json`)).toEqual({ from: "cloud" });
+        });
+    });
+
     it("starts from the defaults, and says so, when the local profile is new", async () => {
         fs.rmSync(file("config"), { recursive: true });
         fs.rmSync(file("saves"), { recursive: true });

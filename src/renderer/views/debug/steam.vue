@@ -19,6 +19,11 @@ SPDX-License-Identifier: MIT
                     <div>App ID: {{ status.appId }}</div>
                     <div>SteamID: {{ status.steamId }}</div>
                     <div>Persona name: {{ status.personaName }}</div>
+                    <div v-if="'error' in status.cloud">Steam Cloud: could not read: {{ status.cloud.error }}</div>
+                    <template v-else>
+                        <div>Steam Cloud for the account: {{ status.cloud.account ? "on" : "off" }}</div>
+                        <div>Steam Cloud for this game: {{ status.cloud.app ? "on" : "off" }}</div>
+                    </template>
                 </template>
                 <div v-else>Unavailable: {{ status.reason }}</div>
             </template>

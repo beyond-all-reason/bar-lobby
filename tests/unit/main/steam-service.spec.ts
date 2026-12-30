@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
@@ -12,6 +13,7 @@ const mocks = vi.hoisted(() => {
         getStatus: vi.fn(() => ({ initialized: true, appId: 480, steamId: "76561197960287930" })),
         friends: { getPersonaName: vi.fn(() => "Commander") },
         user: { getAuthTicketForWebApi: vi.fn(), cancelAuthTicket: vi.fn() },
+        cloud: { isCloudEnabledForAccount: vi.fn(() => true), isCloudEnabledForApp: vi.fn(() => true) },
     };
     const SteamLogger = { setLogger: vi.fn(), setDebug: vi.fn() };
 
@@ -22,9 +24,26 @@ const mocks = vi.hoisted(() => {
         handlers: new Map<string, (...args: unknown[]) => unknown>(),
         log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
         devMode: true,
+        isPackaged: false,
+        statePath: "",
     };
 });
 
+const SYNCED_PATH = path.resolve("/roaming/BeyondAllReason");
+
+vi.mock("electron", () => ({
+    app: {
+        get isPackaged() {
+            return mocks.isPackaged;
+        },
+    },
+}));
+vi.mock("@main/config/app", () => ({
+    get STATE_PATH() {
+        return mocks.statePath;
+    },
+    getSteamCloudStatePath: () => SYNCED_PATH,
+}));
 vi.mock("@main/steam/steam-loader", () => ({ loadSteamworks: mocks.loadSteamworks }));
 vi.mock("@main/utils/logger", () => ({ logger: () => mocks.log }));
 vi.mock("@main/services/settings.service", () => ({ settingsService: { getSettings: () => ({ devMode: mocks.devMode }) } }));
@@ -43,6 +62,8 @@ describe("steamService", () => {
         vi.useFakeTimers();
         vi.stubEnv("SteamAppId", "480");
         mocks.devMode = true;
+        mocks.isPackaged = false;
+        mocks.statePath = SYNCED_PATH;
         mocks.handlers.clear();
         mocks.loadSteamworks.mockReturnValue({ status: "loaded", module: { SteamLogger: mocks.SteamLogger }, steam: mocks.steam, libraryPath: "/sdk/steam_api64.dll" });
         mocks.steam.init.mockReturnValue(true);
@@ -136,7 +157,7 @@ describe("steamService", () => {
         steamService.init();
 
         expect(mocks.steam.init).toHaveBeenCalledWith({ appId: 480 });
-        expect(steamService.getStatus()).toEqual({ sdkVersion: "1.64", available: true, appId: 480, steamId: "76561197960287930", personaName: "Commander" });
+        expect(steamService.getStatus()).toEqual({ sdkVersion: "1.64", available: true, appId: 480, steamId: "76561197960287930", personaName: "Commander", cloud: { account: true, app: true } });
         vi.advanceTimersByTime(STEAM_CALLBACK_INTERVAL_MS * 3);
         expect(mocks.steam.runCallbacks).toHaveBeenCalledTimes(3);
     });
@@ -160,6 +181,51 @@ describe("steamService", () => {
 
         expect(mocks.log.warn).toHaveBeenCalledWith("[Steamworks] something odd");
         expect(mocks.SteamLogger.setDebug).toHaveBeenCalledWith(true);
+    });
+
+    describe("Steam Cloud", () => {
+        const warnings = () => mocks.log.warn.mock.calls.map(([text]) => text);
+
+        it("reports and logs whether it is on, and reports a later change", async () => {
+            mocks.steam.cloud.isCloudEnabledForApp.mockReturnValueOnce(false);
+            const { steamService } = await importWith("steam");
+            steamService.init();
+
+            expect(mocks.log.info).toHaveBeenCalledWith("Steam Cloud is on for the account and off for the game");
+            expect(steamService.getStatus()).toMatchObject({ cloud: { account: true, app: true } });
+        });
+
+        it("still starts Steam when it can't be read", async () => {
+            mocks.steam.cloud.isCloudEnabledForAccount.mockImplementation(() => {
+                throw new Error("no remote storage interface");
+            });
+            const { steamService } = await importWith("steam");
+            steamService.init();
+
+            expect(steamService.getStatus()).toMatchObject({ available: true, cloud: { error: "no remote storage interface" } });
+            expect(warnings()).toEqual([expect.stringContaining("no remote storage interface")]);
+            mocks.steam.cloud.isCloudEnabledForAccount.mockImplementation(() => true);
+        });
+
+        it("warns when a packaged client keeps its files where Steam doesn't sync", async () => {
+            mocks.isPackaged = true;
+            mocks.statePath = path.resolve("/elsewhere/BeyondAllReason");
+            (await importWith("steam")).steamService.init();
+
+            expect(warnings()).toEqual([expect.stringContaining(mocks.statePath)]);
+        });
+
+        it.each([
+            ["a packaged client in the synced place", "steam", true, SYNCED_PATH],
+            ["a development build", "steam", false, path.resolve("/checkout/state")],
+            ["the standalone edition", "standalone", true, path.resolve("/elsewhere")],
+        ] as const)("doesn't warn about the place for %s", async (_case, edition, isPackaged, statePath) => {
+            mocks.isPackaged = isPackaged;
+            mocks.statePath = statePath;
+            (await importWith(edition)).steamService.init();
+
+            expect(warnings()).toEqual([]);
+        });
     });
 
     describe("the Web API ticket check", () => {
