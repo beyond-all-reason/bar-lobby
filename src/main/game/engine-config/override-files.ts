@@ -6,15 +6,14 @@
 // Read as campaign saves are: a file written by a newer client, or one that can't be read or doesn't validate
 // (perhaps only half synced), is left alone, never reset, and nothing is written over it.
 
-import fs from "node:fs/promises";
-import Ajv2020, { type ValidateFunction } from "ajv/dist/2020";
+import type { ValidateFunction } from "ajv/dist/2020";
 import { AppliedSnapshot, ENGINE_SETTINGS_FORMAT_VERSION, EngineSettingsFile, type EngineSettingValues } from "@shared/engine-settings/engine-settings";
+import { compileVersioned, readVersionedJson } from "@main/json/versioned-json";
 import { queued } from "@main/utils/file-queue";
 import { writeFileAtomic } from "@main/utils/atomic-write";
 
-const ajv = new Ajv2020({ strict: true, allErrors: true });
-const validateSettingsFile = ajv.compile<EngineSettingsFile>(EngineSettingsFile);
-const validateSnapshot = ajv.compile<AppliedSnapshot>(AppliedSnapshot);
+const validateSettingsFile = compileVersioned<EngineSettingsFile>(EngineSettingsFile);
+const validateSnapshot = compileVersioned<AppliedSnapshot>(AppliedSnapshot);
 
 export class UnusableSettingsFileError extends Error {
     constructor(filePath: string, problem: string) {
@@ -23,33 +22,7 @@ export class UnusableSettingsFileError extends Error {
     }
 }
 
-type ReadJson<T> = { value: T } | { missing: true } | { problem: string };
-
-async function readJson<T>(filePath: string, validate: ValidateFunction<T>): Promise<ReadJson<T>> {
-    let text: string;
-    try {
-        text = await fs.readFile(filePath, "utf8");
-    } catch (err) {
-        return (err as NodeJS.ErrnoException).code === "ENOENT" ? { missing: true } : { problem: `Cannot be read: ${err instanceof Error ? err.message : String(err)}` };
-    }
-
-    let value: unknown;
-    try {
-        value = JSON.parse(text);
-    } catch (err) {
-        return { problem: `Not valid JSON: ${err instanceof Error ? err.message : String(err)}` };
-    }
-
-    const formatVersion = (value as { formatVersion?: unknown } | null)?.formatVersion;
-    if (typeof formatVersion === "number" && formatVersion > ENGINE_SETTINGS_FORMAT_VERSION) {
-        return { problem: `Written by a newer client: format version ${formatVersion}, and this client supports up to ${ENGINE_SETTINGS_FORMAT_VERSION}` };
-    }
-    if (!validate(value)) {
-        return { problem: ajv.errorsText(validate.errors) };
-    }
-
-    return { value };
-}
+const readJson = <T>(filePath: string, validate: ValidateFunction<T>) => readVersionedJson(filePath, validate, ENGINE_SETTINGS_FORMAT_VERSION);
 
 // Keys sorted, so the same values always give the same file and a sync only sees real changes.
 function sortedValues(values: EngineSettingValues): EngineSettingValues {

@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { homedir } from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Edition, editionFeatures } from "@shared/edition";
@@ -26,7 +27,7 @@ async function loadPaths(options: { edition: Edition; platform: NodeJS.Platform;
     vi.doMock("electron", () => ({
         app: {
             isPackaged: options.isPackaged ?? true,
-            getPath: (name: string) => (name === "exe" ? exePath : ""),
+            getPath: (name: string) => ({ exe: exePath, appData })[name] ?? "",
             setPath: vi.fn(),
         },
     }));
@@ -147,6 +148,27 @@ describe("app paths", () => {
             expect(paths.ENGINE_DEFAULTS_PATH).toBe(path.join(state, "engine-config", "defaults"));
             expect(paths.ENGINE_CONFIG_VARS_PATH).toBe(path.join(state, "engine-config", "config-vars"));
             expect(paths.ENGINE_SCRATCH_PATH).toBe(path.join(state, "engine-config", "scratch"));
+        });
+    });
+
+    describe("the place Steam Cloud syncs", () => {
+        it("is the state dir on Windows, whatever moves it", async () => {
+            const paths = await loadPaths({ edition: "steam", platform: "win32" });
+            expect(paths.getSteamCloudStatePath()).toBe(paths.STATE_PATH);
+
+            process.env.BAR_STATE_PATH = path.join(root, "override-state");
+            const moved = await loadPaths({ edition: "steam", platform: "win32" });
+            expect(moved.getSteamCloudStatePath()).toBe(path.join(appData, "BeyondAllReason"));
+        });
+
+        it("is the default state dir on Linux, whatever XDG_STATE_HOME says", async () => {
+            const moved = await loadPaths({ edition: "steam", platform: "linux" });
+            expect(moved.getSteamCloudStatePath()).toBe(path.join(homedir(), ".local/state", "BeyondAllReason"));
+            expect(moved.getSteamCloudStatePath()).not.toBe(moved.STATE_PATH);
+
+            delete process.env.XDG_STATE_HOME;
+            const paths = await loadPaths({ edition: "steam", platform: "linux" });
+            expect(paths.getSteamCloudStatePath()).toBe(paths.STATE_PATH);
         });
     });
 

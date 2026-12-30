@@ -2,7 +2,10 @@
 //
 // SPDX-License-Identifier: MIT
 
+import path from "path";
 import { format } from "util";
+import { app } from "electron";
+import { getSteamCloudStatePath, STATE_PATH } from "@main/config/app";
 import { EDITION_FEATURES, STEAM_APP_ID_FROM_METADATA, STEAMWORKS_SDK_VERSION } from "@main/config/edition";
 import { settingsService } from "@main/services/settings.service";
 import { loadSteamworks, type Steamworks, type SteamworksModule } from "@main/steam/steam-loader";
@@ -10,7 +13,7 @@ import { resolveSteamAppId } from "@main/steam/steam-paths";
 import { ipcMain } from "@main/typed-ipc";
 import { logger } from "@main/utils/logger";
 import { overIpc } from "@main/utils/over-ipc";
-import type { SteamStatus, SteamTicketCheck, SteamUnavailableReason } from "@shared/steam";
+import type { SteamCloudStatus, SteamStatus, SteamTicketCheck, SteamUnavailableReason } from "@shared/steam";
 
 const log = logger("steam.service.ts");
 const libraryLog = logger("steamworks");
@@ -46,11 +49,38 @@ function unavailable(reason: SteamUnavailableReason, message: string, err?: unkn
     state = { available: false, reason };
 }
 
+// Steam syncs the folder whether or not its API works here, so this doesn't wait for that. A development build
+// keeps its state in the checkout, which is never synced.
+function warnIfNotSynced() {
+    const synced = getSteamCloudStatePath();
+    if (app.isPackaged && path.relative(synced, STATE_PATH) !== "") {
+        log.warn(`Steam Cloud syncs ${synced}, but this client keeps its files in ${STATE_PATH}, so saves and settings won't sync`);
+    }
+}
+
+function readCloudStatus(steam: Steamworks): SteamCloudStatus {
+    try {
+        return { account: steam.cloud.isCloudEnabledForAccount(), app: steam.cloud.isCloudEnabledForApp() };
+    } catch (err) {
+        return { error: err instanceof Error ? err.message : String(err) };
+    }
+}
+
+function logCloudStatus(cloud: SteamCloudStatus) {
+    if ("error" in cloud) {
+        log.warn(`Could not read whether Steam Cloud is on: ${cloud.error}`);
+    } else {
+        const onOff = (enabled: boolean) => (enabled ? "on" : "off");
+        log.info(`Steam Cloud is ${onOff(cloud.account)} for the account and ${onOff(cloud.app)} for the game`);
+    }
+}
+
 // Never fatal: without Steam the client runs as it would anywhere else.
 function init() {
     if (!EDITION_FEATURES.steamApi) {
         return;
     }
+    warnIfNotSynced();
 
     const appId = resolveSteamAppId({ env: process.env.SteamAppId, metadata: STEAM_APP_ID_FROM_METADATA });
     if (appId === undefined) {
@@ -91,6 +121,7 @@ function init() {
     callbacks.unref();
     state = { available: true, steam, appId, steamId, personaName, callbacks };
     log.info("Steam initialised");
+    logCloudStatus(readCloudStatus(steam));
 }
 
 function shutdown() {
@@ -108,7 +139,7 @@ function getStatus(): SteamStatus {
         return { sdkVersion: STEAMWORKS_SDK_VERSION, available: false, reason: state.reason };
     }
 
-    return { sdkVersion: STEAMWORKS_SDK_VERSION, available: true, appId: state.appId, steamId: state.steamId, personaName: state.personaName };
+    return { sdkVersion: STEAMWORKS_SDK_VERSION, available: true, appId: state.appId, steamId: state.steamId, personaName: state.personaName, cloud: readCloudStatus(state.steam) };
 }
 
 /**

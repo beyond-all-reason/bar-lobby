@@ -4,60 +4,101 @@
 
 import { CONFIG_PATH, getProfileConfigPath, getProfileId, LOCAL_PROFILE_ID } from "@main/config/app";
 import { FileStore } from "@main/json/file-store";
-import { deviceSettingsSchema, profileSettingsSchema, settingsSchema } from "@main/json/model/settings";
+import { deviceSettingsSchema, profileSettingsSchema, settingsSchema, syncedSettingsSchema } from "@main/json/model/settings";
+import { isSyncedKey, pickSynced, seedSyncedSettings, SyncedSettingsStore, syncedSettingsPath } from "@main/json/synced-settings";
 
 import { ipcMain } from "@main/typed-ipc";
+import { logger } from "@main/utils/logger";
 import { overIpc } from "@main/utils/over-ipc";
 import type { Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import path from "path";
 
+const log = logger("settings.service.ts");
+
 export type Settings = Static<typeof settingsSchema>;
 
 /**
  * config/settings.json holds the machine's settings, and the local profile's preferences as it always has. A
- * Steam profile keeps its preferences in a file of its own instead, and never changes the local profile's.
+ * Steam profile keeps its own in two files instead, one of them synced by Steam Cloud, and never changes the local
+ * profile's.
  */
 let deviceStore: FileStore<typeof settingsSchema>;
-let profileStore: FileStore<typeof profileSettingsSchema> | undefined;
+let steamProfile: { store: FileStore<typeof profileSettingsSchema>; synced: SyncedSettingsStore } | undefined;
 
 const isProfileKey = (key: string) => Object.hasOwn(profileSettingsSchema.properties, key);
 
 async function init() {
     deviceStore = new FileStore<typeof settingsSchema>(path.join(CONFIG_PATH, "settings.json"), settingsSchema);
     await deviceStore.init();
-    profileStore = undefined;
+    steamProfile = undefined;
     if (getProfileId() !== LOCAL_PROFILE_ID) {
-        // Set, so the renderer doesn't fill a new profile's favorites from the map database, which are the local profile's.
-        const store = new FileStore<typeof profileSettingsSchema>(path.join(getProfileConfigPath(), "settings.json"), profileSettingsSchema, {
-            ...Value.Create(profileSettingsSchema),
-            favoriteMaps: [],
-        });
+        const store = new FileStore<typeof profileSettingsSchema>(path.join(getProfileConfigPath(), "settings.json"), profileSettingsSchema);
         await store.init();
-        profileStore = store;
+        steamProfile = { store, synced: await initSynced(store) };
     }
 }
 
+/**
+ * Clients from before Steam Cloud kept the synced settings in the profile's own file. They are moved out once the
+ * synced file can be used, and one Cloud already delivered wins. Until then they serve for the session, and stay
+ * for the next run to move.
+ */
+async function initSynced(store: FileStore<typeof profileSettingsSchema>): Promise<SyncedSettingsStore> {
+    const filePath = syncedSettingsPath(getProfileId());
+    const synced = new SyncedSettingsStore(filePath);
+    const old = Object.keys(store.model).filter(isSyncedKey);
+    if (old.length === 0) {
+        await synced.init();
+
+        return synced;
+    }
+
+    const oldValues = pickSynced(store.model);
+    try {
+        await seedSyncedSettings(filePath, oldValues);
+    } catch (err) {
+        log.error(`Could not move the preferences to ${filePath}; trying again next run`, err);
+        Object.assign(synced.model, oldValues);
+
+        return synced;
+    }
+    if (await synced.init()) {
+        for (const key of old) {
+            delete (store.model as Record<string, unknown>)[key];
+        }
+        await store.update({});
+    } else {
+        Object.assign(synced.model, oldValues);
+    }
+
+    return synced;
+}
+
 function getSettings(): Settings {
-    return profileStore ? { ...deviceStore.model, ...profileStore.model } : deviceStore.model;
+    return steamProfile ? { ...deviceStore.model, ...steamProfile.store.model, ...steamProfile.synced.model } : deviceStore.model;
 }
 
 async function updateSettings(data: Partial<Settings>) {
-    if (!profileStore) {
+    if (!steamProfile) {
         await deviceStore.update(data);
 
         return getSettings();
     }
     const device: Record<string, unknown> = {};
     const profile: Record<string, unknown> = {};
+    const synced: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(data)) {
-        (isProfileKey(key) ? profile : device)[key] = value;
+        (isSyncedKey(key) ? synced : isProfileKey(key) ? profile : device)[key] = value;
     }
     if (Object.keys(device).length > 0) {
         await deviceStore.update(device);
     }
     if (Object.keys(profile).length > 0) {
-        await profileStore.update(profile);
+        await steamProfile.store.update(profile);
+    }
+    if (Object.keys(synced).length > 0) {
+        await steamProfile.synced.update(synced);
     }
 
     return getSettings();
@@ -73,7 +114,7 @@ async function resetSettings() {
     const { assetsPath, favoriteMaps, language, useDefaultServer, lobbyServerOverride, customServerList, teamGameRepository, teamGameBranch } = getSettings();
     const kept: Partial<Settings> = { assetsPath, favoriteMaps, language, useDefaultServer, lobbyServerOverride, customServerList, teamGameRepository, teamGameBranch };
     // Value.Create leaves out optional keys, so the window's display is written as unset.
-    const defaults: Partial<Settings> = { ...Value.Create(deviceSettingsSchema), ...Value.Create(profileSettingsSchema), displayId: undefined };
+    const defaults: Partial<Settings> = { ...Value.Create(deviceSettingsSchema), ...Value.Create(profileSettingsSchema), ...Value.Create(syncedSettingsSchema), displayId: undefined };
 
     return updateSettings({ ...defaults, ...kept });
 }

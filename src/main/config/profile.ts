@@ -8,6 +8,7 @@ import { type Static, Type } from "@sinclair/typebox";
 import { CONFIG_PATH, getProfileConfigPath, getSyncedPath, LOCAL_PROFILE_ID, setProfileId } from "@main/config/app";
 import { FileStore } from "@main/json/file-store";
 import { profileSettingsSchema } from "@main/json/model/settings";
+import { pickSynced, seedSyncedSettings, syncedSettingsPath } from "@main/json/synced-settings";
 import { logger } from "@main/utils/logger";
 
 const log = logger("profile.ts");
@@ -72,11 +73,20 @@ async function filesIn(dir: string): Promise<string[]> {
     }
 }
 
+// A suspended mission's files share their item's name in the progress folder. Beside progress or a suspended
+// mission that Steam Cloud put there, the local one is of another playthrough.
+function isMissionOfOtherProgress(file: string, alreadyThere: Set<string>): boolean {
+    const { dir, name } = path.parse(file);
+
+    return dir === "missions" && ["singleplayer", "missions"].some((folder) => alreadyThere.has(path.join(folder, `${name}.json`)));
+}
+
 /**
  * Copies the local profile's preferences, custom lobby filters and synced files into a Steam profile. Never the
  * stored login, which belongs to the standalone edition. Anything the profile already has is kept, as Steam Cloud
- * may have put it there. A copy that fails takes back what it made, so that the next one isn't held up by it. Says
- * whether the local profile had anything to copy.
+ * may have put it there, and a suspended mission is only copied with the progress it belongs to. A copy that
+ * fails takes back what it made, so that the next one isn't held up by it. Says whether the local profile had
+ * anything to copy.
  */
 export async function adoptLocalProfile(profileId: string): Promise<boolean> {
     const created: string[] = [];
@@ -117,13 +127,26 @@ async function copyLocalProfile(profileId: string, created: string[]): Promise<b
         created.push(settingsFile);
         const preferences = Object.fromEntries(Object.entries(local ?? {}).filter(([key]) => Object.hasOwn(profileSettingsSchema.properties, key)));
         await new FileStore<typeof profileSettingsSchema>(settingsFile, profileSettingsSchema, preferences as Static<typeof profileSettingsSchema>).init();
+
+        const syncedFile = syncedSettingsPath(profileId);
+        if (await seedSyncedSettings(syncedFile, pickSynced(local ?? {}))) {
+            created.push(syncedFile);
+        }
     }
 
     found = (await copy(path.join(CONFIG_PATH, "custom-lobbies.json"), path.join(target, "custom-lobbies.json"))) || found;
 
     const synced = getSyncedPath(LOCAL_PROFILE_ID);
-    for (const file of await filesIn(synced)) {
-        found = (await copy(path.join(synced, file), path.join(getSyncedPath(profileId), file))) || found;
+    const localFiles = await filesIn(synced);
+    found ||= localFiles.length > 0;
+    // Listed before anything is copied, so it holds only what the profile had already.
+    const alreadyThere = new Set(await filesIn(getSyncedPath(profileId)));
+    for (const file of localFiles) {
+        if (isMissionOfOtherProgress(file, alreadyThere)) {
+            log.info(`Not copying the suspended mission file ${file}: the ${profileId} profile already has progress or a suspended mission for its item`);
+            continue;
+        }
+        await copy(path.join(synced, file), path.join(getSyncedPath(profileId), file));
     }
 
     return found;

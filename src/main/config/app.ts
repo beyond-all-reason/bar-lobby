@@ -167,11 +167,8 @@ export const getRemovableMapsPaths = (): readonly string[] => (EDITION_FEATURES.
 
 /**
  * Everything Steam Cloud syncs for one profile: small JSON files holding no paths or machine-specific
- * values, and the engine saves of suspended missions, several MB each, one per item at most. With Auto-Cloud
- * that is the patterns `*.json` and `*.ssf`, recursive, in `WinAppDataRoaming` + `BeyondAllReason/saves/{64BitSteamID}`,
- * with a quota that allows for the engine saves. On Linux STATE_PATH is under XDG_STATE_HOME, which Steam has no root
- * for, so that either assumes the default `LinuxHome` + `.local/state/...` or goes through the
- * ISteamRemoteStorage API, which only needs the file names and contents.
+ * values, and the engine saves of suspended missions, several MB each, one per item at most. Steam's partner
+ * settings name this folder, so moving or renaming anything here means changing both: see docs/steam.md.
  *
  * Steam accounts sharing one OS user share this state dir, and Auto-Cloud uploads every matching file it
  * finds, so each Steam account has a profile of its own, named by its SteamID64 so the folder matches
@@ -185,6 +182,9 @@ export function setProfileId(id: string) {
     profileId = id;
 }
 export const getSyncedPath = (id = getProfileId()) => path.join(STATE_PATH, "saves", id);
+
+// The state dir Steam's partner settings sync. STATE_PATH is elsewhere if the player's environment moves it.
+export const getSteamCloudStatePath = () => path.join(process.platform === "win32" ? app.getPath("appData") : path.join(homedir(), ".local/state"), APP_NAME);
 
 // Saved singleplayer progress, one file per item played.
 export const getSavesPath = (id = getProfileId()) => path.join(getSyncedPath(id), "singleplayer");

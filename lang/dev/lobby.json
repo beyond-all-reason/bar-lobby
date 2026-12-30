@@ -628,6 +628,7 @@
                 "deleteSingleplayerSaves": "Deetle all slgleeaiypnr seavd dtaa",
                 "deleteSingleplayerSavesTitle": "Deetle all slgleeaiypnr seavd dtaa?",
                 "deleteSingleplayerSavesBody": "Tihs deteles your prsgeros and seavd vleaus in eervy ciagampn, senicaro and toaturil, ofiiacfl and cuotsm. It caonnt be unnode.",
+                "deleteSingleplayerSavesCloud": "If Steam Culod is on, tihs also deteles tehm form your otehr coepmtrus.",
                 "deleteSingleplayerSavesConfirm": "Deetle all",
                 "singleplayerSavesDeleted": "Sieeyglnplar seavd dtaa deteeld.",
                 "resetSettingsLabel": "Clneit seinttgs",

@@ -187,6 +187,7 @@ SPDX-License-Identifier: MIT
     <Modal v-model="confirmDeleteSaves" :title="t('lobby.navbar.settings.deleteSingleplayerSavesTitle')">
         <div class="confirm flex-col gap-md">
             <div>{{ t("lobby.navbar.settings.deleteSingleplayerSavesBody") }}</div>
+            <div v-if="infosStore.features.steamApi">{{ t("lobby.navbar.settings.deleteSingleplayerSavesCloud") }}</div>
             <div class="flex-row gap-md">
                 <Button class="fullwidth" @click="confirmDeleteSaves = false">{{ t("lobby.navbar.settings.cancel") }}</Button>
                 <Button class="fullwidth red" @click="deleteSaves">{{ t("lobby.navbar.settings.deleteSingleplayerSavesConfirm") }}</Button>
