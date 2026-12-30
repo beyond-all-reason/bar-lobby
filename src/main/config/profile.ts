@@ -8,6 +8,7 @@ import { type Static, Type } from "@sinclair/typebox";
 import { CONFIG_PATH, getProfileConfigPath, getSyncedPath, LOCAL_PROFILE_ID, setProfileId } from "@main/config/app";
 import { FileStore } from "@main/json/file-store";
 import { profileSettingsSchema } from "@main/json/model/settings";
+import { pickSynced, seedSyncedSettings, syncedSettingsPath } from "@main/json/synced-settings";
 import { logger } from "@main/utils/logger";
 
 const log = logger("profile.ts");
@@ -126,6 +127,11 @@ async function copyLocalProfile(profileId: string, created: string[]): Promise<b
         created.push(settingsFile);
         const preferences = Object.fromEntries(Object.entries(local ?? {}).filter(([key]) => Object.hasOwn(profileSettingsSchema.properties, key)));
         await new FileStore<typeof profileSettingsSchema>(settingsFile, profileSettingsSchema, preferences as Static<typeof profileSettingsSchema>).init();
+
+        const syncedFile = syncedSettingsPath(profileId);
+        if (await seedSyncedSettings(syncedFile, pickSynced(local ?? {}))) {
+            created.push(syncedFile);
+        }
     }
 
     found = (await copy(path.join(CONFIG_PATH, "custom-lobbies.json"), path.join(target, "custom-lobbies.json"))) || found;

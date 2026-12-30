@@ -56,6 +56,8 @@ Root Overrides:
 | `WinAppDataRoaming` | Linux | `LinuxHome` | `.local/state`   | Off          |
 
 - **Quota:** nearly all of it is for `.ssf` files, the engine saves of missions left part way. They are several MB each, and there is at most one per campaign, scenario or tutorial.
+- **Lobby preferences:** `settings/lobby.json` holds volumes, language, skip intro, favorite maps and the replay filter, and only those the player changed. It doesn't exist until one is, so starting the client on a new computer never makes a file that conflicts with the one in Cloud. Server choice and automatic login stay on each computer.
+- **Files that can't be used:** a settings file that is broken, or written by a newer client, is left alone rather than reset, since Steam would copy the reset to the player's other computers. The log says so.
 - **What must stay out of the folder:** logins, and anything about one computer, such as display and graphics settings. Those are in `config/` and `profiles/`.
 - **Moved state folder:** if `XDG_STATE_HOME` or `BAR_STATE_PATH` puts the state folder somewhere else, Steam doesn't find it. A packaged client logs a warning when that happens.
 - **Is it on?** The client logs whether the player has Steam Cloud on, and the Steam tab of the debug view shows it. Steam's own record is `logs/cloud_log.txt` in the Steam folder.

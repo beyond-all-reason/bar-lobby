@@ -22,6 +22,7 @@ vi.mock("@main/config/app", async () => {
         getProfileId: () => state.profileId,
         setProfileId: (id: string) => (state.profileId = id),
         getSyncedPath: (id = state.profileId) => p.join(state.dir, "saves", id),
+        getSyncedSettingsPath: (id = state.profileId) => p.join(state.dir, "saves", id, "settings"),
         getProfileConfigPath: (id = state.profileId) => (id === "local" ? configPath() : p.join(state.dir, "profiles", id)),
     };
 });
@@ -81,7 +82,7 @@ describe("choosing the profile", () => {
 
 describe("starting a profile", () => {
     beforeEach(() => {
-        write("config/settings.json", { fullscreen: false, sfxVolume: 40, language: "de", favoriteMaps: ["Map A"] });
+        write("config/settings.json", { fullscreen: false, useDefaultServer: false, musicVolume: 5, sfxVolume: 40, language: "de", favoriteMaps: ["Map A"] });
         write("config/custom-lobbies.json", { tagsServer: "server", autoRefresh: true });
         write("config/account.json", { token: "secret" });
         write("saves/local/singleplayer/campaign.json", { progress: 1 });
@@ -95,8 +96,8 @@ describe("starting a profile", () => {
 
         expect(state.profileId).toBe(STEAM_A);
         const settings = read(`profiles/${STEAM_A}/settings.json`);
-        expect(settings).toMatchObject({ sfxVolume: 40, language: "de", favoriteMaps: ["Map A"] });
-        expect(settings).not.toHaveProperty("fullscreen");
+        expect(settings).toEqual({ loginAutomatically: true, useDefaultServer: false, lobbyServerOverride: "", customServerList: [] });
+        expect(read(`saves/${STEAM_A}/settings/lobby.json`)).toEqual({ formatVersion: 1, values: { sfxVolume: 40, language: "de", favoriteMaps: ["Map A"] } });
         expect(read(`profiles/${STEAM_A}/custom-lobbies.json`)).toEqual({ tagsServer: "server", autoRefresh: true });
         expect(fs.existsSync(file(`profiles/${STEAM_A}/account.json`))).toBe(false);
         expect(read(`saves/${STEAM_A}/singleplayer/campaign.json`)).toEqual({ progress: 1 });
@@ -132,12 +133,13 @@ describe("starting a profile", () => {
         expect(read("config/profiles.json")).toEqual({});
         expect(fs.existsSync(file(`profiles/${STEAM_A}/settings.json`))).toBe(false);
         expect(fs.existsSync(file(`profiles/${STEAM_A}/custom-lobbies.json`))).toBe(false);
-        write("config/settings.json", { sfxVolume: 70 });
+        write("config/settings.json", { sfxVolume: 70, loginAutomatically: false });
         fs.rmSync(file(`saves/${STEAM_A}`));
 
         expect(await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A })).toBe(STEAM_A);
 
-        expect(read(`profiles/${STEAM_A}/settings.json`)).toMatchObject({ sfxVolume: 70 });
+        expect(read(`profiles/${STEAM_A}/settings.json`)).toMatchObject({ loginAutomatically: false });
+        expect(read(`saves/${STEAM_A}/settings/lobby.json`)).toMatchObject({ values: { sfxVolume: 70 } });
         expect(read(`profiles/${STEAM_A}/custom-lobbies.json`)).toEqual({ tagsServer: "server", autoRefresh: true });
         expect(read(`saves/${STEAM_A}/singleplayer/campaign.json`)).toEqual({ progress: 1 });
         expect(read("config/profiles.json")).toEqual({ lastSteamProfile: STEAM_A, localAdoptedBy: STEAM_A });
@@ -187,6 +189,27 @@ describe("starting a profile", () => {
         expect(read(`saves/${STEAM_A}/settings/engine.json`)).toEqual({ values: { X: "1" } });
     });
 
+    it("keeps the preferences Steam Cloud delivered, and makes no file for ones left at their defaults", async () => {
+        const cloud = { formatVersion: 1, values: { language: "fr" } };
+        write(`saves/${STEAM_A}/settings/lobby.json`, cloud);
+        await (await load()).initProfile({ steamEdition: true, steamId: STEAM_A });
+        expect(read(`saves/${STEAM_A}/settings/lobby.json`)).toEqual(cloud);
+
+        fs.rmSync(file("config/profiles.json"));
+        write("config/settings.json", { sfxVolume: 5, language: null, favoriteMaps: [] });
+        await (await load()).initProfile({ steamEdition: true, steamId: STEAM_B });
+        expect(fs.existsSync(file(`saves/${STEAM_B}/settings/lobby.json`))).toBe(false);
+    });
+
+    it("takes back the preferences it copied when a later copy fails", async () => {
+        const { adoptLocalProfile } = await load();
+        write(`saves/${STEAM_A}/singleplayer`, "a file where the folder should be");
+
+        await expect(adoptLocalProfile(STEAM_A)).rejects.toThrow();
+
+        expect(fs.existsSync(file(`saves/${STEAM_A}/settings/lobby.json`))).toBe(false);
+    });
+
     describe("suspended missions", () => {
         beforeEach(() => {
             write("saves/local/missions/campaign.json", { from: "local" });
@@ -230,7 +253,7 @@ describe("starting a profile", () => {
         await initProfile({ steamEdition: true, steamId: STEAM_A });
 
         expect(read("config/profiles.json")).toEqual({ lastSteamProfile: STEAM_A, localAdoptedBy: STEAM_A });
-        expect(read(`profiles/${STEAM_A}/settings.json`)).toMatchObject({ sfxVolume: 5 });
+        expect(read(`profiles/${STEAM_A}/settings.json`)).toMatchObject({ loginAutomatically: true });
         expect(fs.existsSync(file(`saves/${STEAM_A}`))).toBe(false);
         expect(state.info).toContain(`The local profile has nothing to copy into the ${STEAM_A} profile, which starts from the defaults`);
     });
