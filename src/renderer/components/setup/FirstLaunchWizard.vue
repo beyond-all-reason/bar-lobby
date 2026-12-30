@@ -25,7 +25,9 @@ SPDX-License-Identifier: MIT
             <h4 class="failure">{{ t("lobby.logic.legal.failures.loadFailed") }}</h4>
             <div class="buttons">
                 <Button class="red" @click="quit">{{ t("lobby.components.misc.initialSetup.quitToDesktop") }}</Button>
-                <Button class="green" :disabled="retrying" @click="retry">{{ t("lobby.components.misc.initialSetup.retry") }}</Button>
+                <UiButton type="action" size="small" :disabled="retrying" @click="retry">{{
+                    t("lobby.components.misc.initialSetup.retry")
+                }}</UiButton>
             </div>
         </template>
         <LinkAccountStep v-else-if="step?.kind === 'linkAccount'" @done="next" />
@@ -38,6 +40,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts" setup>
 import { computed, ref } from "vue";
 import Button from "@renderer/components/controls/Button.vue";
+import UiButton from "@renderer/components/ui/UiButton.vue";
 import GameFolderStep from "@renderer/components/setup/GameFolderStep.vue";
 import LinkAccountStep from "@renderer/components/setup/LinkAccountStep.vue";
 import LegalDocumentView from "@renderer/components/setup/LegalDocumentView.vue";
