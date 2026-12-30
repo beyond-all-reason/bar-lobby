@@ -4,7 +4,7 @@
 
 import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { nextTick } from "vue";
+import { defineComponent, h, KeepAlive, nextTick } from "vue";
 import ImageCarousel from "@renderer/components/premium/ImageCarousel.vue";
 
 describe("the image carousel", () => {
@@ -54,6 +54,19 @@ describe("the image carousel", () => {
         await wait(20000);
         expect(shown()).toBe("a");
         await carousel.trigger("mouseleave");
+        await wait(6000);
+        expect(shown()).toBe("b");
+    });
+
+    it("moves on again when its view comes back after being left with the pointer on it", async () => {
+        const view = defineComponent({
+            props: { open: Boolean },
+            setup: (props) => () => h(KeepAlive, () => (props.open ? h(ImageCarousel, { images: ["a", "b"] }) : undefined)),
+        });
+        carousel = mount(view, { props: { open: true } });
+        await carousel.find(".image-carousel").trigger("mouseenter");
+        await carousel.setProps({ open: false });
+        await carousel.setProps({ open: true });
         await wait(6000);
         expect(shown()).toBe("b");
     });

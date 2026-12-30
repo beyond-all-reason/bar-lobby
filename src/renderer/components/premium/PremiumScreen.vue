@@ -30,7 +30,9 @@ allow it.
                     <button class="return" type="button" @click="leave">{{ t("lobby.premium.dismiss") }}</button>
                 </div>
             </div>
-            <ImageCarousel :images="images" />
+            <div class="pictures">
+                <ImageCarousel class="carousel" :images="images" />
+            </div>
         </section>
     </div>
 </template>
@@ -68,6 +70,7 @@ useScreenKeys({ Escape: () => void leave() });
 .box {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: minmax(0, 1fr);
     align-items: center;
     gap: var(--premium-pad);
     height: 100%;
@@ -113,6 +116,17 @@ useScreenKeys({ Escape: () => void leave() });
     font-size: var(--premium-title-size);
     font-weight: var(--font-weight-semibold);
     line-height: var(--line-height-tight);
+}
+
+.pictures {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    container-type: size;
+    // As wide as there is room for, unless that makes it taller than the box, as in a very wide window.
+    .carousel {
+        width: min(100cqw, 100cqh * 16 / 9);
+    }
 }
 
 .buttons {

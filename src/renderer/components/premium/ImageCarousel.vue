@@ -54,7 +54,11 @@ const show = (to: number) => (index.value = (to + props.images.length) % props.i
 const hovered = ref(false);
 const onScreen = ref(true);
 onActivated(() => (onScreen.value = true));
-onDeactivated(() => (onScreen.value = false));
+onDeactivated(() => {
+    onScreen.value = false;
+    // A view that goes from under the pointer gets no mouseleave.
+    hovered.value = false;
+});
 
 // Reading the index here starts the time over for every picture, however it came to be shown.
 watchEffect((onCleanup) => {
