@@ -7,8 +7,8 @@ SPDX-License-Identifier: MIT
 <!--
 Campaign select: the heading at the top centre, then each campaign the install has in a bottom corner, with its art
 when it has some, the pack's kicker and mark for it, its title, pitch, progress and a button to start or continue it.
-A campaign that cannot be played says why. An edition without official content has no campaigns to choose from, and
-says the campaign is coming to Steam. Main menu, or Escape, leaves.
+A campaign that cannot be played says why. Only an edition with official content gets here: the others have the premium
+screen in its place. Main menu, or Escape, leaves.
 
 A branding pack can announce a campaign that is not ready yet. Beside the one campaign there is to play, it takes the
 right-hand part of the screen (about a third, by the split token): from the dividing line on, the scene (or the pack's
@@ -25,7 +25,7 @@ Structure only; every value is a token.
 
 <template>
     <div class="campaign-select">
-        <header v-show="official && !offerTutorial && !offerLeaving" class="heading">
+        <header v-show="!offerTutorial && !offerLeaving" class="heading">
             <div class="kicker">{{ t("lobby.campaignFlow.selectKicker") }}</div>
             <h1 class="title">{{ t("lobby.campaignFlow.selectTitle") }}</h1>
             <button v-if="tutorialRoot" class="tutorial-again" type="button" @click="tutorialAgain">
@@ -42,8 +42,6 @@ Structure only; every value is a token.
         <Transition name="rail" @after-leave="afterOfferLeft">
             <TutorialModal v-if="offerTutorial && !starting" key="tutorial" class="offer" @start="startTutorial" @skip="skipTutorial" />
         </Transition>
-        <!-- An ordinary dialog over the screen, not a plate on the line. -->
-        <SteamOfferModal v-if="!official" @leave="router.push('/play/menu')" />
 
         <!-- Under everything else on the screen: what is blurred is the scene behind, never the screen's own text. -->
         <Transition name="arrive" appear @after-leave="afterDissolve">
@@ -138,7 +136,6 @@ import { Icon } from "@iconify/vue";
 import lockIcon from "@iconify-icons/mdi/lock";
 import lockOutlineIcon from "@iconify-icons/mdi/lock-outline";
 import StartOverModal from "@renderer/components/campaign/StartOverModal.vue";
-import SteamOfferModal from "@renderer/components/campaign/SteamOfferModal.vue";
 import TutorialModal from "@renderer/components/campaign/TutorialModal.vue";
 import { useRouter } from "vue-router";
 import UiKeyHint from "@renderer/components/ui/UiKeyHint.vue";
@@ -148,7 +145,6 @@ import { useScreenKeys } from "@renderer/composables/useScreenKeys";
 import { useTypedI18n } from "@renderer/i18n";
 import { campaignFlow, campaignFlowLogic, campaigns as flowCampaigns, isUnderWay, openingEntry } from "@renderer/logic/campaign-flow";
 import { brandingLogic } from "@renderer/logic/branding";
-import { editionLogic } from "@renderer/logic/edition";
 import { missionPresentationLogic } from "@renderer/logic/mission-presentation";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
 import { singleplayerStore } from "@renderer/store/singleplayer.store";
@@ -160,10 +156,6 @@ const router = useRouter();
 const loadError = computed(() => singleplayerLogic.loadErrorOf());
 const savesLoadError = computed(() => singleplayerLogic.savesLoadErrorOf());
 
-// The campaigns, and the tutorial that is part of them, are official content. An edition without it shows neither:
-// the Steam announcement stands where the tutorial offer would.
-const official = editionLogic.officialContent;
-
 // The official campaigns, in the order the content lists them. The player's own campaigns are not part of this flow.
 const campaigns = flowCampaigns;
 const tutorialRoot = computed(() => singleplayerStore.content?.tutorials[0]);
@@ -173,12 +165,12 @@ const tutorialCompleted = computed(
 
 // A player who has not finished the tutorial is offered it first, until they skip it. While it is offered, the
 // campaigns are not shown: the attention is on the offer. They come in once it has gone.
-const offerTutorial = computed(() => official.value && !!tutorialRoot.value && !campaignFlow.tutorialSkipped && !tutorialCompleted.value);
+const offerTutorial = computed(() => !!tutorialRoot.value && !campaignFlow.tutorialSkipped && !tutorialCompleted.value);
 // After a skip, the campaigns wait until the offer has finished leaving.
 // Either way the offer leaves down the line first: on a skip the campaigns come in, on a start the tutorial opens.
 const offerLeaving = ref(false);
 const starting = ref(false);
-const campaignsShown = computed(() => official.value && !offerTutorial.value && !offerLeaving.value && !starting.value);
+const campaignsShown = computed(() => !offerTutorial.value && !offerLeaving.value && !starting.value);
 function skipTutorial() {
     offerLeaving.value = true;
     campaignFlow.tutorialSkipped = true;
@@ -203,7 +195,7 @@ function tutorialAgain() {
 // A campaign the pack announces as not ready yet. It stands where a second campaign would, so it is not shown beside
 // two to play. The install may already have content for it: the flow leaves that out.
 const upcoming = computed(() => {
-    if (!official.value || !singleplayerStore.content || campaigns.value.length > 1) return undefined;
+    if (!singleplayerStore.content || campaigns.value.length > 1) return undefined;
 
     return missionPresentationLogic.upcoming(locale.value);
 });

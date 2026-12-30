@@ -12,7 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, KeepAlive, nextTick, ref } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Router } from "vue-router";
+import type { Info } from "@main/services/info.service";
 import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/singleplayer";
+import { type Edition, editionFeatures } from "@shared/edition";
 
 vi.mock("@renderer/logic/branding", () => ({ brandingLogic: { backgroundPool: () => ["a.jpg", "b.jpg"], has: () => false, planetsBase: () => undefined, missions: () => undefined } }));
 const loadWhatFailed = vi.hoisted(() => vi.fn());
@@ -49,6 +51,7 @@ const screens = vi.hoisted(() => {
     return { mounts, stand };
 });
 vi.mock("@renderer/components/campaign/CampaignSelectScreen.vue", () => screens.stand("select"));
+vi.mock("@renderer/components/premium/PremiumScreen.vue", () => screens.stand("premium"));
 vi.mock("@renderer/components/campaign/TutorialPlanetScreen.vue", () => screens.stand("hub"));
 vi.mock("@renderer/components/campaign/MissionOverviewScreen.vue", () => screens.stand("overview"));
 vi.mock("@renderer/components/campaign/BriefingScreen.vue", () => screens.stand("briefing"));
@@ -61,7 +64,9 @@ const { campaignFlow, campaignFlowLogic } = await import("@renderer/logic/campai
 const { CAMPAIGN_PATH } = await import("@renderer/composables/useCampaignRoute");
 const { LANDING, resetScene, scene } = await import("@renderer/logic/scene");
 const { registerSceneDriver, resetSceneDriver } = await import("@renderer/logic/scene-driver");
+const { infosActions } = await import("@renderer/store/infos.store");
 const { singleplayerActions } = await import("@renderer/store/singleplayer.store");
+const useEdition = (edition: Edition) => infosActions.set({ edition, features: editionFeatures(edition) } as Info);
 const { default: CampaignView } = await import("@renderer/views/play/campaign.vue");
 type Placement = import("@renderer/logic/scene").Placement;
 type SceneDriver = import("@renderer/logic/scene-driver").SceneDriver;
@@ -134,6 +139,7 @@ async function showView(): Promise<void> {
 
 describe("the campaign's view over the scene", () => {
     beforeEach(async () => {
+        useEdition("steam");
         resetSceneDriver();
         resetScene();
         await nextTick();
@@ -147,6 +153,17 @@ describe("the campaign's view over the scene", () => {
     afterEach(() => {
         view?.unmount();
         view = undefined;
+    });
+
+    // The Campaign tab opens the same route in every edition.
+    it.each([
+        ["steam", "select"],
+        ["standalone", "premium"],
+    ] as const)("opens on the right screen in the %s edition", async (edition, screen) => {
+        useEdition(edition);
+        await showView();
+
+        expect(drawn()).toEqual([screen]);
     });
 
     it("loads again what couldn't be loaded each time it is come back to", async () => {

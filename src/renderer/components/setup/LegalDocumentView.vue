@@ -15,14 +15,14 @@ SPDX-License-Identifier: MIT
         <div v-if="failure" class="failure">{{ t(failure) }}</div>
         <div class="buttons">
             <slot :busy="busy" />
-            <Button class="green" :disabled="busy" @click="accept">{{ t("lobby.components.misc.legal.accept") }}</Button>
+            <UiButton type="action" size="small" :disabled="busy" @click="accept">{{ t("lobby.components.misc.legal.accept") }}</UiButton>
         </div>
     </div>
 </template>
 
 <script lang="ts" setup>
 import { computed, ref } from "vue";
-import Button from "@renderer/components/controls/Button.vue";
+import UiButton from "@renderer/components/ui/UiButton.vue";
 import LegalText from "@renderer/components/setup/LegalText.vue";
 import { type TranslationKey, useTypedI18n } from "@renderer/i18n";
 import { legalLogic } from "@renderer/logic/legal";

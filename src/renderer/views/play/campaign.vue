@@ -21,13 +21,14 @@ so nothing changes there. The necklace is the one part that is not kept back: it
 
 A screen is mounted when it is first drawn and stays as the camera arrives, so its entrance plays once.
 
-Every player can open it, in every edition and without dev mode. What an edition without official content is shown
-there is campaign select's to decide.
+Every player can open it, in every edition and without dev mode. An edition without official content has the premium
+screen in campaign select's place.
 -->
 <template>
     <div class="campaign">
         <template v-if="drawn">
-            <CampaignSelectScreen v-if="campaignFlow.step === 'select' || (!campaign && !onTutorial)" />
+            <PremiumScreen v-if="selecting && !official" />
+            <CampaignSelectScreen v-else-if="selecting" />
             <TutorialPlanetScreen v-else-if="campaignFlow.step === 'hub'" />
             <MissionOverviewScreen v-else-if="campaignFlow.step === 'overview' && campaign" :campaign="campaign" />
             <BriefingScreen v-else-if="campaignFlow.step === 'briefing'" />
@@ -53,12 +54,16 @@ import MissionOverviewScreen from "@renderer/components/campaign/MissionOverview
 import ResultsScreen from "@renderer/components/campaign/ResultsScreen.vue";
 import StartMissionScreen from "@renderer/components/campaign/StartMissionScreen.vue";
 import TutorialPlanetScreen from "@renderer/components/campaign/TutorialPlanetScreen.vue";
+import PremiumScreen from "@renderer/components/premium/PremiumScreen.vue";
 import { campaignFlow, currentCampaign, onTutorial, placement } from "@renderer/logic/campaign-flow";
 import { useCampaignRoute } from "@renderer/composables/useCampaignRoute";
+import { editionLogic } from "@renderer/logic/edition";
 import { interfaceShown, show } from "@renderer/logic/scene";
 import { singleplayerLogic } from "@renderer/logic/singleplayer";
 
 const campaign = currentCampaign;
+const official = editionLogic.officialContent;
+const selecting = computed(() => campaignFlow.step === "select" || (!campaign.value && !onTutorial.value));
 
 useCampaignRoute();
 

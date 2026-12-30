@@ -3261,6 +3261,16 @@
                 "error": null
             }
         },
+        "premium": {
+            "title": null,
+            "description": null,
+            "features": null,
+            "openLink": null,
+            "dismiss": null,
+            "previousImage": null,
+            "nextImage": null,
+            "showImage": null
+        },
         "campaignFlow": {
             "selectKicker": null,
             "selectTitle": null,
@@ -3296,9 +3306,6 @@
             "campaignComplete": null,
             "tutorialPitch": null,
             "skipTutorial": null,
-            "steamKicker": null,
-            "steamTitle": null,
-            "steamPitch": null,
             "leaveTutorial": null,
             "backToPlanet": null,
             "back": null,
