@@ -24,7 +24,7 @@ allow it.
                     <LegalText :source="t('lobby.premium.features')" />
                 </div>
                 <div class="buttons">
-                    <UiButton class="where-to-buy" type="action" @click="shellApi.openInBrowser(configStore.premiumUrl)">{{
+                    <UiButton type="action" @click="shellApi.openInBrowser(configStore.premiumUrl)">{{
                         t("lobby.premium.openLink")
                     }}</UiButton>
                     <button class="return" type="button" @click="leave">{{ t("lobby.premium.dismiss") }}</button>
@@ -75,7 +75,8 @@ useScreenKeys({ Escape: () => void leave() });
     gap: var(--premium-pad);
     height: 100%;
     padding: var(--premium-pad);
-    border: 1px solid var(--line-strong);
+    border: var(--panel-panel-edge-width) solid var(--panel-panel-edge);
+    border-radius: var(--panel-radius);
     background: var(--premium-fill);
     backdrop-filter: blur(var(--premium-blur));
     box-shadow: 0 0 var(--space-5xl) var(--shadow-4);
@@ -135,12 +136,6 @@ useScreenKeys({ Escape: () => void leave() });
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-xxl);
-}
-
-.where-to-buy {
-    --button-large-pad-x: var(--premium-button-pad-x);
-    --button-large-pad-y: var(--premium-button-pad-y);
-    --button-large-label-size: var(--premium-button-size);
 }
 
 .return {

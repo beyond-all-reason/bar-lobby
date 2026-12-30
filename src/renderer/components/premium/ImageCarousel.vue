@@ -76,7 +76,7 @@ watchEffect((onCleanup) => {
     width: 100%;
     aspect-ratio: 16 / 9;
     overflow: hidden;
-    border: 1px solid var(--line-strong);
+    border: var(--picture-edge-width) solid var(--picture-edge);
     background: var(--bg);
 }
 

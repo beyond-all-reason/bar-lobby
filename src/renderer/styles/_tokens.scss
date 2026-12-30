@@ -418,9 +418,6 @@
     --premium-logo-height: calc(30vh - 90px);
     --premium-title-size: clamp(var(--font-size-20), 3vh, var(--font-size-36));
     --premium-text-size: clamp(var(--font-size-14), 1.85vh, var(--font-size-24));
-    --premium-button-size: clamp(var(--font-size-20), 3vh, var(--font-size-36));
-    --premium-button-pad-x: 5vh;
-    --premium-button-pad-y: 2vh;
     --premium-image-fade: 0.8s;
     --premium-dot-size: 10px;
     --callout-gap: var(--space-5xl);
