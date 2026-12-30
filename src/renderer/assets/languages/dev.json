@@ -1407,6 +1407,16 @@
                 "error": "The atucocns coludn't be likned."
             }
         },
+        "premium": {
+            "title": "Beonyd All Rasoen - Sglnie Player Cgamapin",
+            "description": "Thank you for playnig Beonyd All Rasoen's fere, sndaotanle etidoin. If you wulod like to uoclnk the full eperxcneie, udapgre to the pmierum veoirsn at the lnik boelw.",
+            "features": "* Sglnie pyaler cgamianps acorss both Adrmaa and Cotrex fationcs, oevr XX msnioiss iuecdlnd.\n\n* Lroe erentis, aecenhevmtis, and culod saevs.\n\n* Oinnle csors-paly wtih the sndaotanle etidoin.",
+            "openLink": "Werhe To Buy",
+            "dismiss": "Rretun to main menu",
+            "previousImage": "Priouves ptcirue",
+            "nextImage": "Next ptcirue",
+            "showImage": "Pitcrue {number}"
+        },
         "campaignFlow": {
             "selectKicker": "Cgamapin",
             "selectTitle": "Strat your eperxcneie",
@@ -1442,9 +1452,6 @@
             "campaignComplete": "Cgamapin cemplote",
             "tutorialPitch": "Short tniarnig msnioiss that tceah the gmae one part at a time.",
             "skipTutorial": "Skip toaturil",
-            "steamKicker": "Cgamapin",
-            "steamTitle": "Conimg soon to Steam",
-            "steamPitch": "The ciagampn and its tniarnig msnioiss are cinomg to Beonyd All Rasoen on Steam.",
             "leaveTutorial": "Laeve toaturil",
             "backToPlanet": "Back to the paelnt",
             "back": "Back",

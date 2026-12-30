@@ -3238,6 +3238,16 @@
                 "error": "The accounts couldn't be linked."
             }
         },
+        "premium": {
+            "title": "Beyond All Reason - Single Player Campaign",
+            "description": "Thank you for playing Beyond All Reason's free, standalone edition. If you would like to unlock the full experience, upgrade to the premium version at the link below.",
+            "features": "* Single player campaigns across both Armada and Cortex factions, over XX missions included.\n\n* Lore entries, achievements, and cloud saves.\n\n* Online cross-play with the standalone edition.",
+            "openLink": "Where To Buy",
+            "dismiss": "Return to main menu",
+            "previousImage": "Previous picture",
+            "nextImage": "Next picture",
+            "showImage": "Picture {number}"
+        },
         "campaignFlow": {
             "selectKicker": "Campaign",
             "selectTitle": "Start your experience",
@@ -3273,9 +3283,6 @@
             "campaignComplete": "Campaign complete",
             "tutorialPitch": "Short training missions that teach the game one part at a time.",
             "skipTutorial": "Skip tutorial",
-            "steamKicker": "Campaign",
-            "steamTitle": "Coming soon to Steam",
-            "steamPitch": "The campaign and its training missions are coming to Beyond All Reason on Steam.",
             "leaveTutorial": "Leave tutorial",
             "backToPlanet": "Back to the planet",
             "back": "Back",

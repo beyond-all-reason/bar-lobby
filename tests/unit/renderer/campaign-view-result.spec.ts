@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { applyResult } from "@shared/content/campaign-progress";
+import type { Info } from "@main/services/info.service";
+import { editionFeatures } from "@shared/edition";
 import type { MissionEnded } from "@shared/content/mission-result";
 import { saveKey, type ReportedResult, type SingleplayerSave } from "@shared/content/save";
 import type { SingleplayerCampaign, SingleplayerContent, SingleplayerItemRef, SingleplayerKind } from "@shared/content/singleplayer";
@@ -48,6 +50,7 @@ vi.stubGlobal(
 
 const { campaignFlow, campaignFlowLogic } = await import("@renderer/logic/campaign-flow");
 const { initSingleplayerLogic } = await import("@renderer/logic/singleplayer");
+const { infosActions } = await import("@renderer/store/infos.store");
 const { singleplayerActions } = await import("@renderer/store/singleplayer.store");
 const { default: CampaignView } = await import("@renderer/views/play/campaign.vue");
 
@@ -87,6 +90,7 @@ function showView() {
 }
 
 beforeEach(() => {
+    infosActions.set({ edition: "steam", features: editionFeatures("steam") } as Info);
     singleplayerActions.clear();
     singleplayerActions.loaded({ campaigns: [campaign], scenarios: [], tutorials: [], problems: [] } as SingleplayerContent);
     singleplayerActions.savesLoaded({ saves: [], unusable: [] });

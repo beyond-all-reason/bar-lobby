@@ -409,6 +409,20 @@
     --tutorial-modal-pad-y: var(--space-4xl);
     --tutorial-modal-fill: var(--bg-2);
     --tutorial-modal-lean: 52px;
+    --premium-margin: var(--top-corners-inset-x);
+    // The sizes follow the window's height, so that everything fits a small one.
+    --premium-pad: clamp(var(--space-xl), 4.5vh, var(--space-5xl));
+    // Dark behind the words, letting the background through towards the pictures.
+    --premium-fill: linear-gradient(90deg, var(--scrim-6), var(--scrim-5) 40%, var(--scrim-2));
+    --premium-blur: 6px;
+    --premium-logo-height: calc(30vh - 90px);
+    --premium-title-size: clamp(var(--font-size-20), 3vh, var(--font-size-36));
+    --premium-text-size: clamp(var(--font-size-14), 1.85vh, var(--font-size-24));
+    --premium-button-size: clamp(var(--font-size-20), 3vh, var(--font-size-36));
+    --premium-button-pad-x: 5vh;
+    --premium-button-pad-y: 2vh;
+    --premium-image-fade: 0.8s;
+    --premium-dot-size: 10px;
     --callout-gap: var(--space-5xl);
     --callout-inner-gap: var(--space-md);
     --callout-text-gap: var(--space-xs);

@@ -16,6 +16,8 @@ export const miscVideos = import.meta.glob<string>(["./videos/misc/*", "!**/*.li
 
 // Images
 export const backgroundImages = import.meta.glob<string>(["./images/backgrounds/*", "!**/*.license"], { eager: true, import: "default", query: "?url" });
+// Shown on the premium screen, in name order.
+export const premiumImages = import.meta.glob<string>(["./images/premium/*", "!**/*.license"], { eager: true, import: "default", query: "?url" });
 
 // Fonts
 export const fontFiles = import.meta.glob<string>(["./fonts/*", "!**/*.license"], { eager: true, import: "default", query: "?url" });

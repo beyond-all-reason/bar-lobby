@@ -101,22 +101,23 @@
     --button-label-shadow-ring: none;
     --button-edge-width: 1px;
     --button-action-base: var(--accent-confirm);
+    // The washes repeat the base: hover takes the base away as the tint comes in, and what is behind would show between.
     --button-action-wash-blend: normal;
     --button-action-sheen: none;
     --button-action-sheen-blend: normal;
     --button-action-label: var(--text-primary);
     --button-action-label-stroke-color: transparent;
-    --button-action-wash-large: none;
+    --button-action-wash-large: linear-gradient(var(--button-action-base), var(--button-action-base));
     --button-action-edge-large: none;
     --button-action-glow-inset-large: none;
     --button-action-label-stroke-large: 4px;
-    --button-action-wash-hover-large: none;
+    --button-action-wash-hover-large: linear-gradient(var(--button-action-base), var(--button-action-base));
     --button-action-glow-outer-large: none;
-    --button-action-wash-small: none;
+    --button-action-wash-small: linear-gradient(var(--button-action-base), var(--button-action-base));
     --button-action-edge-small: none;
     --button-action-glow-inset-small: none;
     --button-action-label-stroke-small: 3px;
-    --button-action-wash-hover-small: none;
+    --button-action-wash-hover-small: linear-gradient(var(--button-action-base), var(--button-action-base));
     --button-action-glow-outer-small: none;
     --button-action-drop: none;
     --button-action-tint-hover: var(--accent-confirm-strong);

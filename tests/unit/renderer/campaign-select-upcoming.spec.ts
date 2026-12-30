@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Info } from "@main/services/info.service";
 import type { Settings } from "@main/services/settings.service";
 import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/singleplayer";
-import { Edition, editionFeatures } from "@shared/edition";
+import { editionFeatures } from "@shared/edition";
 import type { MissionPresentations, ResolvedUpcomingCampaign } from "@shared/mission-presentation";
 
 // The screen's neighbours are not what is tested: the flow a campaign opens in, and the saves progress is read from.
@@ -79,14 +79,14 @@ const packWith = (upcoming: ResolvedUpcomingCampaign | undefined, more: MissionP
 const brandingWith = (missions: MissionPresentations | undefined) => ({ backgrounds: [], intro: [], fonts: [], textures: [], missions });
 
 let screen: ReturnType<typeof mount> | undefined;
-async function showCampaignSelect(missions: MissionPresentations | undefined, { edition = "steam" as Edition, content = contentOf(campaign), realTransitions = false } = {}) {
-    infosActions.set({ edition, features: editionFeatures(edition), branding: brandingWith(missions) } as unknown as Info);
+async function showCampaignSelect(missions: MissionPresentations | undefined, { content = contentOf(campaign), realTransitions = false } = {}) {
+    infosActions.set({ edition: "steam", features: editionFeatures("steam"), branding: brandingWith(missions) } as unknown as Info);
     settingsActions.changed({ devMode: false } as Partial<Settings>);
     singleplayerActions.clear();
     singleplayerActions.loaded(content);
     screen = mount(CampaignSelectScreen, {
         attachTo: document.body,
-        global: { stubs: { SteamOfferModal: true, TutorialModal: true, StartOverModal: true, ...(realTransitions ? { transition: false } : {}) } },
+        global: { stubs: { TutorialModal: true, StartOverModal: true, ...(realTransitions ? { transition: false } : {}) } },
     });
     await flushPromises();
 
@@ -177,14 +177,6 @@ describe("campaign select without a campaign that is not ready yet", () => {
         expect(shown.findAll(".campaign")).toHaveLength(1);
         await shown.find(".campaign button").trigger("click");
         expect(campaignFlowLogic.open).toHaveBeenCalledExactlyOnceWith(campaign);
-    });
-
-    it("has none in an edition without official content, whatever the pack says", async () => {
-        const shown = await showCampaignSelect(packWith(announced), { edition: "standalone" });
-
-        expect(shown.findComponent({ name: "SteamOfferModal" }).exists()).toBe(true);
-        expect(shown.find(".upcoming-layer").exists()).toBe(false);
-        expect(shown.findAll(".campaign")).toHaveLength(0);
     });
 });
 

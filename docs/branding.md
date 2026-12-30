@@ -12,7 +12,7 @@ An install can replace parts of the client's look with files in `<assets>/brandi
 
 | File                                 | Replaces                                                       |
 | ------------------------------------ | -------------------------------------------------------------- |
-| `logo-full.svg` / `.webp` / `.png`   | The full logo on the title screen, home page and profile pages |
+| `logo-full.svg` / `.webp` / `.png`   | The full logo on the title, premium, home, and profile screens |
 | `logo-mark.svg` / `.webp` / `.png`   | The navbar logo                                                |
 | `window-icon.png`                    | The window icon (the executable's own icon is set at build)    |
 | `backgrounds/*.jpg/.jpeg/.png/.webp` | The set the app background is picked from, if there is any     |

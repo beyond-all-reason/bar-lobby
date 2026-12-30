@@ -2,7 +2,9 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { Value } from "@sinclair/typebox/value";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { configSchema } from "@main/json/model/config";
 
 const { openPath, openExternal, showItemInFolder, access, handlers } = vi.hoisted(() => ({
     openPath: vi.fn(),
@@ -39,6 +41,7 @@ vi.mock("@main/services/config.service", () => {
     };
 });
 const { shellService } = await import("@main/services/shell.service");
+const { configService } = await import("@main/services/config.service");
 
 shellService.registerIpcHandlers();
 
@@ -121,5 +124,14 @@ describe("shellService", () => {
 
         await expect(invoke("shell:openInBrowser", "https://bar-rts.com/replays")).resolves.toEqual({ status: "success", data: undefined });
         expect(openExternal).toHaveBeenCalledWith("https://bar-rts.com/replays");
+    });
+
+    it("opens the default premium link under the default config", async () => {
+        const config = Value.Create(configSchema);
+        vi.mocked(configService.getConfig).mockReturnValueOnce(config);
+        openExternal.mockResolvedValue(undefined);
+
+        await expect(invoke("shell:openInBrowser", config.premiumUrl)).resolves.toEqual({ status: "success", data: undefined });
+        expect(openExternal).toHaveBeenCalledWith(config.premiumUrl);
     });
 });

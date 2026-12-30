@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Info } from "@main/services/info.service";
 import type { Settings } from "@main/services/settings.service";
 import type { SingleplayerCampaign, SingleplayerContent } from "@shared/content/singleplayer";
-import { Edition, editionFeatures } from "@shared/edition";
+import { editionFeatures } from "@shared/edition";
 
 // The screen's neighbours are not what is tested: the flow a campaign opens in, and the saves progress is read from.
 vi.mock("@renderer/logic/campaign-flow", async () => {
@@ -37,8 +37,7 @@ vi.mock("@renderer/logic/singleplayer", () => ({
         tutorialsCompleted,
     },
 }));
-const push = vi.hoisted(() => vi.fn());
-vi.mock("vue-router", () => ({ useRouter: () => ({ push }) }));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const { campaignFlow, campaignFlowLogic } = await import("@renderer/logic/campaign-flow");
 const { infosActions } = await import("@renderer/store/infos.store");
@@ -58,49 +57,27 @@ const campaign = {
 const content = { campaigns: [campaign], scenarios: [], tutorials: [], problems: [] } as unknown as SingleplayerContent;
 
 let screen: ReturnType<typeof mount> | undefined;
-async function showCampaignSelect(edition: Edition, devMode: boolean, shownContent = content) {
-    infosActions.set({ edition, features: editionFeatures(edition) } as Info);
+async function showCampaignSelect(devMode: boolean, shownContent = content) {
+    infosActions.set({ edition: "steam", features: editionFeatures("steam") } as Info);
     settingsActions.changed({ devMode } as Partial<Settings>);
     singleplayerActions.clear();
     singleplayerActions.loaded(shownContent);
-    screen = mount(CampaignSelectScreen, { global: { stubs: { SteamOfferModal: true, TutorialModal: true, UiTenebriumButton: true } } });
+    screen = mount(CampaignSelectScreen, { global: { stubs: { TutorialModal: true, UiTenebriumButton: true } } });
     await flushPromises();
 
     return screen;
 }
 
-// What the Campaign tab opens is the same route in every edition; the edition alone decides what it shows there.
 describe.each([false, true])("campaign select with dev mode %s", (devMode) => {
-    beforeEach(() => {
-        push.mockReset();
-    });
-
     afterEach(() => {
         screen?.unmount();
         screen = undefined;
     });
 
-    it("shows the campaigns in the steam edition", async () => {
-        const shown = await showCampaignSelect("steam", devMode);
+    it("shows the campaigns", async () => {
+        const shown = await showCampaignSelect(devMode);
 
         expect(shown.findAll(".campaign")).toHaveLength(1);
-        expect(shown.findComponent({ name: "SteamOfferModal" }).exists()).toBe(false);
-    });
-
-    it("announces the campaign is coming to Steam in the standalone edition", async () => {
-        const shown = await showCampaignSelect("standalone", devMode);
-
-        expect(shown.findComponent({ name: "SteamOfferModal" }).exists()).toBe(true);
-        expect(shown.findAll(".campaign")).toHaveLength(0);
-    });
-
-    it("leads from the announcement back to the main menu and nowhere else", async () => {
-        const shown = await showCampaignSelect("standalone", devMode);
-
-        shown.findComponent({ name: "SteamOfferModal" }).vm.$emit("leave");
-        await flushPromises();
-
-        expect(push.mock.calls).toEqual([["/play/menu"]]);
     });
 });
 
@@ -120,7 +97,7 @@ describe("the tutorial button of campaign select, once the tutorial has been ski
     });
 
     it("offers a tutorial not completed yet again", async () => {
-        const shown = await showCampaignSelect("steam", false, withTutorial);
+        const shown = await showCampaignSelect(false, withTutorial);
         expect(shown.findComponent({ name: "TutorialModal" }).exists()).toBe(false);
 
         await shown.find(".tutorial-again").trigger("click");
@@ -131,7 +108,7 @@ describe("the tutorial button of campaign select, once the tutorial has been ski
 
     it("opens a completed tutorial, which is not offered", async () => {
         tutorialsCompleted.mockReturnValue(true);
-        const shown = await showCampaignSelect("steam", false, withTutorial);
+        const shown = await showCampaignSelect(false, withTutorial);
 
         await shown.find(".tutorial-again").trigger("click");
 
@@ -154,7 +131,7 @@ describe("a campaign's status on campaign select", () => {
         ["the mission left part-way in a finished one", true, true, "In progress · next:"],
     ])("says %s", async (_, underWay, completed, words) => {
         Object.assign(progress, { underWay, completed });
-        const status = (await showCampaignSelect("steam", false)).find(".campaign .status");
+        const status = (await showCampaignSelect(false)).find(".campaign .status");
 
         expect(status.exists() ? status.text() : undefined).toBe(words);
     });

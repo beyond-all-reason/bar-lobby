@@ -46,7 +46,7 @@ async function select(missions: MissionPresentations | undefined, ...listed: Sin
     infosActions.set({ edition: "steam", features: editionFeatures("steam"), branding: { backgrounds: [], intro: [], fonts: [], textures: [], missions } } as unknown as Info);
     singleplayerActions.clear();
     singleplayerActions.loaded({ campaigns: listed, scenarios: [], tutorials: [], problems: [] } as unknown as SingleplayerContent);
-    screen = mount(CampaignSelectScreen, { global: { stubs: { SteamOfferModal: true, TutorialModal: true, StartOverModal: true } } });
+    screen = mount(CampaignSelectScreen, { global: { stubs: { TutorialModal: true, StartOverModal: true } } });
     await flushPromises();
 
     return { playable: screen.findAll(".campaign .name").map((name) => name.text()), locked: screen.findAll(".upcoming .name").map((name) => name.text()) };

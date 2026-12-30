@@ -24,7 +24,11 @@ export const configSchema = Type.Object({
     mapsMetadataUrl: Type.String({ default: "https://maps-metadata.beyondallreason.dev/latest/lobby_maps.validated.json" }),
     newsRssUrl: Type.String({ default: "https://www.beyondallreason.info/news/rss.xml" }),
     devlogRssUrl: Type.String({ default: "https://www.beyondallreason.info/microblogs/rss.xml" }),
-    allowedUrlLinks: Type.Array(Type.String(), { default: ["https://bar-rts.com/replays", "https://www.beyondallreason.info/news", "https://www.beyondallreason.info/microblogs"] }),
+    allowedUrlLinks: Type.Array(Type.String(), {
+        default: ["https://bar-rts.com/replays", "https://www.beyondallreason.info/news", "https://www.beyondallreason.info/microblogs", "https://www.beyondallreason.info/"],
+    }),
+    // Where the premium version can be had. allowedUrlLinks has to allow it.
+    premiumUrl: Type.String({ default: "https://www.beyondallreason.info/" }),
     replayServiceUrl: Type.String({ default: "https://bar-rts.com/replays" }),
     onlineReplaysApiUrl: Type.String({ default: "https://api.bar-rts.com/replays" }),
     // The first entry is the server used by anyone who has not chosen one, so there must always be one.
